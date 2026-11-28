@@ -102,6 +102,8 @@ function Recap({ month }: { month: string }) {
   // the pull to close: where the finger went down, whether it is a pull or a sideways swipe, its speed
   const pull = useRef<{ x: number; y: number; mode?: "pull" | "side"; lastY: number; lastT: number; vy: number } | null>(null);
   const pulled = useRef(false);
+  // the progress bar's box while a finger slides along it
+  const bar = useRef<DOMRect | null>(null);
   const pullY = useMotionValue(0);
   const pullScale = useTransform(pullY, [0, 600], [1, 0.82]);
   const pullRadius = useTransform(pullY, [0, 60], [0, 28]);
@@ -235,9 +237,8 @@ function Recap({ month }: { month: string }) {
   // one button per card: the done ones solid, the current one filling over CARD_MS (a waiting one full), with a taller hit area than its 3 px
   // To a finger the bar is one control, 44px tall: a segment alone is too narrow to aim at, so sliding along the
   // bar shows the card under the finger. `data-swipe-row` keeps that slide from also being a swipe to the next card.
-  // The bar is measured once, as the finger lands: the last card has one button fewer beside it, so the bar
-  // grows there, and measuring on every move made the slide flip between the last two cards.
-  const bar = useRef<DOMRect | null>(null);
+  // The bar is measured once, as the finger lands (`bar`): the last card has one button fewer beside it, so the
+  // bar grows there, and measuring on every move made the slide flip between the last two cards.
   const slide = (e: React.PointerEvent<HTMLDivElement>) => {
     const r = bar.current;
     if (e.pointerType !== "touch" || !r) return;
