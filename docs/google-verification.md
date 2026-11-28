@@ -16,6 +16,8 @@ Everything below happens in the Google Cloud project that owns the production OA
 
 ## 1a. Domain verification, step by step
 
+> If the app's own domain is used for Google's redirects (README › Your own domain on Google's screens), part B below and the `brilliant-cheetah-609.convex.site` authorized domain are not needed: only `vikrantbhat.com` is.
+
 Google only accepts domains that a project Owner or Editor has proven they own in Search Console. UnMoney has two: the app on `unmoney.vikrantbhat.com` (it moved there from `unmoney.vercel.app`, which now 308-redirects to it), and the Convex server. `convex.site` is a public suffix, so that one is verified as a **URL prefix** property. Do this signed in to Google as the account that owns the Cloud project.
 
 **A. `https://unmoney.vikrantbhat.com/` (the app)**
@@ -98,7 +100,7 @@ Upload to YouTube as **Unlisted** and paste the link in the verification form. E
 3. [ ] More › **Gmail**: the explanation of what the feature reads and keeps; pick a look-back and press **Connect Gmail**.
 4. [ ] **The Gmail consent screen**, in full. Pause on it with the address bar zoomed in or clearly readable so the `client_id=` in the URL can be matched to the production OAuth client ID, and so the Gmail permission ("View your email messages and settings") is visible in the list. Click through the "unverified app" warning if it shows; that is expected before verification.
 5. [ ] Back in UnMoney on Settings › Gmail, connected, with the first check's result in **Recent checks**. Press **Check now**.
-6. [ ] **The scope in use**: open Gmail in another tab on one bank alert or receipt, then the ledger in UnMoney showing that mail as a faded draft row on its day ("Unsaved"), and the review page `/gmail`.
+6. [ ] **The scope in use**: open Gmail in another tab on one bank alert or receipt, then the ledger in UnMoney showing that mail as a grey draft row on its day ("Unsaved"), and the review page `/gmail`.
 7. [ ] Open the draft: the "From …" banner, the fields read from the mail, and **Open in Gmail** going back to the same message. Press **Save entry** and show the row turn solid; dismiss another with **Not an entry**.
 8. [ ] **Removing access**: Settings › Gmail › **Disconnect** and the confirmation, the page back to "not connected", and (optional) <https://myaccount.google.com/connections> no longer listing UnMoney's Gmail access. Mention that Delete account at the bottom of More does the same and removes everything.
 

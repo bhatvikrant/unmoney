@@ -6,7 +6,7 @@
  * links catch them, and so do the parts that open their entries in the drawer (a category, a day's
  * bar, a note: see drill.ts). The cards a month and a year share switch their copy on `card.scope`.
  */
-import { Fragment, useEffect, useMemo, useState, type CSSProperties, type ReactNode } from "react";
+import { Fragment, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { useNavigate } from "react-router";
 import { ArrowDown, ArrowUp, Check, ChevronRight, Download, Share2, WandSparkles } from "lucide-react";
 import { toast } from "sonner";
@@ -164,7 +164,7 @@ const GUTTER = "-left-[18px] top-1/2 -translate-y-1/2";
 const BAR_FOOT = "bottom-2 left-1/2 -translate-x-1/2";
 /** A legend row that opens its entries: the three cells of `legendRow` on the Legend's own columns. */
 const TapRow = ({ drill, children, hint, label }: { drill: RecapDrill; children: ReactNode; hint?: boolean | string; label?: string }) => (
-  <Tap drill={drill} hint={hint} label={label} className="col-span-3 -mx-1.5 grid grid-cols-subgrid items-center rounded px-1.5 py-px">{children}</Tap>
+  <Tap drill={drill} hint={hint} label={label} className="col-span-3 -mx-1.5 grid grid-cols-subgrid items-center rounded px-1.5 py-px pointer-coarse:py-3">{children}</Tap>
 );
 const Swatch = ({ color }: { color: string }) => <span className="size-2.5 shrink-0 rounded-[3px]" style={{ background: color }} />;
 /** A legend row: swatch, name, amount; three cells of the grid that holds them. */
@@ -202,16 +202,28 @@ function Delta({ change }: { change: number }) {
  */
 function useScrub(n: number) {
   const [at, setAt] = useState<number | null>(null);
+  // A finger cannot pick one bar out of thirty by a tap. On a touch screen a touch picks the bar under it,
+  // which stays picked: tapping that bar again, or the callout above it (44px to a finger), opens it.
+  const touch = useRef({ on: false, again: false });
+  const pick = (e: React.PointerEvent<HTMLElement>) => {
+    if ((e.target as Element).closest(".scrub-callout")) return at;
+    const r = e.currentTarget.getBoundingClientRect();
+    const i = Math.min(n - 1, Math.max(0, Math.floor(((e.clientX - r.left) / r.width) * n)));
+    if (i !== at) { setAt(i); play("tick"); }
+    return i;
+  };
   const bind = {
-    onPointerMove: (e: React.PointerEvent<HTMLElement>) => {
-      const r = e.currentTarget.getBoundingClientRect();
-      const i = Math.min(n - 1, Math.max(0, Math.floor(((e.clientX - r.left) / r.width) * n)));
-      if (i === at) return;
-      setAt(i);
-      play("tick");
+    onPointerDown: (e: React.PointerEvent<HTMLElement>) => {
+      touch.current.on = e.pointerType === "touch";
+      if (touch.current.on) touch.current.again = pick(e) === at;
     },
-    onPointerLeave: () => setAt(null),
-    onPointerCancel: () => setAt(null),
+    onPointerMove: (e: React.PointerEvent<HTMLElement>) => { pick(e); },
+    onPointerLeave: (e: React.PointerEvent<HTMLElement>) => { if (e.pointerType !== "touch") setAt(null); },
+    onPointerCancel: (e: React.PointerEvent<HTMLElement>) => { if (e.pointerType !== "touch") setAt(null); },
+    // the first touch on a bar only picks it
+    onClickCapture: (e: React.MouseEvent<HTMLElement>) => {
+      if (touch.current.on && !touch.current.again && !(e.target as Element).closest(".scrub-callout")) { e.stopPropagation(); e.preventDefault(); }
+    },
     // a drag that starts on the bars is theirs, not a swipe to the next card (useSwipe leaves an open row alone)
     "data-swipe-row": "open",
   };
@@ -220,13 +232,16 @@ function useScrub(n: number) {
 /** A bar that is not the one being scrubbed steps back. For the element that holds the bar. */
 const dimmed = (scrub: { at: number | null }, i: number) => (scrub.at !== null && scrub.at !== i ? "opacity-40" : "");
 /** What rides above bar `i` of `n`: its label and its figure, rolling as the scrub moves. It hangs towards the middle, so it never runs off the card. */
-function Callout({ i, n, label, value, className }: { i: number; n: number; label: string; value?: string; className?: string }) {
+function Callout({ i, n, label, value, className, drill }: { i: number; n: number; label: string; value?: string; className?: string;
+  /** What the bar opens: the callout is then a button for it, the way in for a finger (useScrub). */
+  drill?: RecapDrill;
+}) {
   const right = i > n * 0.6;
-  return (
-    <span className={cn("pointer-events-none absolute top-0 text-[11px] whitespace-nowrap text-muted-foreground", className)} style={right ? { right: pct((n - i - 0.5) / n) } : { left: pct((i + 0.5) / n) }}>
-      {right ? "" : "← "}{label}{value ? <> · <RollingNumber value={value} className="font-medium text-foreground" /></> : null}{right ? " →" : ""}
-    </span>
-  );
+  const style = right ? { right: pct((n - i - 0.5) / n) } : { left: pct((i + 0.5) / n) };
+  const text = <>{right ? "" : "← "}{label}{value ? <> · <RollingNumber value={value} className="font-medium text-foreground" /></> : null}{right ? " →" : ""}</>;
+  const cls = cn("absolute top-0 text-[11px] whitespace-nowrap text-muted-foreground", className);
+  if (drill) return <Tap drill={drill} label={`${label}: see its entries`} className={cn("scrub-callout tap-target z-10", cls)} style={style}>{text}</Tap>;
+  return <span className={cn("pointer-events-none", cls)} style={style}>{text}</span>;
 }
 
 // ---- the cards ----
@@ -323,12 +338,12 @@ export function CategoriesCard({ card, month }: Props<"categories">) {
       <Vis>
         <div className="my-3.5 mb-3 flex max-h-[280px] min-h-[190px] flex-1 flex-col gap-[3px] overflow-hidden rounded-lg">
           {card.top.map((t, i) => (
-            <Tap key={t.id} drill={{ kind: "category", id: t.id }} hint={i === 0} label={`${t.name}: see its entries`} className="flex min-h-6 items-center justify-between px-3 text-sm font-medium" style={{ flex: Math.max(t.pct, 0.02), background: colorAt(i, n), color: ON_CHART }}>
+            <Tap key={t.id} drill={{ kind: "category", id: t.id }} hint={i === 0} label={`${t.name}: see its entries`} className="flex min-h-6 items-center justify-between px-3 text-sm font-medium pointer-coarse:min-h-11" style={{ flex: Math.max(t.pct, 0.02), background: colorAt(i, n), color: ON_CHART }}>
               <span className="min-w-0 truncate">{t.name}</span><span className="ml-2 font-normal">{pct(t.pct)}</span>
             </Tap>
           ))}
           {card.rest.count ? (
-            <Tap drill={rest} label="See the other categories" className="flex min-h-6 items-center justify-between px-3 text-sm font-medium text-foreground" style={{ flex: Math.max(card.rest.pct, 0.02), background: REST }}>
+            <Tap drill={rest} label="See the other categories" className="flex min-h-6 items-center justify-between px-3 text-sm font-medium text-foreground pointer-coarse:min-h-11" style={{ flex: Math.max(card.rest.pct, 0.02), background: REST }}>
               <span className="min-w-0 truncate">{plural(card.rest.count, "other category", "other categories")}</span><span className="ml-2 font-normal">{pct(card.rest.pct)}</span>
             </Tap>
           ) : null}
@@ -396,7 +411,7 @@ export function DaysCard({ card }: Props<"days">) {
       <Ctx className="truncate"><B><Money amount={busiest.amount} /></B> in {plural(busiest.count, "entry", "entries")}{card.busiestNotes.length ? ` · ${joinAnd(card.busiestNotes)}` : ""}</Ctx>
       <Vis>
         <div {...scrub.bind} className="relative my-1.5 flex h-[150px] items-end gap-[3px]">
-          <Callout i={scrub.at ?? bi} n={days.length} label={`${WEEKDAY_SHORT[weekday(named.date)]} ${parts(named.date).d}`} value={scrub.at !== null ? fmt(named.amount) : undefined} />
+          <Callout i={scrub.at ?? bi} n={days.length} label={`${WEEKDAY_SHORT[weekday(named.date)]} ${parts(named.date).d}`} value={scrub.at !== null ? fmt(named.amount) : undefined} drill={{ kind: "day", date: named.date }} />
           {days.map((d, i) => {
             const wk = weekday(d.date) === 0 || weekday(d.date) === 6;
             const zero = d.amount === 0;
@@ -439,7 +454,7 @@ export function RepeatCard({ card }: Props<"repeat">) {
             <Ctx className="mt-1.5"><B>{note.count} times</B> · {fmt(note.amount)} altogether · {fmt(Math.round(note.amount / note.count))} each</Ctx>
             <div className="mt-[22px]">
               {bars.map((b, i) => (
-                <Tap key={b.text} drill={{ kind: "note", text: b.text }} hint={i === 0} label={`“${b.text}”: see its entries`} className="my-1.5 grid w-full grid-cols-[72px_1fr_28px] items-center gap-2.5 text-[13px]">
+                <Tap key={b.text} drill={{ kind: "note", text: b.text }} hint={i === 0} label={`“${b.text}”: see its entries`} className="my-1.5 grid w-full grid-cols-[72px_1fr_28px] items-center gap-2.5 text-[13px] pointer-coarse:my-0 pointer-coarse:min-h-11">
                   <span className={cn("truncate", i === 0 ? "font-medium text-foreground" : "text-muted-foreground")}>{b.text}</span>
                   <i className={cn("block h-[22px] rounded", i === 0 ? "opacity-100" : "opacity-35")} style={{ width: pct(b.count / note.count), background: "var(--tint)" }} />
                   <span className="text-right font-medium tabular">{b.count}</span>
@@ -872,7 +887,7 @@ export function Top5Card({ card }: Props<"top5">) {
       <Vis>
         <div className="mt-2.5">
           {card.notes.map((n, i) => (
-            <Tap key={n.text} drill={{ kind: "note", text: n.text }} hint={i === 0 && GUTTER} label={`“${n.text}”: see its entries`} className="flex w-full items-center gap-3.5 border-b py-2 last:border-b-0">
+            <Tap key={n.text} drill={{ kind: "note", text: n.text }} hint={i === 0 && GUTTER} label={`“${n.text}”: see its entries`} className="flex w-full items-center gap-3.5 border-b py-2 last:border-b-0 pointer-coarse:min-h-11">
               <span className={cn("w-[30px] shrink-0 text-[28px] font-semibold leading-none tracking-[-0.03em]", i === 0 ? "text-foreground" : "text-muted-foreground")}>{i + 1}</span>
               <div className="min-w-0 flex-1 text-[17px] font-semibold tracking-[-0.01em]">
                 <span className="block truncate">{n.text}</span>
@@ -949,7 +964,7 @@ export function ClockCard({ card }: Props<"clock">) {
         <H xl>{hourRange(card.peakHour)}</H>
         <Ctx className="mt-1.5">Your spending hour · <B>{pct(card.eveningShare)}</B> of entries after 7 pm</Ctx>
         <div {...scrub.bind} className="relative mt-6 mb-1 flex h-[110px] items-end gap-0.5">
-          {scrub.at !== null ? <Callout i={scrub.at} n={24} label={hourRange(scrub.at)} value={plural(card.perHour[scrub.at], "entry", "entries")} className="-top-5" /> : null}
+          {scrub.at !== null ? <Callout i={scrub.at} n={24} label={hourRange(scrub.at)} value={plural(card.perHour[scrub.at], "entry", "entries")} className="-top-5" drill={{ kind: "hour", hour: scrub.at }} /> : null}
           {card.perHour.map((v, h) => (
             <Tap key={h} drill={{ kind: "hour", hour: h }} hint={h === card.peakHour && BAR_FOOT} label={hourRange(h)} className={cn("flex h-full min-w-0 flex-1 items-end", dimmed(scrub, h))}>
               <i className={cn("bar-grow-y block w-full rounded-t-[2px]", h === card.peakHour ? "opacity-100" : "opacity-35")} style={{ height: `${Math.max(2, Math.round((v / max) * 100))}%`, background: "var(--tint)", "--i": h / 2 } as CSSProperties} />
@@ -981,7 +996,7 @@ export function MethodsCard({ card }: Props<"methods">) {
         <Ctx className="mt-1.5"><B>{pct(card.share)}</B> of the year went through one method</Ctx>
         <div className="mt-2.5 grid grid-cols-[1fr_auto] items-center gap-x-2.5 gap-y-1.5 text-[13px]">
           {card.top.map((m) => (
-            <Tap key={m.id} drill={{ kind: "account", id: m.id }} hint={m === lead && "-left-2 top-1/2 -translate-y-1/2"} label={`${m.name}: see its entries`} className="col-span-2 -mx-1.5 grid grid-cols-subgrid items-center rounded px-1.5 py-0.5">
+            <Tap key={m.id} drill={{ kind: "account", id: m.id }} hint={m === lead && "-left-2 top-1/2 -translate-y-1/2"} label={`${m.name}: see its entries`} className="col-span-2 -mx-1.5 grid grid-cols-subgrid items-center rounded px-1.5 py-0.5 pointer-coarse:py-3">
               <div className="flex min-w-0 items-center gap-2">
                 <i className="block h-2 shrink-0 rounded-[2px]" style={{ width: Math.max(4, Math.round((m.amount / max) * 150)), background: "var(--tint)" }} />
                 <span className="truncate">{m.name}</span>

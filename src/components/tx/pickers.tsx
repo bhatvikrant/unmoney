@@ -31,7 +31,7 @@ export function AccountPicker({ open, onOpenChange, onPick, title = "Payment met
             <div className="px-2 text-xs text-muted-foreground py-1">{g.name}</div>
             <div className="grid grid-cols-3 gap-1.5">
               {g.accounts.map((a) => (
-                <button key={a._id} type="button" onClick={() => { onPick(a._id); onOpenChange(false); }} className="rounded-md border px-2 py-2 text-sm text-left truncate hover:bg-accent">
+                <button key={a._id} type="button" onClick={() => { onPick(a._id); onOpenChange(false); }} className="rounded-md border px-2 py-2 text-sm text-left truncate hover:bg-accent pointer-coarse:min-h-11">
                   {a.name}
                 </button>
               ))}
@@ -41,7 +41,7 @@ export function AccountPicker({ open, onOpenChange, onPick, title = "Payment met
       ) : (
         <div className="grid grid-cols-3 gap-1.5">
           {flat.map((a) => (
-            <button key={a._id} type="button" onClick={() => { onPick(a._id); onOpenChange(false); }} className="rounded-md border px-2 py-2 text-sm text-left truncate hover:bg-accent">{a.name}</button>
+            <button key={a._id} type="button" onClick={() => { onPick(a._id); onOpenChange(false); }} className="rounded-md border px-2 py-2 text-sm text-left truncate hover:bg-accent pointer-coarse:min-h-11">{a.name}</button>
           ))}
         </div>
       )}
@@ -84,7 +84,7 @@ export function CategoryPicker({ open, onOpenChange, type, onPick, budgets }: {
   };
   const toggleSort = () => { setDesc(!desc); writeSortDesc(!desc); };
   const nameOf = (id: Id<"categories">) => categories.find((c) => c._id === id)?.name;
-  const tile = "rounded-md border px-2 py-2 text-sm text-left truncate hover:bg-accent";
+  const tile = "rounded-md border px-2 py-2 text-sm text-left truncate hover:bg-accent pointer-coarse:min-h-11";
   const shownSubs = q ? subs.filter((s) => matches(s.name)) : subs;
   // a main category's tile: its name (with › when it opens subcategories) and, with a budget, what is left of it
   const mainTile = (c: (typeof mains)[number]) => {

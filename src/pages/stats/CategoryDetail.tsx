@@ -69,7 +69,7 @@ export default function CategoryDetail() {
               // "(no subcategory)" has no screen of its own
               return c.id === "none"
                 ? <div key={c.id} className="flex items-center gap-2 px-4 py-2 text-sm border-b last:border-b-0">{body}<span className="size-4" /></div>
-                : <button key={c.id} type="button" onClick={() => nav(`/stats/c/${encodeURIComponent(c.id)}${search}`)} className="w-full flex items-center gap-2 px-4 py-2 text-sm text-left border-b last:border-b-0 hover:bg-accent/40">{body}<ChevronRight className="size-4 text-muted-foreground" /></button>;
+                : <button key={c.id} type="button" onClick={() => nav(`/stats/c/${encodeURIComponent(c.id)}${search}`)} className="w-full flex items-center gap-2 px-4 py-2 text-sm text-left pointer-coarse:min-h-11 border-b last:border-b-0 hover:bg-accent/40">{body}<ChevronRight className="size-4 text-muted-foreground" /></button>;
             })}
           </div>
         ) : null}

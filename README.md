@@ -132,7 +132,7 @@ Icons in `public/` are generated from `public/icon.svg` with `npm run icons` (`p
 
 ## Gmail sync
 
-More › Gmail connects a mailbox (a second Google consent, separate from sign-in, with the read-only Gmail scope). An hourly cron and "Check now" search it for money mail, read each new one with the rules in `shared/gmail/` (and Claude for the rest), and write draft entries that show as faded rows on their days in the ledger. Tapping one opens the entry form filled in; "Save entry" makes it a real entry, "Not an entry" dismisses it; `/gmail` lists everything waiting. Nothing counts in balances or stats until saved. Tokens are stored encrypted; mail bodies are never stored. The design is in [docs/specs/gmail-sync.md](docs/specs/gmail-sync.md).
+More › Gmail connects a mailbox (a second Google consent, separate from sign-in, with the read-only Gmail scope). An hourly cron and "Check now" search it for money mail, read each new one with the rules in `shared/gmail/` (and Claude for the rest), and write draft entries that show as grey rows on their days in the ledger. Tapping one opens the entry form filled in; "Save entry" makes it a real entry, "Not an entry" dismisses it; `/gmail` lists everything waiting. Nothing counts in balances or stats until saved. Tokens are stored encrypted; mail bodies are never stored. The design is in [docs/specs/gmail-sync.md](docs/specs/gmail-sync.md).
 
 Setup, once per deployment:
 
@@ -141,6 +141,16 @@ npx convex env set GMAIL_TOKEN_KEY "$(openssl rand -base64 32)"        # add --p
 ```
 
 and in Google Cloud add a second redirect URI to the same OAuth client: `https://<deployment>.convex.site/gmail/callback`. The Gmail scope is a restricted one: until the consent screen passes Google's verification (privacy policy, demo video, CASA assessment), Google shows an "unverified app" warning that Advanced › Continue gets past, and caps the app at 100 users. Keep the consent screen's publishing status at "In production", not "Testing": in Testing, refresh tokens expire after 7 days. The steps to get verified (consent screen fields, scope justification, demo video, CASA) are in [docs/google-verification.md](docs/google-verification.md); the privacy policy it points to is `/privacy` ([src/pages/legal/PrivacyPage.tsx](src/pages/legal/PrivacyPage.tsx)).
+
+### Your own domain on Google's screens
+
+Google's sign-in and Gmail consent screens name the host of the address Google sends people back to. By default that is the Convex deployment (`<deployment>.convex.site`). To show the app's own domain instead:
+
+1. In Google Cloud › Google Auth Platform › Clients, add two redirect URIs to the OAuth client, keeping the old ones: `https://unmoney.vikrantbhat.com/api/auth/callback/google` and `https://unmoney.vikrantbhat.com/api/gmail/callback`.
+2. Deploy a build with the two `/api/...` rewrites in `vercel.json` (they pass those paths on to the production deployment).
+3. Only then: `npx convex env set --prod CUSTOM_AUTH_SITE_URL https://unmoney.vikrantbhat.com`. Convex Auth uses it for sign-in and `convex/gmail.ts` for the Gmail consent. Setting it before step 1 breaks sign-in with `redirect_uri_mismatch`; `npx convex env remove --prod CUSTOM_AUTH_SITE_URL` goes back.
+
+A mailbox connected before the switch keeps working: its refresh token does not depend on the redirect address. The screens say "UnMoney" rather than a domain once Google has verified the app's branding ([docs/google-verification.md](docs/google-verification.md)); with the app's own domain in use, only `vikrantbhat.com` needs to be an authorized domain there.
 
 To see what a check would make of your own inbox without writing anything: `npx convex run gmail:dryRun '{"userId":"<your users id>"}'`.
 

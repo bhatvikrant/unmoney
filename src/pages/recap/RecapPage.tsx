@@ -243,7 +243,7 @@ function Recap({ month }: { month: string }) {
           aria-current={i === at ? "step" : undefined}
           onClick={() => go(i)}
           className={cn(
-            "relative block h-[3px] flex-1 cursor-pointer rounded-[2px] after:absolute after:inset-x-0 after:-inset-y-2",
+            "relative block h-[3px] flex-1 cursor-pointer rounded-[2px] after:absolute after:inset-x-0 after:-inset-y-2 pointer-coarse:after:-inset-y-5",
             "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background",
             i < at || (i === at && waits) ? "bg-foreground" : "bg-foreground/15",
           )}

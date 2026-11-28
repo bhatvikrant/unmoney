@@ -88,8 +88,9 @@ export function useGmailCheckOnFocus() {
  * reminds), whatever the accent, so it does not read as a day header.
  */
 function Strip({ label, extra, action, warn, muted, live, onClick }: { label: string; extra?: string; action: string; warn?: boolean; muted?: boolean; live?: boolean; onClick: () => void }) {
+  // the warning's red is mixed into the card colour, not laid over the page: over a tinted page its text fell under 4.5:1
   return (
-    <button type="button" onClick={onClick} className={cn("flex w-full items-center gap-2 border-b px-4 py-2 text-left text-xs", warn ? "bg-destructive/10 text-destructive active:bg-destructive/20" : muted ? "bg-muted/40 text-muted-foreground active:bg-muted" : "bg-amber-50 active:bg-amber-100 dark:bg-amber-950/30 dark:active:bg-amber-950/50")}>
+    <button type="button" onClick={onClick} className={cn("flex w-full items-center gap-2 border-b px-4 py-2 text-left text-xs pointer-coarse:min-h-11", warn ? "bg-[color-mix(in_oklch,var(--destructive)_10%,var(--card))] text-destructive active:bg-destructive/20" : muted ? "bg-muted/40 text-muted-foreground active:bg-muted" : "bg-amber-50 active:bg-amber-100 dark:bg-amber-950/30 dark:active:bg-amber-950/50")}>
       {live ? <LiveDot className="mx-[3px]" /> : <Mail className={cn("size-3.5 shrink-0", !warn && !muted && "text-amber-600 dark:text-amber-400")} />}
       <span className="truncate font-medium">{label}</span>
       {extra ? <span className="shrink-0 text-muted-foreground">· {extra}</span> : null}

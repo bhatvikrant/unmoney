@@ -353,7 +353,7 @@ export default function GmailSettings() {
               </div>
               <Row
                 label={toReview ? `${toReview} ${toReview === 1 ? "draft" : "drafts"} waiting` : "Nothing waiting"}
-                hint={toReview ? "Faded rows in the ledger, or review them all" : "New money mail shows up here to pick from"}
+                hint={toReview ? "Grey rows in the ledger, or review them all" : "New money mail shows up here to pick from"}
                 className="border-t"
                 onClick={toReview ? () => nav("/gmail") : undefined}
                 right={toReview ? <span className="flex items-center gap-1 text-sm font-medium">Review<ChevronRight className="size-4 text-muted-foreground" /></span> : null}
