@@ -67,7 +67,8 @@
     --muted-foreground: oklch(0.52 0 0);
     --accent: oklch(0.97 0 0);
     --accent-foreground: oklch(0.205 0 0);
-    --destructive: oklch(0.577 0.245 27.325);
+    /* dark enough to read as text on its own 10% tint, the Delete button (0.577 was 4:1 there) */
+    --destructive: oklch(0.52 0.245 27.325);
     --border: oklch(0.922 0 0);
     --input: oklch(0.922 0 0);
     /* the focused control's border: 3:1 or more against the page (0.708 was 2.3:1); its halo is this at half strength */
@@ -134,7 +135,8 @@
 
 @layer base {
   * {
-    @apply border-border outline-ring/50;
+    /* the browser's own focus ring, on controls that set none: the ring colour at full strength (half was 2.1:1 on white) */
+    @apply border-border outline-ring;
     }
   body {
     @apply bg-background text-foreground;
@@ -181,9 +183,9 @@
   --shadow-pop: var(--shadow-pop);
 }
 :root {
-  /* dark enough to read as text on white (4.5:1); the dark theme keeps the brighter pair */
-  --money-blue: oklch(0.55 0.19 255);
-  --money-red: oklch(0.58 0.2 28);
+  /* dark enough to read as text (4.5:1) on white, on a tinted page and on a highlighted row or day; the dark theme keeps the brighter pair */
+  --money-blue: oklch(0.52 0.19 255);
+  --money-red: oklch(0.54 0.2 28);
   /* --chart-3's green, dark enough to be read as text on white; the dark theme uses --chart-3 itself */
   --budget-left: oklch(0.52 0.13 160);
   --income: var(--money-blue);
@@ -318,6 +320,44 @@ nav { user-select: none; }
 .tabular { font-variant-numeric: tabular-nums; }
 .no-scrollbar::-webkit-scrollbar { display: none; }
 .no-scrollbar { scrollbar-width: none; }
+/*
+  Touch screens: a small control answers taps out to 44px (an unseen ::after centred on it), so
+  nothing moves. In the components layer, so a caller's `absolute` still wins over `relative`.
+*/
+@layer components {
+  @media (pointer: coarse) {
+    .tap-target { position: relative; }
+    .tap-target::after { content: ""; position: absolute; left: 50%; top: 50%; width: max(100%, 44px); height: max(100%, 44px); transform: translate(-50%, -50%); }
+  }
+}
+@media (pointer: coarse) {
+  [data-sonner-toast] [data-close-button]::after { content: ""; position: absolute; inset: -12px; }
+}
+/*
+  A row that scrolls sideways fades out at the edge it has more past (tabs, chips), so a cut-off
+  word reads as "more this way". Driven by the row's own scroll position; where the browser has
+  no scroll timelines, or the row does not overflow, nothing is faded.
+*/
+@property --fade-l { syntax: "<length>"; inherits: false; initial-value: 0px; }
+@property --fade-r { syntax: "<length>"; inherits: false; initial-value: 0px; }
+@supports (animation-timeline: scroll()) {
+  .scroll-fade-x {
+    mask-image: linear-gradient(to right, transparent, #000 var(--fade-l), #000 calc(100% - var(--fade-r)), transparent);
+    animation: scroll-fade-x linear both;
+    animation-timeline: scroll(self inline);
+  }
+}
+@keyframes scroll-fade-x {
+  from { --fade-l: 0px; --fade-r: 28px; }
+  to { --fade-l: 28px; --fade-r: 0px; }
+}
+/* Reduced motion: tw-animate's enter and exit (dialogs, popovers, sheets, the bookmark star) keep their fade and lose the zoom, the slide and the blur. */
+@media (prefers-reduced-motion: reduce) {
+  [class*="animate-in"], [class*="animate-out"] {
+    --tw-enter-scale: 1; --tw-enter-translate-x: 0; --tw-enter-translate-y: 0; --tw-enter-blur: 0;
+    --tw-exit-scale: 1; --tw-exit-translate-x: 0; --tw-exit-translate-y: 0; --tw-exit-blur: 0;
+  }
+}
 /* the bar along the top while a screen's code downloads (ScreenLoadingBar in App.tsx) */
 @keyframes screen-loading {
   from { transform: translateX(-100%); }
@@ -347,22 +387,11 @@ nav { user-select: none; }
   box-shadow: inset 0 0 0 1px #2f7d50;
 }
 @media (prefers-reduced-motion: no-preference) {
-  /* Menus and popovers (.menu-grow) grow out of the button that opened them, then a menu's rows
-     (.menu-row) follow a beat apart. Every selector here ends in a class: one ending in * or a
-     bare :nth-child is tested against every element on every style pass. */
+  /* Popovers (.menu-grow) grow a little out of the button that opened them: quick and without
+     overshoot, since the month picker opens many times a day. */
   .menu-grow[data-state="open"] {
-    animation: menu-grow 300ms cubic-bezier(0.3, 1.3, 0.5, 1) backwards;
+    animation: menu-grow 160ms cubic-bezier(0.23, 1, 0.32, 1) backwards;
   }
-  .menu-grow[data-state="open"] > .menu-row {
-    animation: menu-row 240ms cubic-bezier(0.23, 1, 0.32, 1) backwards;
-    animation-delay: var(--row-delay, 160ms);
-  }
-  .menu-row:nth-child(1) { --row-delay: 40ms; }
-  .menu-row:nth-child(2) { --row-delay: 60ms; }
-  .menu-row:nth-child(3) { --row-delay: 80ms; }
-  .menu-row:nth-child(4) { --row-delay: 100ms; }
-  .menu-row:nth-child(5) { --row-delay: 120ms; }
-  .menu-row:nth-child(6) { --row-delay: 140ms; }
 
   /* The rows of a list that are on screen when it shows rise into place, a beat apart
      (lib/useSettleIn.ts sets the class and the delay, then takes them off). Only transform and
@@ -375,13 +404,13 @@ nav { user-select: none; }
   /* Bars grow from their baseline with a small overshoot, staggered by --i. */
   .bar-grow-x {
     transform-origin: left center;
-    animation: bar-grow-x 700ms cubic-bezier(0.2, 1.15, 0.4, 1) backwards;
-    animation-delay: calc(min(var(--i, 0), 12) * 35ms);
+    animation: bar-grow-x 450ms cubic-bezier(0.2, 1.15, 0.4, 1) backwards;
+    animation-delay: calc(min(var(--i, 0), 12) * 25ms);
   }
   .bar-grow-y {
     transform-origin: center bottom;
-    animation: bar-grow-y 700ms cubic-bezier(0.2, 1.15, 0.4, 1) backwards;
-    animation-delay: calc(min(var(--i, 0), 12) * 35ms);
+    animation: bar-grow-y 450ms cubic-bezier(0.2, 1.15, 0.4, 1) backwards;
+    animation-delay: calc(min(var(--i, 0), 12) * 25ms);
   }
 
   /* A face joining a split lands with a springy pop. */
@@ -395,12 +424,7 @@ nav { user-select: none; }
     animation: bell-ring 900ms cubic-bezier(0.3, 1.4, 0.5, 1);
   }
 }
-@keyframes menu-grow {
-  from { opacity: 0; transform: scale(0.6); filter: blur(6px); }
-  55% { opacity: 1; filter: blur(0); }
-  to { opacity: 1; transform: scale(1); filter: none; }
-}
-@keyframes menu-row { from { opacity: 0; transform: translateY(-4px); } }
+@keyframes menu-grow { from { opacity: 0; transform: scale(0.95); } }
 @keyframes row-in { from { opacity: 0; transform: translateY(8px); } }
 @keyframes bar-grow-x { from { transform: scaleX(0); } }
 @keyframes bar-grow-y { from { transform: scaleY(0); } }

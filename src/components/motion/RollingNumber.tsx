@@ -45,7 +45,7 @@ function Digit({ d, order, still }: { d: number; order: number; still: boolean }
         className="absolute inset-x-0 top-0 flex flex-col items-center"
         style={{
           transform: `translateY(${-d * 10}%)`,
-          transition: still ? "none" : `transform 560ms cubic-bezier(0.22, 1, 0.36, 1) ${Math.min(order, 6) * 18}ms`,
+          transition: still ? "none" : `transform 320ms cubic-bezier(0.22, 1, 0.36, 1) ${Math.min(order, 6) * 12}ms`,
         }}
       >
         {DIGITS.map((n) => (

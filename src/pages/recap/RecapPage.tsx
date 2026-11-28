@@ -203,7 +203,10 @@ function Recap({ month }: { month: string }) {
     setTimeout(() => { pulled.current = false; }, 100);
     if (pullY.get() > PULL_CLOSE || p.vy > PULL_FLICK) {
       setStopped(true);
-      void animate(pullY, window.innerHeight, still ? { duration: 0 } : { duration: 0.22, ease: "easeIn" }).then(close);
+      // thrown, not dropped: it leaves at about the speed the finger had, easing out (the curve starts at 1.7 times its average speed)
+      const left = window.innerHeight - pullY.get();
+      const duration = Math.min(0.3, Math.max(0.12, (1.7 * left) / Math.max(p.vy * 1000, 1)));
+      void animate(pullY, window.innerHeight, still ? { duration: 0 } : { duration, ease: "easeOut" }).then(close);
     } else {
       void animate(pullY, 0, still ? { duration: 0 } : { type: "spring", stiffness: 500, damping: 40 });
     }

@@ -34,7 +34,7 @@ createRoot(document.getElementById("root")!).render(
             <ConfirmProvider>
               <App />
             </ConfirmProvider>
-            <Toaster position="top-center" richColors closeButton />
+            <Toaster position="top-center" richColors closeButton mobileOffset={{ top: "3.5rem" }} />
           </BrowserRouter>
         </OfflineProvider>
       </ConvexAuthProvider>

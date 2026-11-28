@@ -92,7 +92,7 @@ export default function StatsPage() {
         ) : null}
         <div className="flex justify-end px-3 pt-2">
           <div className="flex rounded-md bg-muted p-0.5 text-xs">
-            {(["list", "trend"] as const).map((m) => <button key={m} type="button" aria-pressed={mode === m} onClick={() => setMode(m)} className={cn("px-3 py-1 rounded-[5px] capitalize", mode === m ? "bg-background shadow-sm font-medium" : "text-muted-foreground")}>{m}</button>)}
+            {(["list", "trend"] as const).map((m) => <button key={m} type="button" aria-pressed={mode === m} onClick={() => setMode(m)} className={cn("tap-target px-3 py-1 rounded-[5px] capitalize", mode === m ? "bg-background shadow-sm" : "text-muted-foreground")}>{m}</button>)}
           </div>
         </div>
         {mode === "list" ? (

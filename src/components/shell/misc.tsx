@@ -38,7 +38,7 @@ export function InfoHint({ text, label = "What does this do?" }: { text: ReactNo
                 aria-label={label}
                 onClick={stop}
                 onKeyDown={stop}
-                className="inline-flex size-5 shrink-0 items-center justify-center rounded-full text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                className="tap-target inline-flex size-5 shrink-0 items-center justify-center rounded-full text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
                 <Info className="size-3.5" />
               </button>
@@ -90,7 +90,7 @@ export function SegmentedTabs<T extends string>({ value, onChange, items, classN
   value: T; onChange: (v: T) => void; items: { value: T; label: string }[]; className?: string;
 }) {
   return (
-    <div className={cn("flex border-b overflow-x-auto no-scrollbar", className)}>
+    <div className={cn("scroll-fade-x flex border-b overflow-x-auto overflow-y-hidden no-scrollbar", className)}>
       {items.map((it) => (
         <button
           key={it.value}
@@ -98,8 +98,8 @@ export function SegmentedTabs<T extends string>({ value, onChange, items, classN
           aria-pressed={value === it.value}
           onClick={() => onChange(it.value)}
           className={cn(
-            "px-4 py-2 text-sm whitespace-nowrap border-b-2 -mb-px transition-colors",
-            value === it.value ? "border-primary text-foreground font-medium" : "border-transparent text-muted-foreground",
+            "px-4 py-2 text-sm whitespace-nowrap border-b-2 -mb-px transition-colors pointer-coarse:min-h-11",
+            value === it.value ? "border-primary text-foreground" : "border-transparent text-muted-foreground",
           )}
         >
           {it.label}

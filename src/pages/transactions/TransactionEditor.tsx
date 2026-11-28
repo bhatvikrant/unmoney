@@ -66,6 +66,7 @@ const PICK_CATEGORY = "Pick a category";
 const PICK_METHOD = "Pick a payment method";
 const PICK_TO = "Pick a payment method to transfer to";
 const ENTER_AMOUNT = "Enter an amount";
+const QUICK_USED_KEY = "unmoney.quickEntryUsed";
 
 type Form = {
   type: TxType;
@@ -423,6 +424,8 @@ function Editor({ initial, id, existing, draft, panel }: { initial: Form; id?: I
   const quickEntry = useAction(api.ai.quickEntry);
   const [sentence, setSentence] = useState("");
   const [filling, setFilling] = useState(false);
+  // What "Fill in" does is spelled out in full until it has been used once on this device; after that, one line says where the sentence goes.
+  const [quickUsed] = useState(() => { try { return !!localStorage.getItem(QUICK_USED_KEY); } catch { return false; } });
   // temporary: the steps of a voice entry go to the server's log (lib/voiceTrace.ts)
   const voiceTrace = useMutation(api.usage.voiceTrace);
   useEffect(() => {
@@ -474,6 +477,7 @@ function Editor({ initial, id, existing, draft, panel }: { initial: Form; id?: I
       setF((x) => ({ ...x, ...patch }));
       setSentence("");
       toast.success("Entry filled in", { description: "Check it before you save" });
+      try { localStorage.setItem(QUICK_USED_KEY, "1"); } catch { /* no storage: the full text stays */ }
     } catch (e) {
       trace(`fill:failed:${e instanceof ConvexError ? "told" : String((e as Error)?.message ?? e).slice(0, 80)}`);
       // a sentence meant for the person (the month's limit, not set up), or a dropped connection
@@ -601,19 +605,17 @@ function Editor({ initial, id, existing, draft, panel }: { initial: Form; id?: I
         if (mode === "next" && nextDraft) done(() => openEntry("new", { draft: nextDraft._id }));
         else done(closeEntry);
       } else {
-        // a new transfer: bills drift from the From row to the To row while it saves
+        // a new transfer: bills drift from the From row to the To row as it saves
         const moving = args.type === "transfer";
         if (moving) play("flutter");
         const flight = moving ? flyMoney(fromRef.current, toRef.current) : 0;
-        await Promise.all([
-          create({
-            ...args,
-            repeat: f.repeat.kind === "repeat" ? { frequency: f.repeat.frequency, endDate: f.repeat.endDate } : undefined,
-            installment: f.repeat.kind === "installment" ? { count: f.repeat.count } : undefined,
-          }),
-          new Promise((r) => window.setTimeout(r, flight)),
-        ]);
-        if (moving) play("ding");
+        await create({
+          ...args,
+          repeat: f.repeat.kind === "repeat" ? { frequency: f.repeat.frequency, endDate: f.repeat.endDate } : undefined,
+          installment: f.repeat.kind === "installment" ? { count: f.repeat.count } : undefined,
+        });
+        // the bills fly on over whatever comes next (they are drawn above the page): saving does not wait for them
+        if (moving) window.setTimeout(() => play("ding"), flight);
         if (mode === "continue") {
           const next: Form = { ...f, amount: "", subAmount: "", note: "", description: "", tags: [], photoIds: [], fee: "", feeOn: false, repeat: { kind: "none" }, refund: false };
           setF(next);
@@ -690,7 +692,7 @@ function Editor({ initial, id, existing, draft, panel }: { initial: Form; id?: I
               ) : null}
               <Button variant="outline" className="h-9 shrink-0" disabled={filling || mic.listening || !sentence.trim()} onClick={() => void fillFromSentence()}>{filling ? "Filling in…" : "Fill in"}</Button>
             </div>
-            <p className="mt-1.5 text-xs text-muted-foreground">{mic.supported ? "Type the entry, or tap the mic and say it: your browser turns your voice into text, and UnMoney never gets the audio." : "Type or dictate the entry."} {mic.supported ? "When you tap \"Fill in\" or stop speaking, the sentence goes" : "\"Fill in\" sends this sentence"} to Anthropic's Claude, with the names of your categories and payment methods and the notes you use most. You check the entry before saving. <AiHow feature="quick" /></p>
+            {quickUsed ? <p className="mt-1.5 text-xs text-muted-foreground">The sentence goes to Anthropic's Claude with the names of your categories and payment methods. <AiHow feature="quick" /></p> : <p className="mt-1.5 text-xs text-muted-foreground">{mic.supported ? "Type the entry, or tap the mic and say it: your browser turns your voice into text, and UnMoney never gets the audio." : "Type or dictate the entry."} {mic.supported ? "When you tap \"Fill in\" or stop speaking, the sentence goes" : "\"Fill in\" sends this sentence"} to Anthropic's Claude, with the names of your categories and payment methods and the notes you use most. You check the entry before saving. <AiHow feature="quick" /></p>}
           </div>
         ) : null}
         <div className="grid grid-cols-3 gap-2 p-4">
@@ -714,12 +716,12 @@ function Editor({ initial, id, existing, draft, panel }: { initial: Form; id?: I
               <Input type="date" aria-label="Date" value={f.date} onChange={(e) => set("date", e.target.value)} className="h-8 w-auto min-w-0 flex-[3] px-2" />
               {settings.timeInputEnabled ? <Input type="time" aria-label="Time" value={f.time} onChange={(e) => set("time", e.target.value)} className="h-8 w-auto min-w-0 flex-[2] px-2" /> : null}
               {!isEdit && !draft ? (
-                <button type="button" onClick={() => setSheet("repeat")} className={cn("flex flex-col items-center shrink-0 text-[10px] text-muted-foreground px-1", f.repeat.kind !== "none" && "text-primary")}>
+                <button type="button" onClick={() => setSheet("repeat")} className={cn("tap-target flex flex-col items-center shrink-0 text-[10px] text-muted-foreground px-1", f.repeat.kind !== "none" && "text-primary")}>
                   <Repeat className="size-4" />
                   <span className="max-w-24 truncate">{f.repeat.kind === "none" ? "Repeat" : repeatLabel(f.repeat)}</span>
                 </button>
               ) : inSeries ? (
-                <button type="button" onClick={() => leaveTo("/settings/repeats")} className="text-[10px] text-primary flex items-center gap-1"><Repeat className="size-3" />{existing?.installmentIndex ? `${existing.installmentIndex}/${existing.installmentCount}` : "In a series"}</button>
+                <button type="button" onClick={() => leaveTo("/settings/repeats")} className="tap-target text-[10px] text-primary flex items-center gap-1"><Repeat className="size-3" />{existing?.installmentIndex ? `${existing.installmentIndex}/${existing.installmentCount}` : "In a series"}</button>
               ) : null}
             </div>
             <div className="mt-1.5 flex gap-1.5">
@@ -746,7 +748,8 @@ function Editor({ initial, id, existing, draft, panel }: { initial: Form; id?: I
               {recent.length ? (
                 <div className="flex items-center gap-2 px-4 pb-2.5">
                   <div className="w-20 shrink-0 text-xs text-muted-foreground">Recent</div>
-                  <div className="flex-1 min-w-0 flex gap-1.5 overflow-x-auto [scrollbar-width:none]">
+                  {/* the padding is room for the chips' touch areas, which a scrolling row would otherwise clip */}
+                  <div className="scroll-fade-x -my-[11px] flex min-w-0 flex-1 gap-1.5 overflow-x-auto py-[11px] [scrollbar-width:none]">
                     {recent.map((c) => (
                       <QuickPick key={`${c.categoryId}|${c.subcategoryId ?? ""}`} active={f.categoryId === c.categoryId && f.subcategoryId === c.subcategoryId}
                         onClick={() => { chosen.current.category = true; setF((p) => ({ ...p, categoryId: c.categoryId, subcategoryId: c.subcategoryId })); }}>
@@ -889,12 +892,12 @@ function Editor({ initial, id, existing, draft, panel }: { initial: Form; id?: I
           <div className="flex gap-2">
             {draft && nextDraft ? (
               <>
-                <Button className="h-11 flex-1 px-2" disabled={busy} onClick={() => save("next")}>Save &amp; next</Button>
-                <Button variant="outline" className="h-11 flex-1 px-2" disabled={busy} onClick={() => save("save")}>Save</Button>
+                <Button className="h-11 flex-1 px-2" disabled={busy || filling} onClick={() => save("next")}>Save &amp; next</Button>
+                <Button variant="outline" className="h-11 flex-1 px-2" disabled={busy || filling} onClick={() => save("save")}>Save</Button>
               </>
-            ) : <Button className="h-11 flex-1 text-base" disabled={busy} onClick={() => save("save")}>{draft ? "Save entry" : "Save"}</Button>}
+            ) : <Button className="h-11 flex-1 text-base" disabled={busy || filling} onClick={() => save("save")}>{draft ? "Save entry" : "Save"}</Button>}
             {draft ? <Button variant="outline" className={cn("h-11 flex-1", nextDraft ? "px-2" : "text-base")} disabled={busy} onClick={() => void notAnEntry()}>Not an entry</Button>
-              : !isEdit ? <Button variant="outline" className="h-11 flex-1 text-base" disabled={busy} onClick={() => save("continue")}>Continue</Button> : null}
+              : !isEdit ? <Button variant="outline" className="h-11 flex-1 text-base" disabled={busy || filling} onClick={() => save("continue")}>Continue</Button> : null}
           </div>
         </div>
       </div>
@@ -972,9 +975,9 @@ function GmailBanner({ from, receivedAt, subject, messageId }: { from?: string; 
 /** A small choice beside a field: a recent category, Today / Yesterday. */
 function QuickPick({ active, onClick, children }: { active: boolean; onClick: () => void; children: React.ReactNode }) {
   return (
-    <button type="button" aria-pressed={active} onClick={onClick}
-      className={cn("shrink-0 max-w-40 truncate rounded-md border px-2 py-0.5 text-xs transition-colors", active ? "bg-accent text-foreground" : "text-muted-foreground hover:bg-accent/60")}>
-      {children}
+    // the chip is drawn by the span: the button around it clips nothing, so its touch area can reach past the chip
+    <button type="button" aria-pressed={active} onClick={onClick} className="group/pick tap-target shrink-0">
+      <span className={cn("block max-w-40 truncate rounded-md border px-2 py-0.5 text-xs transition-colors", active ? "bg-accent text-foreground" : "text-muted-foreground group-hover/pick:bg-accent/60")}>{children}</span>
     </button>
   );
 }
