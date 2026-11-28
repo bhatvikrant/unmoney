@@ -364,13 +364,14 @@ function ReviewRow({ item, on, focused, onToggle, onOpen, onFocus, onDismiss, on
   return (
     <div className={cn("flex items-start gap-3 border-b px-4 py-2.5 text-sm last:border-b-0", focused && "bg-accent/40")} onMouseEnter={onFocus}>
       <Checkbox className="mt-1" checked={on} disabled={!ready} onCheckedChange={onToggle} aria-label={`Import ${p.note || label}`} />
-      <div role="button" tabIndex={0} className={cn("flex min-w-0 flex-1 cursor-pointer items-start gap-3 pointer-coarse:min-h-11", !on && "opacity-60")} onClick={onOpen} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); onOpen(); } }}>
+      <div role="button" tabIndex={0} className="flex min-w-0 flex-1 cursor-pointer items-start gap-3 pointer-coarse:min-h-11" onClick={onOpen} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); onOpen(); } }}>
         <div className="w-16 shrink-0 text-xs leading-tight text-muted-foreground">
-          <div className="text-foreground">{dateLabel(p.date)}</div>
+          {/* an unticked row is in the secondary grey throughout (date, note, amount): faded to 60% its small text was under 4.5:1 */}
+          <div className={on ? "text-foreground" : undefined}>{dateLabel(p.date)}</div>
           <div className={cn("line-clamp-2", guess("category"))}>{label}</div>
         </div>
         <div className="min-w-0 flex-1">
-          <div className="flex items-center gap-1.5"><span className="truncate">{p.note || label}</span>{sip ? <Badge variant="secondary" className="shrink-0 px-1 py-0 text-[10px]" title={`Saves to ${sip.name}`}>SIP</Badge> : null}</div>
+          <div className="flex items-center gap-1.5"><span className={cn("truncate", !on && "text-muted-foreground")}>{p.note || label}</span>{sip ? <Badge variant="secondary" className="shrink-0 px-1 py-0 text-[10px]" title={`Saves to ${sip.name}`}>SIP</Badge> : null}</div>
           <div className="truncate text-xs text-muted-foreground">
             {domain ? <span title={d.from}>{domain} · </span> : null}
             {method ? <span className={cn(guess("method"))}>{method}</span> : <span className="text-amber-700 dark:text-amber-400">Open it to pick both methods</span>}
@@ -382,7 +383,7 @@ function ReviewRow({ item, on, focused, onToggle, onOpen, onFocus, onDismiss, on
           {matched ? <div className="mt-0.5 truncate text-xs text-muted-foreground">Looks like: {matched.note || categoryLabel(matched) || "an entry"} · {fmt(matched.amount)} · {dateLabel(matched.date)}</div> : null}
         </div>
         <div className="shrink-0 text-right">
-          <EntryMoney type={p.type} amount={p.amount} />
+          <EntryMoney type={p.type} amount={p.amount} className={on ? undefined : "text-muted-foreground"} />
           {d.confidence !== "high" ? <div className="text-[10px] uppercase tracking-wide text-muted-foreground">{d.confidence}</div> : null}
         </div>
       </div>

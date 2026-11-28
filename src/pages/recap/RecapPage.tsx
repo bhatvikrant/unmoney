@@ -233,8 +233,19 @@ function Recap({ month }: { month: string }) {
   // the last card waits, and so does the one with a slider to play with
   const waits = last || card?.kind === "ideas";
   // one button per card: the done ones solid, the current one filling over CARD_MS (a waiting one full), with a taller hit area than its 3 px
+  // To a finger the bar is one control, 44px tall: a segment alone is too narrow to aim at, so sliding along the
+  // bar shows the card under the finger. `data-swipe-row` keeps that slide from also being a swipe to the next card.
+  // The bar is measured once, as the finger lands: the last card has one button fewer beside it, so the bar
+  // grows there, and measuring on every move made the slide flip between the last two cards.
+  const bar = useRef<DOMRect | null>(null);
+  const slide = (e: React.PointerEvent<HTMLDivElement>) => {
+    const r = bar.current;
+    if (e.pointerType !== "touch" || !r) return;
+    const i = Math.min(n - 1, Math.max(0, Math.floor(((e.clientX - r.left) / r.width) * n)));
+    if (i !== at) go(i);
+  };
   const segments = (
-    <div className="flex flex-1 gap-[3px]" role="group" aria-label={`Card ${at + 1} of ${n}`}>
+    <div className="flex flex-1 gap-[3px]" role="group" aria-label={`Card ${at + 1} of ${n}`} data-swipe-row="open" onPointerDown={(e) => { bar.current = e.currentTarget.getBoundingClientRect(); }} onPointerMove={slide}>
       {cards.map((_, i) => (
         <button
           key={i}
@@ -243,7 +254,7 @@ function Recap({ month }: { month: string }) {
           aria-current={i === at ? "step" : undefined}
           onClick={() => go(i)}
           className={cn(
-            "relative block h-[3px] flex-1 cursor-pointer rounded-[2px] after:absolute after:inset-x-0 after:-inset-y-2 pointer-coarse:after:-inset-y-5",
+            "relative block h-[3px] flex-1 cursor-pointer rounded-[2px] after:absolute after:inset-x-0 after:-inset-y-2 pointer-coarse:after:-inset-y-[21px]",
             "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background",
             i < at || (i === at && waits) ? "bg-foreground" : "bg-foreground/15",
           )}
