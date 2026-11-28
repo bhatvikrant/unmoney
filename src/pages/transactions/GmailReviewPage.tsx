@@ -253,11 +253,11 @@ export default function GmailReviewPage() {
               <div className="font-medium">{plural(items.length, "entry", "entries")} found in your Gmail</div>
               <div className="mt-0.5 text-xs text-muted-foreground">{items.some((i) => !i.matched) ? "Untick any you don't want, then import the rest." : "Tick any you still want to import, or link them to the entries you have."} Tap a row to check or change it first.</div>
             </div>
-            <div role="radiogroup" aria-label="Show" className="flex gap-2 overflow-x-auto px-4 pt-3 [scrollbar-width:none]">
+            <div role="radiogroup" aria-label="Show" className="-mb-1.5 flex gap-2 overflow-x-auto px-4 pt-3 pb-1.5 [scrollbar-width:none]">
               {(["all", "credit", "debit", "transfer"] as const).filter((k) => k !== "transfer" || counts.transfer).map((k) => (
                 <button key={k} type="button" role="radio" aria-checked={show === k} disabled={k !== "all" && !counts[k]} onClick={() => setShow(k)}
-                  className={cn("flex h-8 shrink-0 items-center gap-1.5 rounded-md border px-3 text-sm transition-colors disabled:opacity-50",
-                    show === k ? "border-primary bg-accent/40 font-medium text-foreground" : "text-muted-foreground hover:bg-accent/40")}>
+                  className={cn("tap-target flex h-8 shrink-0 items-center gap-1.5 rounded-md border px-3 text-sm transition-colors disabled:opacity-50",
+                    show === k ? "border-primary bg-accent/40 text-foreground" : "text-muted-foreground hover:bg-accent/40")}>
                   {SHOW_LABEL[k]}<span className={cn("tabular text-xs", k === "credit" ? "text-income" : k === "debit" ? "text-expense" : "text-muted-foreground")}>{counts[k]}</span>
                 </button>
               ))}
@@ -360,7 +360,7 @@ function ReviewRow({ item, on, focused, onToggle, onOpen, onFocus, onDismiss, on
   const filled = ready?.filled ?? [];
   // who sent it: the main reason to trust a row, above all one read by AI
   const domain = senderAddress(d.from).split("@")[1] ?? "";
-  const guess = (what: "method" | "category") => filled.includes(what) && "text-amber-600 dark:text-amber-400";
+  const guess = (what: "method" | "category") => filled.includes(what) && "text-amber-700 dark:text-amber-400";
   return (
     <div className={cn("flex items-start gap-3 border-b px-4 py-2.5 text-sm last:border-b-0", focused && "bg-accent/40")} onMouseEnter={onFocus}>
       <Checkbox className="mt-1" checked={on} disabled={!ready} onCheckedChange={onToggle} aria-label={`Import ${p.note || label}`} />
@@ -373,11 +373,11 @@ function ReviewRow({ item, on, focused, onToggle, onOpen, onFocus, onDismiss, on
           <div className="flex items-center gap-1.5"><span className="truncate">{p.note || label}</span>{sip ? <Badge variant="secondary" className="shrink-0 px-1 py-0 text-[10px]" title={`Saves to ${sip.name}`}>SIP</Badge> : null}</div>
           <div className="truncate text-xs text-muted-foreground">
             {domain ? <span title={d.from}>{domain} · </span> : null}
-            {method ? <span className={cn(guess("method"))}>{method}</span> : <span className="text-amber-600 dark:text-amber-400">Open it to pick both methods</span>}
+            {method ? <span className={cn(guess("method"))}>{method}</span> : <span className="text-amber-700 dark:text-amber-400">Open it to pick both methods</span>}
             {p.description ? ` · ${p.description}` : ""}
           </div>
           {d.summary ? <div className="truncate text-xs text-muted-foreground" title={d.summary}>{d.summary}</div> : null}
-          {filled.length ? <div className="text-[11px] text-amber-600 dark:text-amber-400">{filled.length === 2 ? "Method and category" : filled[0] === "method" ? "Method" : "Category"} filled in; tap to change</div> : null}
+          {filled.length ? <div className="text-[11px] text-amber-700 dark:text-amber-400">{filled.length === 2 ? "Method and category" : filled[0] === "method" ? "Method" : "Category"} filled in; tap to change</div> : null}
           {unknown ? <div className="mt-0.5 truncate text-xs text-muted-foreground" title={senderAddress(d.from)}>Sender not on your list, so unticked</div> : null}
           {matched ? <div className="mt-0.5 truncate text-xs text-muted-foreground">Looks like: {matched.note || categoryLabel(matched) || "an entry"} · {fmt(matched.amount)} · {dateLabel(matched.date)}</div> : null}
         </div>

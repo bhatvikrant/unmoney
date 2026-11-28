@@ -258,10 +258,10 @@ test("one check at a time: a run while another holds the connection is a no-op, 
   const g2 = fakeGoogle(() => { throw new Error("boom"); });
   try {
     // and a run that fails lets go as well
-    expect(await run()).toEqual({ ran: true, error: "boom" });
+    expect(await run()).toEqual({ ran: true, error: "Something went wrong on UnMoney's side. The next check will try again." });
   } finally { g2.restore(); }
   c = await connection();
-  expect([c.syncingSince, c.status, c.lastError]).toEqual([undefined, "ok", "boom"]);
+  expect([c.syncingSince, c.status, c.lastError]).toEqual([undefined, "ok", "Something went wrong on UnMoney's side. The next check will try again."]);
   const g3 = fakeGoogle(() => ({ messages: [] }));
   try {
     expect(await run()).toEqual({ ran: true, found: 0 });

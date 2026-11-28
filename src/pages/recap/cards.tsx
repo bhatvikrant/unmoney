@@ -41,7 +41,7 @@ const TINT: Record<StoryCard["kind"], string> = {
 };
 const WEEKDAY_LONG = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 /** Text drawn on a solid chart colour: a fixed near-black in both themes (spec §4.2). */
-const ON_CHART = "oklch(0.145 0 0)";
+const ON_CHART = "#000";
 const ON_SIGNAL = "oklch(0.985 0 0)";
 const REST = "var(--chart-rest)";
 
@@ -107,7 +107,7 @@ const B = ({ children, className }: { children: ReactNode; className?: string })
 const Vis = ({ children, className }: { children: ReactNode; className?: string }) => <div className={cn("flex min-h-0 flex-1 flex-col justify-center", className)}>{children}</div>;
 const Foot = ({ children }: { children: ReactNode }) => <div className="mt-3.5 flex items-center justify-between gap-3 text-xs text-muted-foreground">{children}</div>;
 const FootLink = ({ children, onClick }: { children: ReactNode; onClick?: () => void }) => (
-  <button type="button" onClick={onClick} className="pointer-events-auto inline-flex shrink-0 items-center gap-1 font-medium text-foreground">{children}<ChevronRight className="size-3.5" /></button>
+  <button type="button" onClick={onClick} className="tap-target pointer-events-auto inline-flex shrink-0 items-center gap-1 font-medium text-foreground">{children}<ChevronRight className="size-3.5" /></button>
 );
 const Tiles = ({ children, three, className }: { children: ReactNode; three?: boolean; className?: string }) => <div className={cn("mt-3.5 grid gap-2", three ? "grid-cols-3" : "grid-cols-2", className)}>{children}</div>;
 function Tile({ label, value, hint, className, drill }: { label: ReactNode; value: ReactNode; hint?: ReactNode; className?: string; drill?: RecapDrill }) {
@@ -324,12 +324,12 @@ export function CategoriesCard({ card, month }: Props<"categories">) {
         <div className="my-3.5 mb-3 flex max-h-[280px] min-h-[190px] flex-1 flex-col gap-[3px] overflow-hidden rounded-lg">
           {card.top.map((t, i) => (
             <Tap key={t.id} drill={{ kind: "category", id: t.id }} hint={i === 0} label={`${t.name}: see its entries`} className="flex min-h-6 items-center justify-between px-3 text-sm font-medium" style={{ flex: Math.max(t.pct, 0.02), background: colorAt(i, n), color: ON_CHART }}>
-              <span className="min-w-0 truncate">{t.name}</span><span className="ml-2 font-normal opacity-80">{pct(t.pct)}</span>
+              <span className="min-w-0 truncate">{t.name}</span><span className="ml-2 font-normal">{pct(t.pct)}</span>
             </Tap>
           ))}
           {card.rest.count ? (
             <Tap drill={rest} label="See the other categories" className="flex min-h-6 items-center justify-between px-3 text-sm font-medium text-foreground" style={{ flex: Math.max(card.rest.pct, 0.02), background: REST }}>
-              <span className="min-w-0 truncate">{plural(card.rest.count, "other category", "other categories")}</span><span className="ml-2 font-normal opacity-80">{pct(card.rest.pct)}</span>
+              <span className="min-w-0 truncate">{plural(card.rest.count, "other category", "other categories")}</span><span className="ml-2 font-normal">{pct(card.rest.pct)}</span>
             </Tap>
           ) : null}
         </div>

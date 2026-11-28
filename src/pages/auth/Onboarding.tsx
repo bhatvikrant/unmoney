@@ -66,7 +66,7 @@ export default function Onboarding() {
         </Button>
         <p className="mt-4 text-center text-xs text-muted-foreground">
           {user?.email ? <>Signed in as {user.email}. </> : null}
-          <button type="button" className="underline underline-offset-2 hover:text-foreground" onClick={() => void notMe()}>Not you? Sign out</button>
+          <button type="button" className="tap-target underline underline-offset-2 hover:text-foreground" onClick={() => void notMe()}>Not you? Sign out</button>
         </p>
       </div>
     </div>

@@ -32,7 +32,7 @@ export default function StyleSettings() {
             <div role="radiogroup" aria-labelledby={id} className="flex gap-2">
               {/* Ink is the theme's own neutral (near-white in dark mode), so its swatch follows the mode. */}
               {Object.entries(ACCENTS).map(([k, a]) => (
-                <button key={k} type="button" role="radio" aria-checked={s.accent === k} aria-label={a.label} title={a.label} onClick={() => update({ patch: { accent: k } })} className={cn("size-7 rounded-full", focus, s.accent === k && chosen)} style={{ background: k === "neutral" ? "var(--foreground)" : a.primary }} />
+                <button key={k} type="button" role="radio" aria-checked={s.accent === k} aria-label={a.label} title={a.label} onClick={() => update({ patch: { accent: k } })} className={cn("tap-target size-7 rounded-full", focus, s.accent === k && chosen)} style={{ background: k === "neutral" ? "var(--foreground)" : a.primary }} />
               ))}
             </div>
           )} />
@@ -43,7 +43,7 @@ export default function StyleSettings() {
             <div role="radiogroup" aria-labelledby={id} className="flex gap-2">
               {/* the tint itself is too faint to tell apart at this size, so each swatch shows its hue stronger */}
               {Object.entries(TINTS).map(([k, t]) => (
-                <button key={k} type="button" role="radio" aria-checked={tint === k} aria-label={t.label} title={t.label} onClick={() => update({ patch: { tint: k } })} className={cn("size-7 rounded-full border", focus, tint === k && chosen)} style={{ background: t.hue === undefined ? "var(--muted)" : `oklch(0.8 0.07 ${t.hue})` }} />
+                <button key={k} type="button" role="radio" aria-checked={tint === k} aria-label={t.label} title={t.label} onClick={() => update({ patch: { tint: k } })} className={cn("tap-target size-7 rounded-full border", focus, tint === k && chosen)} style={{ background: t.hue === undefined ? "var(--muted)" : `oklch(0.8 0.07 ${t.hue})` }} />
               ))}
             </div>
           )} />

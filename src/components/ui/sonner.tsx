@@ -46,6 +46,8 @@ const Toaster = ({ ...props }: ToasterProps) => {
           "--normal-text": "var(--popover-foreground)",
           "--normal-border": "var(--border)",
           "--border-radius": "var(--radius)",
+          // the light theme's green and red, darkened to 4.5:1 on their own tints (sonner's were 4.3:1)
+          ...(theme === "light" ? { "--success-text": "#007a29", "--error-text": "#d10000" } : {}),
         } as React.CSSProperties
       }
       toastOptions={{

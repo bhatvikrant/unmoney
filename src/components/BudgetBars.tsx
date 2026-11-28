@@ -33,14 +33,14 @@ export function BudgetBar({ item, label, elapsed, pace, onClick, due = 0, index 
           <div className="font-medium tabular">{fmt(item.limit)} <span className="text-xs font-normal text-muted-foreground">budget</span></div>
         </div>
         <div className="text-right text-xs">
-          <div className={cn("font-medium", over ? "text-expense" : warn ? "text-expense/80" : "text-income")}>{Math.round(ratio * 100)}%</div>
+          <div className={cn("font-medium", over ? "text-expense" : warn ? "text-expense" : "text-income")}>{Math.round(ratio * 100)}%</div>
         </div>
       </div>
       <div className="relative h-5 rounded bg-muted overflow-hidden" role="progressbar" aria-label={`${label} budget used`}
         aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(ratio * 100)}
         aria-valuetext={`${Math.round(ratio * 100)}% used, ${Math.round(elapsed * 100)}% of the period gone${over ? ", over budget" : warn ? ", ahead of pace" : ""}`}>
         <div className="flex h-full">
-          <div className={cn("bar-grow-x h-full rounded transition-all", over ? "bg-expense" : warn ? "bg-expense/70" : "bg-income")} style={{ width: `${Math.min(100, ratio * 100)}%`, "--i": index } as CSSProperties} />
+          <div className={cn("bar-grow-x h-full rounded transition-[width]", over ? "bg-expense" : warn ? "bg-expense/70" : "bg-income")} style={{ width: `${Math.min(100, ratio * 100)}%`, "--i": index } as CSSProperties} />
           {due > 0 && ratio < 1 ? <div className={cn("h-full", item.spent + due > item.limit ? "bg-expense/35" : "bg-foreground/25")} style={{ width: `${Math.min(100 - ratio * 100, (due / Math.max(1, item.limit)) * 100)}%` }} title="Bills still due" /> : null}
         </div>
         <div className="absolute top-0 bottom-0 w-0.5 bg-foreground/70" style={{ left: `${Math.min(100, mark * 100)}%` }} title={pace ? "Usual by today" : "Today"} />
@@ -80,7 +80,7 @@ export function BudgetFlag({ item }: { item: BudgetState }) {
       <span className="h-1 w-8 shrink-0 overflow-hidden rounded-full bg-muted" aria-hidden="true">
         <span className={cn("block h-full rounded-full", over ? "bg-expense" : "bg-expense/60")} style={{ width: `${Math.min(100, usedPct(item))}%` }} />
       </span>
-      <span className={cn("truncate", over ? "font-medium text-expense" : "text-expense/80")}>
+      <span className={cn("truncate", over ? "font-medium text-expense" : "text-expense")}>
         {over ? `${overText(item)} budget` : left === 0 ? "Budget used up" : <>{usedPct(item)}% of budget · <span className="text-budget-left">{short(left)} left</span></>}
       </span>
     </span>

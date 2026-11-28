@@ -25,7 +25,7 @@ type Props = {
 };
 
 export function MonthNav({ label, onPrev, onNext, onClick, month, onPick, withData, spent }: Props) {
-  const labelCls = "text-sm font-medium px-3 py-1 rounded-md hover:bg-accent";
+  const labelCls = "tap-target text-sm font-medium px-3 py-1 rounded-md hover:bg-accent";
   return (
     <div className="flex items-center justify-between px-2 py-1">
       <Button variant="ghost" size="icon" aria-label="Previous" disabled={!onPrev} onClick={onPrev}><ChevronLeft className="size-5" /></Button>

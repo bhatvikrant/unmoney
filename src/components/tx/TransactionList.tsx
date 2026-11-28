@@ -51,12 +51,12 @@ export function TransactionRow({ tx, onClick, onLongPress, selected, onSelect, s
   const sub = isTransfer ? (tx.note ? route : "") : route;
   const amount = isTransfer ? tx.amount : tx.amount;
   return (
-    <div className={cn("flex items-center gap-3 px-4 py-2.5 border-b last:border-b-0 text-sm", onClick && "cursor-pointer hover:bg-accent/40 active:bg-accent", onLongPress && "select-none [-webkit-touch-callout:none]", selected && "bg-primary/10", open && "bg-accent", className)}
+    <div className={cn("flex items-center gap-3 px-4 py-2.5 border-b last:border-b-0 text-sm", onClick && "cursor-pointer hover:bg-accent/40 active:bg-accent", onLongPress && "select-none [-webkit-touch-callout:none]", selected && "bg-primary/8", open && "bg-accent", className)}
       aria-current={open || undefined}
       role={onClick ? "button" : undefined} tabIndex={onClick ? 0 : undefined}
       onKeyDown={onClick ? (e) => { if (e.target === e.currentTarget && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); onClick(); } } : undefined}
       onClick={() => { if (press.current.fired) { press.current.fired = false; return; } onClick?.(); }} {...pressProps}>
-      {onSelect ? <Checkbox checked={!!selected} onCheckedChange={(v) => onSelect(!!v)} onClick={(e) => e.stopPropagation()} /> : null}
+      {onSelect ? <Checkbox checked={!!selected} onCheckedChange={(v) => onSelect(!!v)} onClick={(e) => e.stopPropagation()} aria-label="Select this entry" /> : null}
       <div className="w-20 shrink-0 text-xs text-muted-foreground leading-tight line-clamp-2">
         {showDate ? <div className="text-foreground">{tx.date.slice(5).replace("-", "/")}</div> : null}
         {label}
@@ -94,7 +94,7 @@ export function DayHeader({ date, income, expense, totals = true, style, classNa
     <div className={cn("flex items-center gap-2 px-4 py-1.5 bg-muted/40 border-b text-sm", className)} style={style}>
       <span className="text-xl font-semibold tabular w-8">{d}</span>
       <span className="text-[11px] text-muted-foreground">{String(m).padStart(2, "0")}/{y}</span>
-      <span className="text-[10px] rounded bg-muted-foreground/70 text-background px-1.5 py-0.5">{WEEKDAY_SHORT[weekday(date)]}</span>
+      <span className="text-[10px] rounded bg-muted-foreground text-background px-1.5 py-0.5">{WEEKDAY_SHORT[weekday(date)]}</span>
       <span className="flex-1" />
       {totals ? (
         <>
@@ -119,7 +119,7 @@ export function DraftRow({ draft, onClick, selected, onSelect, className }: { dr
   const method = p.accountId ? (isTransfer ? `${accountName(p.accountId)} → ${accountName(p.toAccountId)}` : accountName(p.accountId)) : "";
   return (
     <div
-      className={cn("flex items-center gap-3 px-4 py-2.5 border-b last:border-b-0 text-sm", onClick && "cursor-pointer hover:bg-accent/40 active:bg-accent", selected && "bg-primary/10", className)}
+      className={cn("flex items-center gap-3 px-4 py-2.5 border-b last:border-b-0 text-sm", onClick && "cursor-pointer hover:bg-accent/40 active:bg-accent", selected && "bg-primary/8", className)}
       role={onClick ? "button" : undefined} tabIndex={onClick ? 0 : undefined} aria-label={`Unsaved entry from Gmail: ${p.note || label}`}
       onClick={onClick} onKeyDown={onClick ? (e) => { if (e.target === e.currentTarget && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); onClick(); } } : undefined}
     >
@@ -132,7 +132,7 @@ export function DraftRow({ draft, onClick, selected, onSelect, className }: { dr
           {p.type === "expense" && p.amount < 0 ? <Badge variant="secondary" className="text-[10px] px-1 py-0">Refund</Badge> : null}
         </div>
         <div className="text-xs text-muted-foreground truncate">
-          Unsaved{method ? ` · ${method}` : ""}{!p.accountId ? <span className="text-amber-600 dark:text-amber-400"> · Pick payment method</span> : null}
+          Unsaved{method ? ` · ${method}` : ""}{!p.accountId ? <span className="text-amber-700 dark:text-amber-400"> · Pick payment method</span> : null}
         </div>
       </div>
       <div className="text-right shrink-0">
