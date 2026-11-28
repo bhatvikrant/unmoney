@@ -110,7 +110,7 @@ export default function TransactionsPage() {
     ? (raw ?? []).filter((t) => t.type === "transfer" && !kindsOf(t, ledger).expense && (filterAcc.has(t.accountId) || (!!t.toAccountId && filterAcc.has(t.toAccountId)))).length
     : 0), [raw, filterAcc, filterType, filterCat, ledger]);
 
-  // drafts from Gmail sit on their days as faded rows, never in the sums; a filtered list hides them
+  // drafts from Gmail sit on their days as grey rows, never in the sums; a filtered list hides them
   // and so do drafts a SIP will take once saved
   const drafts = useMemo(() => {
     if (filtered) return [];
@@ -232,7 +232,7 @@ function CalendarView({ txs, range }: { txs: Tx[]; range: { from: string; to: st
               key={d}
               type="button"
               onClick={() => inMonth && setDay(d)}
-              className={cn("min-h-[4.6rem] border-r border-b p-1 text-left flex flex-col text-[10px] leading-tight", !inMonth && "bg-muted/40 text-muted-foreground", d === today && "bg-primary/10")}
+              className={cn("min-h-[4.6rem] border-r border-b p-1 text-left flex flex-col text-[10px] leading-tight", !inMonth && "bg-muted/40 text-muted-foreground", d === today && "bg-primary/6")}
             >
               <span className={cn("text-xs", w === 0 && "text-expense", w === 6 && "text-income", d === today && "font-semibold")}>{parts(d).d === 1 || d === range.from ? `${String(parts(d).m).padStart(2, "0")}/${String(parts(d).d).padStart(2, "0")}` : parts(d).d}</span>
               {dots?.length ? <span className="flex gap-0.5 mt-0.5">{dots.slice(0, 4).map((c, i) => <span key={i} className="size-1.5 rounded-full" style={{ background: c }} />)}</span> : null}
@@ -277,7 +277,7 @@ function WeeklyView({ txs, range }: { txs: Tx[]; range: { from: string; to: stri
       <div className={PERIOD_TABLE}>
       <div className={cn(PERIOD_ROW, "px-4 py-1.5 text-[11px] text-muted-foreground border-b")}><span>Week</span><span>Income</span><span>Expenses</span><span>Total</span></div>
       {rows.map((r) => (
-        <button key={r.from} type="button" onClick={() => setOpen(r)} className={cn(PERIOD_ROW, "px-4 py-3 border-b text-sm w-full text-left hover:bg-accent/40")}>
+        <button key={r.from} type="button" onClick={() => setOpen(r)} className={cn(PERIOD_ROW, "px-4 py-3 border-b text-sm w-full text-left hover:bg-accent/40 pointer-coarse:min-h-11")}>
           <span className="text-xs">{dateLabel(r.from)} – {dateLabel(r.to)}</span>
           <Money amount={r.income} kind="income" className="text-xs" />
           <Money amount={r.expense} kind="expense" className="text-xs" />
@@ -310,7 +310,7 @@ function MonthlyView({ month, reachable, onPick }: { month: string; reachable: (
     <div className={PERIOD_TABLE}>
       <div className={cn(PERIOD_ROW, "px-4 py-1.5 text-[11px] text-muted-foreground border-b")}><span>{y}</span><span>Income</span><span>Expenses</span><span>Total</span></div>
       {rows.map((r) => (
-        <button key={r.key} type="button" disabled={!reachable(r.key)} title={reachable(r.key) ? undefined : "Nothing this month"} onClick={() => onPick(r.key)} className={cn(PERIOD_ROW, "px-4 py-3 border-b text-sm w-full text-left hover:bg-accent/40 disabled:pointer-events-none disabled:opacity-40", r.key === month && "bg-accent/30")}>
+        <button key={r.key} type="button" disabled={!reachable(r.key)} title={reachable(r.key) ? undefined : "Nothing this month"} onClick={() => onPick(r.key)} className={cn(PERIOD_ROW, "px-4 py-3 border-b text-sm w-full text-left hover:bg-accent/40 disabled:pointer-events-none disabled:opacity-40 pointer-coarse:min-h-11", r.key === month && "bg-accent/30")}>
           <span>{r.label}</span>
           <Money amount={r.income} kind="income" className="text-xs" />
           <Money amount={r.expense} kind="expense" className="text-xs" />

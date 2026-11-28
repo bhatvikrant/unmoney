@@ -75,7 +75,10 @@ const STALL_MS = 15 * 60 * 1000;
 const BACKFILL_AI_CAP = AI_MONTHLY_CAP - BACKFILL_AI_RESERVE;
 
 const lookbackArg = v.union(...LOOKBACKS.map((d) => v.literal(d)));
-const redirectUri = () => `${process.env.CONVEX_SITE_URL}/gmail/callback`;
+// Google's consent screen names the host of this address. With CUSTOM_AUTH_SITE_URL set (the app's own
+// address, which Convex Auth also uses for sign-in), it is the app's: vercel.json passes /api/gmail/callback
+// on to /gmail/callback here. Without it, the deployment's own address.
+const redirectUri = () => (process.env.CUSTOM_AUTH_SITE_URL ? `${process.env.CUSTOM_AUTH_SITE_URL}/api/gmail/callback` : `${process.env.CONVEX_SITE_URL}/gmail/callback`);
 const monthOf = (ms: number) => new Date(ms).toISOString().slice(0, 7);
 /** Whether a check is running on this connection (claimed, and not so long ago that it must have died). */
 const syncing = (c: Pick<Connection, "syncingSince">, now: number) => c.syncingSince !== undefined && now - c.syncingSince < LEASE_MS;

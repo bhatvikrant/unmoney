@@ -5,7 +5,7 @@
  * says how many are ticked and what they add up to, and imports them in one go. A gap the mail
  * left (no payment method, no category) is filled with the default method and "Other", and the
  * row says so; tapping a row opens it in the entry form to change anything first. Unticked ones
- * stay here, and in the ledger as faded rows, until they are imported or dismissed.
+ * stay here, and in the ledger as grey rows, until they are imported or dismissed.
  */
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router";
@@ -364,7 +364,7 @@ function ReviewRow({ item, on, focused, onToggle, onOpen, onFocus, onDismiss, on
   return (
     <div className={cn("flex items-start gap-3 border-b px-4 py-2.5 text-sm last:border-b-0", focused && "bg-accent/40")} onMouseEnter={onFocus}>
       <Checkbox className="mt-1" checked={on} disabled={!ready} onCheckedChange={onToggle} aria-label={`Import ${p.note || label}`} />
-      <div role="button" tabIndex={0} className={cn("flex min-w-0 flex-1 cursor-pointer items-start gap-3", !on && "opacity-60")} onClick={onOpen} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); onOpen(); } }}>
+      <div role="button" tabIndex={0} className={cn("flex min-w-0 flex-1 cursor-pointer items-start gap-3 pointer-coarse:min-h-11", !on && "opacity-60")} onClick={onOpen} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); onOpen(); } }}>
         <div className="w-16 shrink-0 text-xs leading-tight text-muted-foreground">
           <div className="text-foreground">{dateLabel(p.date)}</div>
           <div className={cn("line-clamp-2", guess("category"))}>{label}</div>

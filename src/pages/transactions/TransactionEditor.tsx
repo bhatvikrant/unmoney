@@ -476,7 +476,9 @@ function Editor({ initial, id, existing, draft, panel }: { initial: Form; id?: I
       setNotePicked(true);
       setF((x) => ({ ...x, ...patch }));
       setSentence("");
-      toast.success("Entry filled in", { description: "Check it before you save" });
+      // a sentence with no amount in it ("coffee") still fills what it can: say what is left to do
+      if ("amount" in patch || "subAmount" in patch) toast.success("Entry filled in", { description: "Check it before you save" });
+      else toast.success("Filled in, apart from the amount", { description: "Add the amount, then check it" });
       try { localStorage.setItem(QUICK_USED_KEY, "1"); } catch { /* no storage: the full text stays */ }
     } catch (e) {
       trace(`fill:failed:${e instanceof ConvexError ? "told" : String((e as Error)?.message ?? e).slice(0, 80)}`);
@@ -685,12 +687,12 @@ function Editor({ initial, id, existing, draft, panel }: { initial: Form; id?: I
                 // (while the mic is on, the sentence fills in once, when it stops)
                 onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); if (!mic.listening) void fillFromSentence(); } }} />
               {mic.supported ? (
-                <Button variant="outline" size="icon" className={cn("size-9 shrink-0", mic.listening && "border-primary text-primary")} disabled={filling} aria-pressed={mic.listening}
+                <Button variant="outline" size="icon" className={cn("size-9 shrink-0 pointer-coarse:size-11", mic.listening && "border-primary text-primary")} disabled={filling} aria-pressed={mic.listening}
                   aria-label={mic.listening ? "Stop listening" : "Say the entry"} title={mic.listening ? "Stop listening" : "Say the entry"} onClick={toggleMic}>
                   <Mic className={cn("size-4", mic.listening && "animate-pulse")} />
                 </Button>
               ) : null}
-              <Button variant="outline" className="h-9 shrink-0" disabled={filling || mic.listening || !sentence.trim()} onClick={() => void fillFromSentence()}>{filling ? "Filling in…" : "Fill in"}</Button>
+              <Button variant="outline" className="h-9 shrink-0 pointer-coarse:h-11" disabled={filling || mic.listening || !sentence.trim()} onClick={() => void fillFromSentence()}>{filling ? "Filling in…" : "Fill in"}</Button>
             </div>
             {quickUsed ? <p className="mt-1.5 text-xs text-muted-foreground">The sentence goes to Anthropic's Claude with the names of your categories and payment methods. <AiHow feature="quick" /></p> : <p className="mt-1.5 text-xs text-muted-foreground">{mic.supported ? "Type the entry, or tap the mic and say it: your browser turns your voice into text, and UnMoney never gets the audio." : "Type or dictate the entry."} {mic.supported ? "When you tap \"Fill in\" or stop speaking, the sentence goes" : "\"Fill in\" sends this sentence"} to Anthropic's Claude, with the names of your categories and payment methods and the notes you use most. You check the entry before saving. <AiHow feature="quick" /></p>}
           </div>
@@ -702,7 +704,7 @@ function Editor({ initial, id, existing, draft, panel }: { initial: Form; id?: I
               type="button"
               aria-pressed={f.type === t}
               onClick={() => { chosen.current.category = false; setF((p) => ({ ...p, type: t, categoryId: undefined, subcategoryId: undefined })); }}
-              className={cn("h-10 rounded-md border text-sm capitalize transition-colors", f.type === t ? typeColor[t] + " font-medium bg-accent/40" : "text-muted-foreground")}
+              className={cn("h-10 rounded-md border text-sm capitalize transition-colors pointer-coarse:h-11", f.type === t ? typeColor[t] + " font-medium bg-accent/40" : "text-muted-foreground")}
             >
               {t}
             </button>
@@ -865,7 +867,7 @@ function Editor({ initial, id, existing, draft, panel }: { initial: Form; id?: I
                 <Button variant="ghost" size="sm" className="text-muted-foreground" onClick={() => void setSplit({ ids: [saved._id], split: null }).then(() => toast("Link to the split removed"))}>Unlink</Button>
               </div>
             ) : (
-              <button type="button" onClick={() => setSheet("split")} className="w-full flex items-center gap-2 px-4 py-2.5 text-sm text-left hover:bg-accent/40">
+              <button type="button" onClick={() => setSheet("split")} className="w-full flex items-center gap-2 px-4 py-2.5 text-sm text-left hover:bg-accent/40 pointer-coarse:min-h-11">
                 <Users className="size-4 text-muted-foreground shrink-0" />
                 <span className="flex-1">Split on UnSplit</span>
                 <span className="text-xs text-muted-foreground">Share it with others</span>
@@ -1001,7 +1003,7 @@ function Field({ label, children, onClick, value, right }: { label: string; chil
   if (!onClick) return <div className="flex items-center gap-2 px-4 py-2">{body}{right}</div>;
   return (
     <div className="flex items-center pr-2 hover:bg-accent/40">
-      <button type="button" onClick={onClick} className="flex-1 min-w-0 flex items-center gap-2 px-4 py-2.5 text-left">{body}</button>
+      <button type="button" onClick={onClick} className="flex-1 min-w-0 flex items-center gap-2 px-4 py-2.5 text-left pointer-coarse:min-h-11">{body}</button>
       {right}
     </div>
   );
