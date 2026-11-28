@@ -359,7 +359,7 @@ function IosSteps() {
             </>
           ) : null}
           <details open={hasFile === false} className="text-xs text-muted-foreground">
-            <summary className="cursor-pointer">{hasFile ? "Or make it yourself" : "Make it in the Shortcuts app (about a minute)"}</summary>
+            <summary className="tap-target cursor-pointer">{hasFile ? "Or make it yourself" : "Make it in the Shortcuts app (about a minute)"}</summary>
             <ol className="mt-2 ml-4 list-decimal space-y-1">
               <li>In Shortcuts, tap <b>+</b> and name the new shortcut <b>Send to UnMoney</b>.</li>
               <li>Open its details (the <b>ⓘ</b> or the name menu) and turn on <b>Show in Share Sheet</b>. Set it to receive <b>Files</b>.</li>
