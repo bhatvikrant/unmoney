@@ -457,7 +457,7 @@ function Stage({ urls, index, onIndexChange, onClose }: { urls: (string | undefi
 
   const url = urls[index];
   const barClass = cn("absolute inset-x-0 flex items-center text-white transition-opacity duration-200", chrome ? "pointer-events-auto" : "pointer-events-none opacity-0");
-  const iconBtn = "rounded-full p-2.5 hover:bg-white/15 focus-visible:outline-2 focus-visible:outline-white";
+  const iconBtn = "rounded-full p-3 hover:bg-white/15 focus-visible:outline-2 focus-visible:outline-white";
 
   return (
     <div ref={rootRef} tabIndex={-1} className="absolute inset-0 overflow-hidden outline-none" onKeyDown={onKeyDown}>
@@ -519,7 +519,7 @@ function Stage({ urls, index, onIndexChange, onClose }: { urls: (string | undefi
             </div>
             <div className={cn(barClass, "bottom-0 justify-center bg-linear-to-t from-black/50 to-transparent pt-8 pb-[max(0.75rem,env(safe-area-inset-bottom))]")}>
               {urls.map((_, j) => (
-                <button key={j} type="button" aria-label={`Photo ${j + 1}`} aria-current={j === index} onClick={() => go(j)} className="p-1.5">
+                <button key={j} type="button" aria-label={`Photo ${j + 1}`} aria-current={j === index} onClick={() => go(j)} className="-my-3 px-1.5 py-[18px]">
                   <span className={cn("block size-2 rounded-full transition-colors", j === index ? "bg-white" : "bg-white/40")} />
                 </button>
               ))}

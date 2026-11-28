@@ -20,8 +20,8 @@ export function AccountPicker({ open, onOpenChange, onPick, title = "Payment met
   return (
     <BottomSheet open={open} onOpenChange={onOpenChange} title={title}>
       <div className="flex items-center justify-between px-2 pb-2 text-xs text-muted-foreground">
-        <button type="button" className="underline-offset-4 hover:underline" onClick={() => setByGroup(!byGroup)}>{byGroup ? "View all" : "View by group"}</button>
-        <button type="button" className="flex items-center gap-1 underline-offset-4 hover:underline" onClick={() => setShowHidden(!showHidden)}>
+        <button type="button" className="tap-target underline-offset-4 hover:underline" onClick={() => setByGroup(!byGroup)}>{byGroup ? "View all" : "View by group"}</button>
+        <button type="button" className="tap-target flex items-center gap-1 underline-offset-4 hover:underline" onClick={() => setShowHidden(!showHidden)}>
           {showHidden ? <EyeOff className="size-3" /> : <Eye className="size-3" />} {showHidden ? "Hide hidden" : "Show hidden"}
         </button>
       </div>
@@ -31,7 +31,7 @@ export function AccountPicker({ open, onOpenChange, onPick, title = "Payment met
             <div className="px-2 text-xs text-muted-foreground py-1">{g.name}</div>
             <div className="grid grid-cols-3 gap-1.5">
               {g.accounts.map((a) => (
-                <button key={a._id} type="button" onClick={() => { onPick(a._id); onOpenChange(false); }} className="rounded-md border px-2 py-2 text-sm text-left truncate hover:bg-accent">
+                <button key={a._id} type="button" onClick={() => { onPick(a._id); onOpenChange(false); }} className="rounded-md border px-2 py-2 text-sm text-left truncate hover:bg-accent pointer-coarse:min-h-11">
                   {a.name}
                 </button>
               ))}
@@ -41,7 +41,7 @@ export function AccountPicker({ open, onOpenChange, onPick, title = "Payment met
       ) : (
         <div className="grid grid-cols-3 gap-1.5">
           {flat.map((a) => (
-            <button key={a._id} type="button" onClick={() => { onPick(a._id); onOpenChange(false); }} className="rounded-md border px-2 py-2 text-sm text-left truncate hover:bg-accent">{a.name}</button>
+            <button key={a._id} type="button" onClick={() => { onPick(a._id); onOpenChange(false); }} className="rounded-md border px-2 py-2 text-sm text-left truncate hover:bg-accent pointer-coarse:min-h-11">{a.name}</button>
           ))}
         </div>
       )}
@@ -84,7 +84,7 @@ export function CategoryPicker({ open, onOpenChange, type, onPick, budgets }: {
   };
   const toggleSort = () => { setDesc(!desc); writeSortDesc(!desc); };
   const nameOf = (id: Id<"categories">) => categories.find((c) => c._id === id)?.name;
-  const tile = "rounded-md border px-2 py-2 text-sm text-left truncate hover:bg-accent";
+  const tile = "rounded-md border px-2 py-2 text-sm text-left truncate hover:bg-accent pointer-coarse:min-h-11";
   const shownSubs = q ? subs.filter((s) => matches(s.name)) : subs;
   // a main category's tile: its name (with › when it opens subcategories) and, with a budget, what is left of it
   const mainTile = (c: (typeof mains)[number]) => {
@@ -100,7 +100,7 @@ export function CategoryPicker({ open, onOpenChange, type, onPick, budgets }: {
   return (
     <BottomSheet open={open} onOpenChange={(o) => { if (o) onOpenChange(o); else close(); }} title={
       <span className="flex items-center justify-center gap-2">
-        {main ? <button type="button" className="text-muted-foreground" onClick={() => { setMain(null); setQuery(""); }}>‹ Back</button> : null}
+        {main ? <button type="button" className="tap-target text-muted-foreground" onClick={() => { setMain(null); setQuery(""); }}>‹ Back</button> : null}
         {main ? nameOf(main) : "Category"}
         <Button variant="ghost" size="icon" className="size-6" aria-label="Edit categories" onClick={() => { close(); leaveTo("/settings/categories"); }}><Pencil className="size-3" /></Button>
       </span>
@@ -110,7 +110,7 @@ export function CategoryPicker({ open, onOpenChange, type, onPick, budgets }: {
           <Search className="pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground" />
           <Input value={query} onChange={(e) => setQuery(e.target.value)} placeholder={main ? `Search in ${nameOf(main) ?? "category"}` : "Search categories"} aria-label="Search categories" className="pl-8 pr-8" />
           {query ? (
-            <button type="button" aria-label="Clear search" onClick={() => setQuery("")} className="absolute right-2 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"><X className="size-3.5" /></button>
+            <button type="button" aria-label="Clear search" onClick={() => setQuery("")} className="tap-target absolute right-2 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"><X className="size-3.5" /></button>
           ) : null}
         </div>
         <Button variant="outline" size="sm" className="h-8 gap-1 px-2 text-xs" onClick={toggleSort} aria-label={desc ? "Sorted Z to A, switch to A to Z" : "Sorted A to Z, switch to Z to A"}>

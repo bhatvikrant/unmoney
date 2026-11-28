@@ -75,7 +75,10 @@ const STALL_MS = 15 * 60 * 1000;
 const BACKFILL_AI_CAP = AI_MONTHLY_CAP - BACKFILL_AI_RESERVE;
 
 const lookbackArg = v.union(...LOOKBACKS.map((d) => v.literal(d)));
-const redirectUri = () => `${process.env.CONVEX_SITE_URL}/gmail/callback`;
+// Google's consent screen names the host of this address. With CUSTOM_AUTH_SITE_URL set (the app's own
+// address, which Convex Auth also uses for sign-in), it is the app's: vercel.json passes /api/gmail/callback
+// on to /gmail/callback here. Without it, the deployment's own address.
+const redirectUri = () => (process.env.CUSTOM_AUTH_SITE_URL ? `${process.env.CUSTOM_AUTH_SITE_URL}/api/gmail/callback` : `${process.env.CONVEX_SITE_URL}/gmail/callback`);
 const monthOf = (ms: number) => new Date(ms).toISOString().slice(0, 7);
 /** Whether a check is running on this connection (claimed, and not so long ago that it must have died). */
 const syncing = (c: Pick<Connection, "syncingSince">, now: number) => c.syncingSince !== undefined && now - c.syncingSince < LEASE_MS;
@@ -971,8 +974,8 @@ export const syncUser = internalAction({
       });
       return { ran: true, found: got.inserts.length };
     } catch (e) {
-      const message = e instanceof Error ? e.message : "Check failed";
-      console.error("gmail sync failed", { userId, message });
+      const message = failureText(e);
+      console.error("gmail sync failed", { userId, message: e instanceof Error ? e.message : message });
       // an expired Google grant is the user's to reconnect, not a bug
       if (!(e instanceof GmailAuthError)) await reportServerError("gmail.syncUser", e, { userId });
       await ctx.runMutation(internal.gmail.failSync, { userId, startedAt, error: message, reauth: e instanceof GmailAuthError });
@@ -1041,8 +1044,8 @@ export const backfillStep = internalAction({
       // the AI failed for a moment: give it time before asking again
       if (state === "running") await ctx.scheduler.runAfter(retrying ? STEP_RETRY_MS : STEP_GAP_MS, internal.gmail.backfillStep, { userId, run });
     } catch (e) {
-      const message = e instanceof Error ? e.message : "Reading old mail failed";
-      console.error("gmail backfill failed", { userId, message });
+      const message = failureText(e);
+      console.error("gmail backfill failed", { userId, message: e instanceof Error ? e.message : message });
       if (!(e instanceof GmailAuthError)) await reportServerError("gmail.backfillStep", e, { userId });
       // a few failures in a row pause the connection, and the next step stops
       await ctx.runMutation(internal.gmail.failSync, { userId, startedAt, error: message, reauth: e instanceof GmailAuthError });
@@ -1351,6 +1354,15 @@ async function writeDrafts(ctx: MutationCtx, userId: Id<"users">, startedAt: num
   }
   return found;
 }
+
+/**
+ * What a failed check says in the app (Recent checks, the toast): Google's refusals and Gmail's rate
+ * limit as they are worded here, anything else in plain words. The detail goes to the error report.
+ */
+const failureText = (e: unknown): string =>
+  e instanceof GmailAuthError || e instanceof GmailSetupError || (e instanceof Error && e.message.startsWith("Gmail rate limit"))
+    ? e.message
+    : "Something went wrong on UnMoney's side. The next check will try again.";
 
 /** A failed check: logged, and after a few in a row the connection pauses itself (or asks to reconnect when the grant is dead). */
 export const failSync = internalMutation({

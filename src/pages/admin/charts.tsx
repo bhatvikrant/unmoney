@@ -252,8 +252,9 @@ export function CohortGrid({ cohorts }: { cohorts: Cohort[] }) {
               <td className="whitespace-nowrap pr-2 text-muted-foreground">{shortDay(c.week)}</td>
               <td className="text-center">{c.size}</td>
               {c.weeks.map((x, i) => (
-                <td key={i} className="h-6 rounded-[3px] text-center sm:h-7"
-                  style={x == null ? undefined : { background: `color-mix(in oklab, var(--chart-1) ${Math.round(10 + x * 90)}%, var(--card))`, color: x > 0.55 ? "white" : undefined }}>
+                // black on the stronger blues (white was 4.4:1 on the full colour); the dark theme keeps its light text until the cell is nearly the full colour
+                <td key={i} className={cn("h-6 rounded-[3px] text-center sm:h-7", x != null && x > 0.86 ? "text-black" : x != null && x > 0.55 ? "text-black dark:text-foreground" : "")}
+                  style={x == null ? undefined : { background: `color-mix(in oklab, var(--chart-1) ${Math.round(10 + x * 90)}%, var(--card))` }}>
                   {x == null ? "" : fmtPct(x)}
                 </td>
               ))}

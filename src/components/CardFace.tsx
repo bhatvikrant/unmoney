@@ -62,7 +62,7 @@ export function CardFace({ kind, name, bankName, last4, color, edit, footer, cla
 
       <div className="flex items-start justify-between gap-3">
         {edit ? (
-          <input aria-label="Bank name" placeholder="Bank name" value={bankName ?? ""} maxLength={40} onChange={(e) => edit.onChange("bankName", e.target.value)} className={cn(field, "flex-1 text-base font-semibold")} />
+          <label className="tap-target flex min-w-0 flex-1"><input aria-label="Bank name" placeholder="Bank name" value={bankName ?? ""} maxLength={40} onChange={(e) => edit.onChange("bankName", e.target.value)} className={cn(field, "w-full text-base font-semibold")} /></label>
         ) : (
           <span className="truncate text-base font-semibold">{bankName || " "}</span>
         )}
@@ -79,8 +79,8 @@ export function CardFace({ kind, name, bankName, last4, color, edit, footer, cla
       <div className="mt-3 flex items-center gap-[0.6em] font-mono text-lg tracking-[0.14em] tabular-nums">
         <span aria-hidden className="opacity-70">••••</span><span aria-hidden className="opacity-70">••••</span><span aria-hidden className="opacity-70">••••</span>
         {edit ? (
-          <input aria-label="Last 4 digits of the card" placeholder="1234" inputMode="numeric" autoComplete="off" value={last4 ?? ""}
-            onChange={(e) => edit.onChange("last4", lastDigits(e.target.value, last4 ?? ""))} className={cn(field, "w-[calc(4ch+0.8em)] shrink-0 tracking-[0.14em]")} />
+          <label className="tap-target flex shrink-0"><input aria-label="Last 4 digits of the card" placeholder="1234" inputMode="numeric" autoComplete="off" value={last4 ?? ""}
+            onChange={(e) => edit.onChange("last4", lastDigits(e.target.value, last4 ?? ""))} className={cn(field, "w-[calc(4ch+0.8em)] tracking-[0.14em]")} /></label>
         ) : (
           <span>{last4 || <span className="opacity-70">••••</span>}</span>
         )}
@@ -88,7 +88,9 @@ export function CardFace({ kind, name, bankName, last4, color, edit, footer, cla
 
       <div className="mt-2 flex items-end justify-between gap-3">
         {edit ? (
-          <input aria-label="Name" placeholder="Card name" value={name} autoFocus={edit.autoFocus} onChange={(e) => edit.onChange("name", e.target.value)} className={cn(field, "flex-1 text-xs font-medium uppercase tracking-wider placeholder:normal-case placeholder:tracking-normal")} />
+          // On a touch screen the field is 16px text drawn at three quarters: iOS zooms the page for anything smaller, and a transform does not count.
+          // Each field sits in a label, whose touch area reaches past the thin line of text.
+          <label className="tap-target flex min-w-0 flex-1"><input aria-label="Name" placeholder="Card name" value={name} autoFocus={edit.autoFocus} onChange={(e) => edit.onChange("name", e.target.value)} className={cn(field, "w-full text-xs font-medium uppercase tracking-wider placeholder:normal-case placeholder:tracking-normal pointer-coarse:w-[133.34%] pointer-coarse:shrink-0 pointer-coarse:origin-left pointer-coarse:scale-75 pointer-coarse:text-base pointer-coarse:leading-none")} /></label>
         ) : (
           <span className="truncate text-xs font-medium uppercase tracking-wider">{name}</span>
         )}
@@ -110,7 +112,7 @@ export function CardThumb({ color, className }: { color: string; className?: str
 /** The colours a card can take, plus any colour from the system picker. */
 export function CardColorPicker({ value, onChange }: { value: string; onChange: (hex: string) => void }) {
   const isPreset = CARD_COLORS.some((c) => c.value === value.toLowerCase());
-  const swatch = "relative size-8 shrink-0 rounded-full ring-1 ring-foreground/15 transition-transform hover:scale-110 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring";
+  const swatch = "tap-target relative size-8 shrink-0 rounded-full ring-1 ring-foreground/15 transition-transform hover:scale-105 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring";
   return (
     <div role="radiogroup" aria-label="Card colour" className="flex flex-wrap items-center justify-center gap-2.5">
       {CARD_COLORS.map((c) => {

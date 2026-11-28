@@ -1,4 +1,4 @@
-import { Fragment, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { Fragment, useMemo, useRef, useState, type CSSProperties } from "react";
 import { useLocation } from "react-router";
 import { useOpenEntry } from "@/lib/nav";
 import { ArrowRight, Camera, Mail, Merge, Repeat, Star, Users } from "lucide-react";
@@ -51,12 +51,12 @@ export function TransactionRow({ tx, onClick, onLongPress, selected, onSelect, s
   const sub = isTransfer ? (tx.note ? route : "") : route;
   const amount = isTransfer ? tx.amount : tx.amount;
   return (
-    <div className={cn("flex items-center gap-3 px-4 py-2.5 border-b last:border-b-0 text-sm", onClick && "cursor-pointer hover:bg-accent/40 active:bg-accent", onLongPress && "select-none [-webkit-touch-callout:none]", selected && "bg-primary/10", open && "bg-accent", className)}
+    <div className={cn("flex items-center gap-3 px-4 py-2.5 border-b last:border-b-0 text-sm", onClick && "cursor-pointer hover:bg-accent/40 active:bg-accent", onLongPress && "select-none [-webkit-touch-callout:none]", selected && "bg-primary/8", open && "bg-accent", className)}
       aria-current={open || undefined}
       role={onClick ? "button" : undefined} tabIndex={onClick ? 0 : undefined}
       onKeyDown={onClick ? (e) => { if (e.target === e.currentTarget && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); onClick(); } } : undefined}
       onClick={() => { if (press.current.fired) { press.current.fired = false; return; } onClick?.(); }} {...pressProps}>
-      {onSelect ? <Checkbox checked={!!selected} onCheckedChange={(v) => onSelect(!!v)} onClick={(e) => e.stopPropagation()} /> : null}
+      {onSelect ? <Checkbox checked={!!selected} onCheckedChange={(v) => onSelect(!!v)} onClick={(e) => e.stopPropagation()} aria-label="Select this entry" /> : null}
       <div className="w-20 shrink-0 text-xs text-muted-foreground leading-tight line-clamp-2">
         {showDate ? <div className="text-foreground">{tx.date.slice(5).replace("-", "/")}</div> : null}
         {label}
@@ -94,7 +94,7 @@ export function DayHeader({ date, income, expense, totals = true, style, classNa
     <div className={cn("flex items-center gap-2 px-4 py-1.5 bg-muted/40 border-b text-sm", className)} style={style}>
       <span className="text-xl font-semibold tabular w-8">{d}</span>
       <span className="text-[11px] text-muted-foreground">{String(m).padStart(2, "0")}/{y}</span>
-      <span className="text-[10px] rounded bg-muted-foreground/70 text-background px-1.5 py-0.5">{WEEKDAY_SHORT[weekday(date)]}</span>
+      <span className="text-[10px] rounded bg-muted-foreground text-background px-1.5 py-0.5">{WEEKDAY_SHORT[weekday(date)]}</span>
       <span className="flex-1" />
       {totals ? (
         <>
@@ -107,11 +107,13 @@ export function DayHeader({ date, income, expense, totals = true, style, classNa
 }
 
 /**
- * A draft read from Gmail, on its day in the ledger: the same shape of row, faded, until it is
- * saved. Not swipeable (that would read as deleting an entry); dismissing happens in the form or on
+ * A draft read from Gmail, on its day in the ledger: the same shape of row, in grey, until it is
+ * saved (grey rather than faded: at 55% its small text was under 4.5:1). Not swipeable (that would read as deleting an entry); dismissing happens in the form or on
  * the review page. While selecting it can be ticked, to link it to the entry it already is.
  */
 export function DraftRow({ draft, onClick, selected, onSelect, className }: { draft: Draft; onClick?: () => void; selected?: boolean; onSelect?: (v: boolean) => void; className?: string }) {
+  // not an entry yet: its note and amount are in the secondary grey (a ticked one shows as an entry would)
+  const muted = !selected;
   const { accountName, categoryLabel, fmtSub } = useApp();
   const p = draft.proposal;
   const isTransfer = p.type === "transfer";
@@ -119,7 +121,7 @@ export function DraftRow({ draft, onClick, selected, onSelect, className }: { dr
   const method = p.accountId ? (isTransfer ? `${accountName(p.accountId)} → ${accountName(p.toAccountId)}` : accountName(p.accountId)) : "";
   return (
     <div
-      className={cn("flex items-center gap-3 px-4 py-2.5 border-b last:border-b-0 text-sm", onClick && "cursor-pointer hover:bg-accent/40 active:bg-accent", selected && "bg-primary/10", className)}
+      className={cn("flex items-center gap-3 px-4 py-2.5 border-b last:border-b-0 text-sm", onClick && "cursor-pointer hover:bg-accent/40 active:bg-accent", selected && "bg-primary/8", className)}
       role={onClick ? "button" : undefined} tabIndex={onClick ? 0 : undefined} aria-label={`Unsaved entry from Gmail: ${p.note || label}`}
       onClick={onClick} onKeyDown={onClick ? (e) => { if (e.target === e.currentTarget && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); onClick(); } } : undefined}
     >
@@ -128,15 +130,15 @@ export function DraftRow({ draft, onClick, selected, onSelect, className }: { dr
       <div className="min-w-0 flex-1">
         <div className="truncate flex items-center gap-1.5">
           <Mail className="size-3 shrink-0 text-muted-foreground" aria-hidden />
-          <span className="truncate">{p.note || label}</span>
+          <span className={cn("truncate", muted && "text-muted-foreground")}>{p.note || label}</span>
           {p.type === "expense" && p.amount < 0 ? <Badge variant="secondary" className="text-[10px] px-1 py-0">Refund</Badge> : null}
         </div>
         <div className="text-xs text-muted-foreground truncate">
-          Unsaved{method ? ` · ${method}` : ""}{!p.accountId ? <span className="text-amber-600 dark:text-amber-400"> · Pick payment method</span> : null}
+          Unsaved{method ? ` · ${method}` : ""}{!p.accountId ? <span className="text-amber-700 dark:text-amber-400"> · Pick payment method</span> : null}
         </div>
       </div>
       <div className="text-right shrink-0">
-        <EntryMoney type={p.type} amount={p.amount} />
+        <EntryMoney type={p.type} amount={p.amount} className={muted ? "text-muted-foreground" : undefined} />
         {p.subAmount && p.subCurrency ? <div className="text-[11px] text-muted-foreground">{fmtSub(Math.abs(p.subAmount), p.subCurrency)}</div> : null}
       </div>
     </div>
@@ -149,10 +151,6 @@ const rowKey = (t: Tx) => (t.source ? `g:${t.source.messageId}` : t._id);
 /** What a day lists, in order: entries and drafts by time, then the coming dates. */
 type Row = { kind: "tx"; t: Tx; at: number } | { kind: "draft"; d: Draft; at: number } | { kind: "upcoming"; o: Occurrence; at: number };
 
-/** Faded while the row is a draft, solid once saved; a 300 ms CSS fade between the two (none under reduced motion), so a month of rows carries no animation objects. */
-function Fade({ faded, children, style, className }: { faded: boolean; children: ReactNode; style?: CSSProperties; className?: string }) {
-  return <div className={cn("transition-opacity duration-300 motion-reduce:transition-none", faded && "opacity-[0.55]", className)} style={style}>{children}</div>;
-}
 
 
 
@@ -212,7 +210,7 @@ export function TransactionList({ txs, drafts, upcoming, selectable, selected, o
           <Fragment key={date}>
             <DayHeader date={date} income={k.income} expense={k.expense} totals={list.length > 0} />
             {rows.map((r) => r.kind === "tx" ? (
-              <Fade key={rowKey(r.t)} faded={false}>
+              <div key={rowKey(r.t)}>
                 <SwipeToDelete className="border-b last:border-b-0" disabled={selectable} {...swipe.row(r.t._id)} onDelete={() => remove(r.t)}>
                   <TransactionRow
                     tx={r.t}
@@ -225,17 +223,17 @@ export function TransactionList({ txs, drafts, upcoming, selectable, selected, o
                     className="border-b-0"
                   />
                 </SwipeToDelete>
-              </Fade>
+              </div>
             ) : r.kind === "draft" ? (
-              // a ticked draft shows solid, so it reads as picked rather than greyed out
-              <Fade key={`g:${r.d.messageId}`} faded={!selected?.has(r.d._id)}>
+              // a ticked draft shows as an entry would, so it reads as picked rather than greyed out
+              <div key={`g:${r.d.messageId}`}>
                 <DraftRow draft={r.d} onClick={selectable ? () => onToggle?.(r.d._id, !selected?.has(r.d._id)) : () => openEntry("new", { draft: r.d._id })}
                   selected={selected?.has(r.d._id)} onSelect={selectable ? (v) => onToggle?.(r.d._id, v) : undefined} />
-              </Fade>
+              </div>
             ) : (
-              <Fade key={`r:${r.o.repeat._id}:${r.o.date}`} faded>
-                <UpcomingRow occ={r.o} onClick={selectable ? undefined : () => setOcc(r.o)} />
-              </Fade>
+              <div key={`r:${r.o.repeat._id}:${r.o.date}`}>
+                <UpcomingRow occ={r.o} muted onClick={selectable ? undefined : () => setOcc(r.o)} />
+              </div>
             ))}
           </Fragment>
         );

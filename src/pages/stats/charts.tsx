@@ -121,7 +121,7 @@ export function TrendBars({ data, color = "var(--expense)", limit, limits, onPic
             <ReferenceLine y={toMajor(limit, settings.decimals)} stroke="var(--muted-foreground)" strokeDasharray="4 4" ifOverflow="extendDomain" />
           ) : null}
           {/* bars rise from the baseline on first view */}
-          <Bar dataKey="major" fill={color} radius={[4, 4, 0, 0]} maxBarSize={24} isAnimationActive={!reduce} animationDuration={700} animationEasing="ease-out">
+          <Bar dataKey="major" fill={color} radius={[4, 4, 0, 0]} maxBarSize={24} isAnimationActive={!reduce} animationDuration={450} animationEasing="ease-out">
             {limit !== undefined || focus !== undefined ? rows.map((d, i) => <Cell key={i} fill={limit !== undefined ? fillFor(d) : color} fillOpacity={focus === undefined || focus === i ? 1 : 0.35} />) : null}
           </Bar>
         </BarChart>

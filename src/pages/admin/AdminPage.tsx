@@ -418,8 +418,8 @@ function Dashboard({ data, f, setF, meId, today, metric, setMetric, onPick, relo
           <div role="tablist" aria-label="Sections" className="flex sm:px-2">
             {TABS.map((t) => (
               <button key={t.value} type="button" role="tab" aria-selected={tab === t.value} onClick={() => setTab(t.value)}
-                className={cn("-mb-px flex-1 whitespace-nowrap border-b-2 px-1 py-2.5 text-[13px] transition-colors sm:flex-none sm:px-4 sm:text-sm",
-                  tab === t.value ? "border-primary font-medium text-foreground" : "border-transparent text-muted-foreground hover:text-foreground")}>
+                className={cn("-mb-px flex-1 whitespace-nowrap border-b-2 px-1 py-2.5 text-[13px] transition-colors sm:flex-none sm:px-4 sm:text-sm pointer-coarse:min-h-11",
+                  tab === t.value ? "border-primary text-foreground" : "border-transparent text-muted-foreground hover:text-foreground")}>
                 {t.label}
               </button>
             ))}
@@ -432,7 +432,7 @@ function Dashboard({ data, f, setF, meId, today, metric, setMetric, onPick, relo
           <div role="radiogroup" aria-label="Period" className="flex rounded-md border p-0.5 sm:inline-flex">
             {RANGES.map((r) => (
               <button key={r.days} type="button" role="radio" aria-checked={f.days === r.days} onClick={() => setF({ days: r.days })}
-                className={cn("flex-1 rounded px-2.5 py-1.5 text-sm sm:flex-none sm:py-1", f.days === r.days ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground")}>
+                className={cn("flex-1 rounded px-2.5 py-1.5 text-sm sm:flex-none sm:py-1 pointer-coarse:min-h-11", f.days === r.days ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground")}>
                 {r.label}
               </button>
             ))}

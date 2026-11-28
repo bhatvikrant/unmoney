@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type MouseEvent } from "react";
-import { animate, motion, useMotionValue, useReducedMotion, type PanInfo } from "framer-motion";
+import { animate, motion, useMotionValue, useMotionValueEvent, useReducedMotion, type PanInfo } from "framer-motion";
 import { Trash2 } from "lucide-react";
 import { play } from "@/lib/sound";
 import { cn } from "@/lib/utils";
@@ -18,7 +18,9 @@ const FULL = 160;
 export default function SwipeRow({ children, open, onOpenChange, onDelete, disabled, label = "Delete", className }: SwipeProps) {
   const x = useMotionValue(0);
   const reduce = useReducedMotion();
-  const [dragging, setDragging] = useState(false);
+  // the row is off its resting place, so Delete shows behind it: until the row has slid all the way shut, not just until `open` clears
+  const [uncovered, setUncovered] = useState(false);
+  useMotionValueEvent(x, "change", (v) => setUncovered(v < 0));
   const moved = useRef(false);
   // past FULL, where letting go deletes: a tick marks the moment it locks in
   const armed = useRef(false);
@@ -32,7 +34,6 @@ export default function SwipeRow({ children, open, onOpenChange, onDelete, disab
   }, [open, disabled]);
 
   function end(_: unknown, info: PanInfo) {
-    setDragging(false);
     const at = x.get();
     const full = at < -FULL;
     const next = full || at < -REVEAL / 2 || info.velocity.x < -300;
@@ -55,7 +56,7 @@ export default function SwipeRow({ children, open, onOpenChange, onDelete, disab
     // data-swipe-row lets a page-level swipe (the month swipe on Transactions) leave this row's gesture alone
     <div data-swipe-row={disabled ? undefined : open ? "open" : "closed"} className={cn("relative overflow-hidden", className)}>
       <button type="button" tabIndex={open ? 0 : -1} aria-hidden={!open} onClick={onDelete}
-        className={cn("absolute inset-y-0 right-0 flex w-[88px] flex-col items-center justify-center gap-0.5 bg-destructive text-xs font-medium text-white", !open && !dragging && "invisible")}>
+        className={cn("absolute inset-y-0 right-0 flex w-[88px] flex-col items-center justify-center gap-0.5 bg-destructive text-xs font-medium text-white", !uncovered && "invisible")}>
         <Trash2 className="size-4" />{label}
       </button>
       <motion.div
@@ -66,7 +67,7 @@ export default function SwipeRow({ children, open, onOpenChange, onDelete, disab
         dragElastic={{ left: 0.6, right: 0 }}
         dragMomentum={false}
         onPointerDownCapture={() => { moved.current = false; }}
-        onDragStart={() => { moved.current = true; setDragging(true); }}
+        onDragStart={() => { moved.current = true; }}
         onDrag={() => {
           const a = x.get() < -FULL;
           if (a !== armed.current) { armed.current = a; if (a) play("tick"); }

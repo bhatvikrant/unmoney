@@ -48,7 +48,7 @@ export function PinPad({ title, onComplete, error, subtitle, message, disabled }
             disabled={!k || disabled}
             aria-label={k === "⌫" ? "Delete last digit" : undefined}
             onClick={() => (k === "⌫" ? setPin((p) => p.slice(0, -1)) : setPin((p) => (p.length < 4 ? p + k : p)))}
-            className={cn("size-16 rounded-full text-2xl font-light flex items-center justify-center", k && "bg-muted hover:bg-accent active:scale-95 transition", disabled && "opacity-40")}
+            className={cn("size-16 rounded-full text-2xl font-light flex items-center justify-center", k && "bg-muted hover:bg-accent active:scale-[0.97] transition", disabled && "opacity-40")}
           >
             {k === "⌫" ? <Delete className="size-6" /> : k}
           </button>

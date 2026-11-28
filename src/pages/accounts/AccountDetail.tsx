@@ -116,7 +116,7 @@ export default function AccountDetail() {
             {!drawsFromLinked({ kind: data.kind, linkedAccountId: a.linkedAccountId }) ? (
               <div className="text-xs text-muted-foreground">
                 {a.reconciledAt ? `${reconciledLabel(a.reconciledAt, today)} · ` : null}
-                <button type="button" className="underline underline-offset-4 hover:text-foreground" onClick={() => setAdjusting(true)}>Adjust balance</button>
+                <button type="button" className="tap-target underline underline-offset-4 hover:text-foreground" onClick={() => setAdjusting(true)}>Adjust balance</button>
               </div>
             ) : null}
           </div>
