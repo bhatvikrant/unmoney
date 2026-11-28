@@ -13,6 +13,7 @@ export function PageHeader({ title, hideTitle, back, left, right, className, sub
   hideTitle?: boolean;
 }) {
   const goBack = useGoBack();
+  const bare = !!hideTitle && !back && !left && !right;
   // the tab and the screen reader say which screen this is
   useEffect(() => {
     if (typeof title !== "string" || !title) return;
@@ -23,8 +24,10 @@ export function PageHeader({ title, hideTitle, back, left, right, className, sub
   }, [title]);
   return (
     <header className={cn("sticky top-0 z-30 bg-background border-b", className)}>
-      <div className="mx-auto max-w-3xl flex h-12 items-center px-2 gap-1">
-        <div className="flex items-center min-w-0 w-24">
+      {/* The sides take what their buttons need and share the rest equally, so a title is cut only when the row is really full. With no title and no buttons there is no row at all. */}
+      {bare ? <h1 className="sr-only">{title}</h1> : (
+      <div className="mx-auto grid h-12 max-w-3xl grid-cols-[minmax(max-content,1fr)_minmax(0,auto)_minmax(max-content,1fr)] items-center gap-1 px-2">
+        <div className="flex items-center">
           {back ? (
             <Button variant="ghost" size="icon" aria-label="Back" onClick={() => goBack(typeof back === "string" ? back : undefined)}>
               <ChevronLeft className="size-5" />
@@ -32,9 +35,10 @@ export function PageHeader({ title, hideTitle, back, left, right, className, sub
           ) : null}
           {left}
         </div>
-        {title && !hideTitle ? <h1 className="flex-1 text-center font-semibold truncate">{title}</h1> : <div className="flex-1">{title ? <h1 className="sr-only">{title}</h1> : null}</div>}
-        <div className="flex items-center justify-end w-24 gap-0.5">{right}</div>
+        {title && !hideTitle ? <h1 className="truncate text-center font-semibold">{title}</h1> : <div>{title ? <h1 className="sr-only">{title}</h1> : null}</div>}
+        <div className="flex items-center justify-end gap-0.5">{right}</div>
       </div>
+      )}
       <SyncStrip />
       {sub}
     </header>

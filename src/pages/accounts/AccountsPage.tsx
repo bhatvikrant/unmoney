@@ -26,7 +26,7 @@ import { reconciledLabel, dateLabel } from "@/lib/format";
 import { useToday } from "@/lib/today";
 
 /** A section's header: a tinted band, so the rows under it read as its contents. */
-const sectionHead = "w-full flex items-center px-4 py-2 text-sm text-muted-foreground bg-muted/60";
+const sectionHead = "w-full flex items-center px-4 py-2 text-sm text-muted-foreground bg-muted/60 pointer-coarse:min-h-11";
 
 export default function AccountsPage() {
   const bar = useBottomBar();
@@ -170,7 +170,7 @@ export default function AccountsPage() {
                     <>
                       {hiddenOpen ? hidden.map((a) => renderRow(a, { indent: !!g.group, dim: true })) : null}
                       <button type="button" aria-expanded={hiddenOpen} onClick={() => setShowHidden((s) => flip(s, g.id))}
-                        className={cn("w-full flex items-center gap-1 py-2 pr-4 text-xs text-muted-foreground hover:bg-accent/40 text-left border-t", g.group ? "pl-9" : "pl-4")}>
+                        className={cn("w-full flex items-center gap-1 py-2 pr-4 text-xs text-muted-foreground hover:bg-accent/40 text-left border-t pointer-coarse:min-h-11", g.group ? "pl-9" : "pl-4")}>
                         <ChevronDown className={cn("size-3.5 transition-transform", !hiddenOpen && "-rotate-90")} />
                         {hidden.length} hidden
                       </button>

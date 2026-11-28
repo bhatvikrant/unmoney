@@ -102,13 +102,13 @@ export default function RepeatSettings() {
             const when = r.kind === "installment" ? `${r.installmentCount} installments from ${r.startDate}` : `${FREQ_LABEL[r.frequency]} · next ${r.nextDate}${r.endDate ? ` · until ${r.endDate}` : ""}`;
             return (
               <SwipeToDelete key={r._id} className="border-b last:border-b-0" {...swipe.row(r._id)} onDelete={() => void del(r._id)}>
-                <button type="button" onClick={() => openEdit(r)} className={cn("w-full flex items-center gap-3 px-4 py-2.5 text-sm text-left hover:bg-accent/40", !r.active && "opacity-60")}>
+                <button type="button" onClick={() => openEdit(r)} className={cn("w-full flex items-center gap-3 px-4 py-2.5 text-sm text-left hover:bg-accent/40")}>
                   <div className="w-20 shrink-0 text-xs text-muted-foreground line-clamp-2">{t.type === "transfer" ? "Transfer" : categoryLabel(t)}</div>
                   <div className="flex-1 min-w-0">
-                    <div className={cn("truncate", !t.note && "text-muted-foreground")}>{t.note || "No note"}</div>
+                    <div className={cn("truncate", (!t.note || !r.active) && "text-muted-foreground")}>{t.note || "No note"}</div>
                     <div className="text-xs text-muted-foreground truncate">{accounts} · {when}{!r.active ? " · stopped" : ""}</div>
                   </div>
-                  <Money amount={t.amount} kind={kind} />
+                  <Money amount={t.amount} kind={r.active ? kind : "plain"} muted={!r.active} />
                 </button>
               </SwipeToDelete>
             );

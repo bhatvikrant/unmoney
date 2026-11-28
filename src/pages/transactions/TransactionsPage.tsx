@@ -56,7 +56,11 @@ function swipeHintOnce() {
 export default function TransactionsPage() {
   const nav = useNavigate();
   const { settings, ledger } = useApp();
-  const { month, range, setMonth } = useMonthParam();
+  const { month, range, setMonth: putMonth } = useMonthParam();
+  // A month reached with the arrow keys just shows: keys repeat, and the rows' rise is for a tap or a swipe.
+  const [keyed, setKeyed] = useState<string | null>(null);
+  const setMonth = (m: Parameters<typeof putMonth>[0]) => { setKeyed(null); putMonth(m); };
+  const byKey = (m: Parameters<typeof putMonth>[0] | null | undefined) => { if (m) { setKeyed(m); putMonth(m); } };
   const monthsWithData = useMonthsWithData("transactions");
   const openEntry = useOpenEntry();
   const entryOpen = useLocation().pathname.startsWith("/t/");
@@ -68,7 +72,7 @@ export default function TransactionsPage() {
   const prev = () => { if (nb.prev) setMonth(nb.prev); };
   const next = () => { if (nb.next) setMonth(nb.next); };
   // not while an entry is open beside the list: they would replace it and lose unsaved edits
-  useShortcuts({ n: () => openEntry("new", { date: addDate() }), q: () => setQuickOpen(true), "/": () => nav("/search"), ArrowLeft: prev, ArrowRight: next, t: goToday }, !entryOpen);
+  useShortcuts({ n: () => openEntry("new", { date: addDate() }), q: () => setQuickOpen(true), "/": () => nav("/search"), ArrowLeft: () => byKey(nb.prev), ArrowRight: () => byKey(nb.next), t: goToday }, !entryOpen);
   const [sp, setSp] = useSearchParams();
   const view = (sp.get("view") as View) || settings.startScreen;
   const setView = (v: View) => { const n = new URLSearchParams(sp); n.set("view", v); setSp(n, { replace: true }); };
@@ -106,7 +110,7 @@ export default function TransactionsPage() {
     ? (raw ?? []).filter((t) => t.type === "transfer" && !kindsOf(t, ledger).expense && (filterAcc.has(t.accountId) || (!!t.toAccountId && filterAcc.has(t.toAccountId)))).length
     : 0), [raw, filterAcc, filterType, filterCat, ledger]);
 
-  // drafts from Gmail sit on their days as faded rows, never in the sums; a filtered list hides them
+  // drafts from Gmail sit on their days as grey rows, never in the sums; a filtered list hides them
   // and so do drafts a SIP will take once saved
   const drafts = useMemo(() => {
     if (filtered) return [];
@@ -144,7 +148,7 @@ export default function TransactionsPage() {
             {filtered ? (
               <div className="flex items-center gap-2 px-4 py-1.5 text-xs bg-muted/50 border-b">
                 <span className="text-muted-foreground">Filtered{filterType ? ` · ${filterType}` : ""}{filterAcc.size ? ` · ${filterAcc.size} payment method${filterAcc.size === 1 ? "" : "s"}` : ""}{filterCat.size ? ` · ${filterCat.size} categories` : ""}{hiddenTransfers ? ` · ${hiddenTransfers} transfer${hiddenTransfers === 1 ? "" : "s"} hidden` : ""}</span>
-                <button type="button" className="ml-auto flex items-center gap-1 underline-offset-4 hover:underline" onClick={clearFilter}><X className="size-3" />Clear</button>
+                <button type="button" className="tap-target ml-auto flex items-center gap-1 underline-offset-4 hover:underline" onClick={clearFilter}><X className="size-3" />Clear</button>
               </div>
             ) : null}
           </div>
@@ -158,7 +162,7 @@ export default function TransactionsPage() {
         <GmailNudge from={range.from} to={range.to} />
         <SipNudge from={range.from} to={range.to} />
         {raw === undefined ? <div className="p-8 text-center text-sm text-muted-foreground">Loading…</div> : null}
-        {raw && view === "daily" ? <TransactionList txs={txs} drafts={drafts} upcoming={upcoming} selectable={bulk.active} selected={bulk.selected} onToggle={bulk.toggle} onLongPress={bulk.start} settleKey={month} emptyText="No transactions this month. Tap + to add one." /> : null}
+        {raw && view === "daily" ? <TransactionList txs={txs} drafts={drafts} upcoming={upcoming} selectable={bulk.active} selected={bulk.selected} onToggle={bulk.toggle} onLongPress={bulk.start} settleKey={month === keyed ? undefined : month} emptyText="No transactions this month. Tap + to add one." /> : null}
         {raw && view === "calendar" ? <CalendarView txs={txs} range={range} /> : null}
         {raw && view === "weekly" ? <WeeklyView txs={txs} range={range} /> : null}
         {view === "monthly" ? <MonthlyView month={month} reachable={reachable} onPick={(m) => { setMonth(m); setView("daily"); }} /> : null}
@@ -228,7 +232,7 @@ function CalendarView({ txs, range }: { txs: Tx[]; range: { from: string; to: st
               key={d}
               type="button"
               onClick={() => inMonth && setDay(d)}
-              className={cn("min-h-[4.6rem] border-r border-b p-1 text-left flex flex-col text-[10px] leading-tight", !inMonth && "bg-muted/40 text-muted-foreground/60", d === today && "bg-primary/10")}
+              className={cn("min-h-[4.6rem] border-r border-b p-1 text-left flex flex-col text-[10px] leading-tight", !inMonth && "bg-muted/40 text-muted-foreground", d === today && "bg-primary/6")}
             >
               <span className={cn("text-xs", w === 0 && "text-expense", w === 6 && "text-income", d === today && "font-semibold")}>{parts(d).d === 1 || d === range.from ? `${String(parts(d).m).padStart(2, "0")}/${String(parts(d).d).padStart(2, "0")}` : parts(d).d}</span>
               {dots?.length ? <span className="flex gap-0.5 mt-0.5">{dots.slice(0, 4).map((c, i) => <span key={i} className="size-1.5 rounded-full" style={{ background: c }} />)}</span> : null}
@@ -273,7 +277,7 @@ function WeeklyView({ txs, range }: { txs: Tx[]; range: { from: string; to: stri
       <div className={PERIOD_TABLE}>
       <div className={cn(PERIOD_ROW, "px-4 py-1.5 text-[11px] text-muted-foreground border-b")}><span>Week</span><span>Income</span><span>Expenses</span><span>Total</span></div>
       {rows.map((r) => (
-        <button key={r.from} type="button" onClick={() => setOpen(r)} className={cn(PERIOD_ROW, "px-4 py-3 border-b text-sm w-full text-left hover:bg-accent/40")}>
+        <button key={r.from} type="button" onClick={() => setOpen(r)} className={cn(PERIOD_ROW, "px-4 py-3 border-b text-sm w-full text-left hover:bg-accent/40 pointer-coarse:min-h-11")}>
           <span className="text-xs">{dateLabel(r.from)} – {dateLabel(r.to)}</span>
           <Money amount={r.income} kind="income" className="text-xs" />
           <Money amount={r.expense} kind="expense" className="text-xs" />
@@ -306,7 +310,7 @@ function MonthlyView({ month, reachable, onPick }: { month: string; reachable: (
     <div className={PERIOD_TABLE}>
       <div className={cn(PERIOD_ROW, "px-4 py-1.5 text-[11px] text-muted-foreground border-b")}><span>{y}</span><span>Income</span><span>Expenses</span><span>Total</span></div>
       {rows.map((r) => (
-        <button key={r.key} type="button" disabled={!reachable(r.key)} title={reachable(r.key) ? undefined : "Nothing this month"} onClick={() => onPick(r.key)} className={cn(PERIOD_ROW, "px-4 py-3 border-b text-sm w-full text-left hover:bg-accent/40 disabled:pointer-events-none disabled:opacity-40", r.key === month && "bg-accent/30")}>
+        <button key={r.key} type="button" disabled={!reachable(r.key)} title={reachable(r.key) ? undefined : "Nothing this month"} onClick={() => onPick(r.key)} className={cn(PERIOD_ROW, "px-4 py-3 border-b text-sm w-full text-left hover:bg-accent/40 disabled:pointer-events-none disabled:opacity-40 pointer-coarse:min-h-11", r.key === month && "bg-accent/30")}>
           <span>{r.label}</span>
           <Money amount={r.income} kind="income" className="text-xs" />
           <Money amount={r.expense} kind="expense" className="text-xs" />

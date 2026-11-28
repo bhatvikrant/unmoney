@@ -71,7 +71,7 @@ export default function CurrencySettings() {
         <Section title="Change main currency">
           <div className="p-3"><Input placeholder="Search" value={q} onChange={(e) => setQ(e.target.value)} /></div>
           <div className="max-h-80 overflow-y-auto">
-            {list.map((c) => <button key={c.code} type="button" onClick={() => { setPicking(c.code); void getRates(c.code); }} className={cn("w-full flex justify-between px-4 py-2.5 text-sm border-t hover:bg-accent/40")}><span>{c.name}</span><span className="text-muted-foreground">{c.code} · {c.symbol}</span></button>)}
+            {list.map((c) => <button key={c.code} type="button" onClick={() => { setPicking(c.code); void getRates(c.code); }} className={cn("w-full flex items-center justify-between px-4 py-2.5 text-sm border-t hover:bg-accent/40 pointer-coarse:min-h-11")}><span>{c.name}</span><span className="text-muted-foreground">{c.code} · {c.symbol}</span></button>)}
           </div>
         </Section>
       </Page>

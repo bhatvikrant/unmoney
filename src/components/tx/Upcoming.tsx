@@ -18,10 +18,13 @@ import { cn } from "@/lib/utils";
 const kindOf = (o: Occurrence) => (o.repeat.template.type === "income" ? "income" : o.repeat.template.type === "expense" ? "expense" : "transfer");
 
 /**
- * A coming date of a repeat schedule, on its day in the ledger: the shape of an entry row, faded
+ * A coming date of a repeat schedule, on its day in the ledger: the shape of an entry row, in grey
  * by the caller, never counted. Tapping it offers Add now / Skip (UpcomingSheet).
  */
-export function UpcomingRow({ occ, onClick, showDate, className }: { occ: Occurrence; onClick?: () => void; showDate?: boolean; className?: string }) {
+export function UpcomingRow({ occ, onClick, showDate, muted, className }: { occ: Occurrence; onClick?: () => void; showDate?: boolean; className?: string;
+  /** On its day in the ledger, among entries: the note and amount in the secondary grey, since it has not happened. */
+  muted?: boolean;
+}) {
   const { accountName, categoryLabel } = useApp();
   const t = occ.repeat.template;
   const isTransfer = t.type === "transfer";
@@ -40,11 +43,11 @@ export function UpcomingRow({ occ, onClick, showDate, className }: { occ: Occurr
       <div className="min-w-0 flex-1">
         <div className="truncate flex items-center gap-1.5">
           <Repeat className="size-3 shrink-0 text-muted-foreground" aria-hidden />
-          <span className="truncate">{t.note || label}</span>
+          <span className={cn("truncate", muted && "text-muted-foreground")}>{t.note || label}</span>
         </div>
         <div className="text-xs text-muted-foreground truncate">Upcoming · {method}</div>
       </div>
-      <Money amount={t.amount} kind={kindOf(occ)} className="shrink-0" />
+      <Money amount={t.amount} kind={kindOf(occ)} muted={muted} className="shrink-0" />
     </div>
   );
 }

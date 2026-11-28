@@ -353,7 +353,7 @@ export default function GmailSettings() {
               </div>
               <Row
                 label={toReview ? `${toReview} ${toReview === 1 ? "draft" : "drafts"} waiting` : "Nothing waiting"}
-                hint={toReview ? "Faded rows in the ledger, or review them all" : "New money mail shows up here to pick from"}
+                hint={toReview ? "Grey rows in the ledger, or review them all" : "New money mail shows up here to pick from"}
                 className="border-t"
                 onClick={toReview ? () => nav("/gmail") : undefined}
                 right={toReview ? <span className="flex items-center gap-1 text-sm font-medium">Review<ChevronRight className="size-4 text-muted-foreground" /></span> : null}
@@ -389,7 +389,7 @@ export default function GmailSettings() {
             <Section title="What is read">
               {s.ai ? <Row label="Mail no rule can read" hint={<>Read by Anthropic's Claude. <AiHow feature="gmail" /></>} /> : null}
               <Row label="Mail Gmail files under Purchases" hint="Receipts from shops the sender list doesn't name" right={<Switch aria-label="Read mail Gmail files under Purchases" checked={s.scanPurchases} onCheckedChange={(v) => void patch({ scanPurchases: v })} />} />
-              <Collapsible label="Senders" hint={s.senders.length ? `${s.senders.length} addresses and domains always read` : "None: only mail with a payment in its subject"} count={s.senders.length}>
+              <Collapsible label="Senders" hint={s.senders.length ? `${s.senders.length} ${s.senders.length === 1 ? "address or domain" : "addresses and domains"} always read` : "None: only mail with a payment in its subject"} count={s.senders.length}>
                 <div className="text-xs text-muted-foreground">Mail from these is always read. Mail from anyone else only when its subject mentions a payment.</div>
                 <div className="mt-3 text-xs uppercase tracking-wide text-muted-foreground">Presets</div>
                 <div className="mt-1 -mx-4 divide-y border-y">
@@ -417,7 +417,7 @@ export default function GmailSettings() {
                   </div>
                 ) : <div className="mt-1.5 text-xs text-muted-foreground">No senders. Turn on a preset or add one below.</div>}
                 <div className="mt-3 flex gap-2">
-                  <Input value={newSender} onChange={(e) => setNewSender(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); addSender(); } }} placeholder="alerts@bank.com or bank.com" className="h-9 text-sm" aria-label="Add a sender" />
+                  <Input value={newSender} onChange={(e) => setNewSender(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); addSender(); } }} placeholder="alerts@bank.com or bank.com" className="h-9" aria-label="Add a sender" />
                   <Button variant="outline" className="h-9" onClick={addSender} disabled={!newSender.trim()}>Add</Button>
                 </div>
               </Collapsible>
@@ -472,7 +472,7 @@ function LookbackPicker({ value, onChange }: { value: Choice; onChange: (d: Choi
     <div role="radiogroup" aria-label="Look back" className="grid grid-cols-3 gap-2 sm:grid-cols-5">
       {CHOICES.map((d) => (
         <button key={d} type="button" role="radio" aria-checked={value === d} onClick={() => onChange(d)}
-          className={cn("h-9 rounded-md border text-sm transition-colors", d === "year" && "col-span-2 sm:col-span-1", value === d ? "border-primary text-foreground font-medium bg-accent/40" : "text-muted-foreground hover:bg-accent/40")}>
+          className={cn("tap-target h-9 rounded-md border text-sm transition-colors", d === "year" && "col-span-2 sm:col-span-1", value === d ? "border-primary text-foreground font-medium bg-accent/40" : "text-muted-foreground hover:bg-accent/40")}>
           {d === 0 ? "From now" : d === "year" ? "Since a year" : `${d} days`}
         </button>
       ))}

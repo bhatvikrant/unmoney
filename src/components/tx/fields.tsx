@@ -119,7 +119,7 @@ export function TagInput({ tags, onChange, suggestions }: { tags: string[]; onCh
         {tags.map((t) => (
           <span key={t} className="inline-flex items-center gap-1 rounded-full bg-muted px-2 py-0.5 text-xs">#{t}<button type="button" aria-label={`Remove ${t}`} className="relative after:absolute after:-inset-2 after:content-['']" onClick={() => onChange(tags.filter((x) => x !== t))}><X className="size-3" /></button></span>
         ))}
-        <input value={draft} onChange={(e) => setDraft(e.target.value)} onKeyDown={onKey} onBlur={() => draft && add(draft)} placeholder={tags.length ? "" : "Add tags"} aria-label="Tags" className="flex-1 min-w-24 rounded-sm bg-transparent outline-none focus-visible:ring-2 focus-visible:ring-ring text-base md:text-sm py-1" />
+        <input value={draft} onChange={(e) => setDraft(e.target.value)} onKeyDown={onKey} onBlur={() => draft && add(draft)} placeholder={tags.length ? "" : "Add tags"} aria-label="Tags" className="flex-1 min-w-24 rounded-sm bg-transparent outline-none focus-visible:ring-2 focus-visible:ring-ring text-base pointer-fine:text-sm py-1 pointer-coarse:py-2.5" />
       </div>
       {draft && sug.length ? (
         <div className="flex gap-1 flex-wrap mt-1">{sug.map((s) => <button key={s} type="button" className="text-xs rounded-full border px-2 py-0.5 hover:bg-accent" onMouseDown={(e) => e.preventDefault() /* keep focus, so blur does not add the half-typed draft first */} onClick={() => add(s)}>#{s}</button>)}</div>

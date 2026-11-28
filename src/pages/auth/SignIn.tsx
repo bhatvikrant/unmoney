@@ -110,14 +110,14 @@ export default function SignIn() {
           </motion.div>
         </div>
 
-        <motion.p {...rise(0.5, 6)} className="mt-5 max-w-xs text-center text-xs text-muted-foreground/80">
+        <motion.p {...rise(0.5, 6)} className="mt-5 max-w-xs text-center text-xs text-muted-foreground">
           Track income, expenses and transfers across every account. Your ledger stays on this device and syncs when you are online.
           If you like, connect Gmail and UnMoney turns the payment mails from your bank and shops into entries you check and save.
         </motion.p>
-        <motion.p {...rise(0.55, 6)} className="mt-3 text-xs text-muted-foreground/80">
-          <Link to="/features" className="underline underline-offset-2 hover:text-foreground">AI features</Link>
+        <motion.p {...rise(0.55, 6)} className="mt-3 text-xs text-muted-foreground">
+          <Link to="/features" className="tap-target underline underline-offset-2 hover:text-foreground">AI features</Link>
           <span aria-hidden="true" className="mx-2">·</span>
-          <Link to="/privacy" className="underline underline-offset-2 hover:text-foreground">Privacy policy</Link>
+          <Link to="/privacy" className="tap-target underline underline-offset-2 hover:text-foreground">Privacy policy</Link>
         </motion.p>
       </div>
     </div>

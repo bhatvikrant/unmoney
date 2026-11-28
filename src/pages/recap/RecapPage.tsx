@@ -102,6 +102,8 @@ function Recap({ month }: { month: string }) {
   // the pull to close: where the finger went down, whether it is a pull or a sideways swipe, its speed
   const pull = useRef<{ x: number; y: number; mode?: "pull" | "side"; lastY: number; lastT: number; vy: number } | null>(null);
   const pulled = useRef(false);
+  // the progress bar's box while a finger slides along it
+  const bar = useRef<DOMRect | null>(null);
   const pullY = useMotionValue(0);
   const pullScale = useTransform(pullY, [0, 600], [1, 0.82]);
   const pullRadius = useTransform(pullY, [0, 60], [0, 28]);
@@ -203,7 +205,10 @@ function Recap({ month }: { month: string }) {
     setTimeout(() => { pulled.current = false; }, 100);
     if (pullY.get() > PULL_CLOSE || p.vy > PULL_FLICK) {
       setStopped(true);
-      void animate(pullY, window.innerHeight, still ? { duration: 0 } : { duration: 0.22, ease: "easeIn" }).then(close);
+      // thrown, not dropped: it leaves at about the speed the finger had, easing out (the curve starts at 1.7 times its average speed)
+      const left = window.innerHeight - pullY.get();
+      const duration = Math.min(0.3, Math.max(0.12, (1.7 * left) / Math.max(p.vy * 1000, 1)));
+      void animate(pullY, window.innerHeight, still ? { duration: 0 } : { duration, ease: "easeOut" }).then(close);
     } else {
       void animate(pullY, 0, still ? { duration: 0 } : { type: "spring", stiffness: 500, damping: 40 });
     }
@@ -230,8 +235,18 @@ function Recap({ month }: { month: string }) {
   // the last card waits, and so does the one with a slider to play with
   const waits = last || card?.kind === "ideas";
   // one button per card: the done ones solid, the current one filling over CARD_MS (a waiting one full), with a taller hit area than its 3 px
+  // To a finger the bar is one control, 44px tall: a segment alone is too narrow to aim at, so sliding along the
+  // bar shows the card under the finger. `data-swipe-row` keeps that slide from also being a swipe to the next card.
+  // The bar is measured once, as the finger lands (`bar`): the last card has one button fewer beside it, so the
+  // bar grows there, and measuring on every move made the slide flip between the last two cards.
+  const slide = (e: React.PointerEvent<HTMLDivElement>) => {
+    const r = bar.current;
+    if (e.pointerType !== "touch" || !r) return;
+    const i = Math.min(n - 1, Math.max(0, Math.floor(((e.clientX - r.left) / r.width) * n)));
+    if (i !== at) go(i);
+  };
   const segments = (
-    <div className="flex flex-1 gap-[3px]" role="group" aria-label={`Card ${at + 1} of ${n}`}>
+    <div className="flex flex-1 gap-[3px]" role="group" aria-label={`Card ${at + 1} of ${n}`} data-swipe-row="open" onPointerDown={(e) => { bar.current = e.currentTarget.getBoundingClientRect(); }} onPointerMove={slide}>
       {cards.map((_, i) => (
         <button
           key={i}
@@ -240,7 +255,7 @@ function Recap({ month }: { month: string }) {
           aria-current={i === at ? "step" : undefined}
           onClick={() => go(i)}
           className={cn(
-            "relative block h-[3px] flex-1 cursor-pointer rounded-[2px] after:absolute after:inset-x-0 after:-inset-y-2",
+            "relative block h-[3px] flex-1 cursor-pointer rounded-[2px] after:absolute after:inset-x-0 after:-inset-y-2 pointer-coarse:after:-inset-y-[21px]",
             "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background",
             i < at || (i === at && waits) ? "bg-foreground" : "bg-foreground/15",
           )}

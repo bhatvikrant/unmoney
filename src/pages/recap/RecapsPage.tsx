@@ -30,7 +30,7 @@ export function YearRecapRow({ row, onOpen }: { row: RecapIndexYearRow; onOpen: 
       onClick={open ? onOpen : undefined}
       right={open ? <ChevronRight className="size-4 text-muted-foreground" /> : undefined}
       iconClassName="bg-primary text-primary-foreground"
-      className={open ? undefined : "opacity-70"}
+      className={open ? undefined : "[&>span:first-child]:opacity-60"}
     />
   );
 }
@@ -77,7 +77,7 @@ export default function RecapsPage() {
                   hint={hint(r)}
                   onClick={open ? () => nav(`/recap/${r.month}`) : undefined}
                   right={open ? <ChevronRight className="size-4 text-muted-foreground" /> : undefined}
-                  className={open ? undefined : "opacity-70"}
+                  className={open ? undefined : "[&>span:first-child]:opacity-60"}
                 />
               );
             })}

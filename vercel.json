@@ -60,6 +60,14 @@
       "destination": "https://us.i.posthog.com/:path"
     },
     {
+      "source": "/api/auth/:path*",
+      "destination": "https://brilliant-cheetah-609.convex.site/api/auth/:path*"
+    },
+    {
+      "source": "/api/gmail/callback",
+      "destination": "https://brilliant-cheetah-609.convex.site/gmail/callback"
+    },
+    {
       "source": "/(.*)",
       "destination": "/index.html"
     }

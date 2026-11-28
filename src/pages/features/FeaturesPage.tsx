@@ -179,7 +179,7 @@ export default function FeaturesPage() {
 
         <nav aria-label="AI features" className="mt-6 flex flex-wrap gap-2">
           {KEYS.map((k) => (
-            <Link key={k} to={`#${k}`} className="rounded-full bg-muted px-3.5 py-1.5 text-sm font-medium hover:bg-accent focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50">
+            <Link key={k} to={`#${k}`} className="tap-target rounded-full bg-muted px-3.5 py-1.5 text-sm font-medium hover:bg-accent focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50">
               {AI_FEATURES[k]}
             </Link>
           ))}

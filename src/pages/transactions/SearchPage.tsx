@@ -140,8 +140,8 @@ export default function SearchPage() {
         <div className="mx-auto max-w-3xl px-3 pb-2 space-y-2">
           <div className="flex gap-2">
             <Input autoFocus placeholder="Search notes, tags, categories, payment methods" value={q} onChange={(e) => setQ(e.target.value)} />
-            {user?.ai ? <Button variant="outline" className="shrink-0" disabled={!q.trim() || asking} onClick={ask}>{asking ? <Loader2 className="size-4 animate-spin" /> : <Sparkles className="size-4" />}Ask AI</Button> : null}
-            <Button variant={showFilters ? "secondary" : "outline"} size="icon" aria-label="Filters" onClick={() => setShowFilters(!showFilters)}><SlidersHorizontal className="size-4" /></Button>
+            {user?.ai ? <Button variant="outline" className="shrink-0 pointer-coarse:h-11" disabled={!q.trim() || asking} onClick={ask}>{asking ? <Loader2 className="size-4 animate-spin" /> : <Sparkles className="size-4" />}Ask AI</Button> : null}
+            <Button variant={showFilters ? "secondary" : "outline"} size="icon" className="pointer-coarse:size-11" aria-label="Filters" onClick={() => setShowFilters(!showFilters)}><SlidersHorizontal className="size-4" /></Button>
           </div>
           {user?.ai ? (
             <p role="status" className="text-xs text-muted-foreground">

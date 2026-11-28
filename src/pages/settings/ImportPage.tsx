@@ -359,7 +359,7 @@ function IosSteps() {
             </>
           ) : null}
           <details open={hasFile === false} className="text-xs text-muted-foreground">
-            <summary className="cursor-pointer">{hasFile ? "Or make it yourself" : "Make it in the Shortcuts app (about a minute)"}</summary>
+            <summary className="tap-target cursor-pointer">{hasFile ? "Or make it yourself" : "Make it in the Shortcuts app (about a minute)"}</summary>
             <ol className="mt-2 ml-4 list-decimal space-y-1">
               <li>In Shortcuts, tap <b>+</b> and name the new shortcut <b>Send to UnMoney</b>.</li>
               <li>Open its details (the <b>ⓘ</b> or the name menu) and turn on <b>Show in Share Sheet</b>. Set it to receive <b>Files</b>.</li>
@@ -649,12 +649,13 @@ function Review({ loaded, answers, onBack, onCancel, onDone }: { loaded: Loaded;
             <Checkbox checked={onlyNew} onCheckedChange={(v) => { setOnlyNew(!!v); setShown(PAGE); }} />Show only rows that are new to UnMoney ({rows.length - left.size})
           </label>
         ) : null}
+        {/* On a phone a row is two lines (date, status, method, amount and type; then category and note), so the amount is never off to the side. From md up it is a table. */}
         <div className="overflow-x-auto max-h-96">
-          <table className="text-xs w-full">
-            <thead className="bg-muted sticky top-0 z-10">
+          <table className="text-xs w-full max-md:block">
+            <thead className="bg-muted sticky top-0 z-10 max-md:hidden">
               <tr>{["Date", "", "Payment method", "Category", "Note", "Amount", "Type"].map((h, k) => <th key={k} className="text-left px-2 py-1 font-medium">{h}</th>)}</tr>
             </thead>
-            <tbody>
+            <tbody className="max-md:block">
               {listed.slice(0, shown).map((i) => {
                 const r = rows[i];
                 const out = left.get(i + 1);
@@ -662,16 +663,16 @@ function Review({ loaded, answers, onBack, onCancel, onDone }: { loaded: Loaded;
                 const at = choices.findIndex((c) => sameCategory(c, r));
                 return (
                   // a row that is not going in is dimmed, so the new ones stand out
-                  <tr key={i} className={cn("border-t", out && "text-muted-foreground")}>
+                  <tr key={i} className={cn("border-t max-md:flex max-md:flex-wrap max-md:items-center max-md:gap-x-2 max-md:gap-y-1.5 max-md:px-4 max-md:py-2 max-md:*:p-0", out && "text-muted-foreground")}>
                     <td className="px-2 py-1 whitespace-nowrap">{r.date}</td>
                     <td className="px-2 py-1 whitespace-nowrap" title={out?.why}>
                       {out ? out.label : <span className="rounded bg-primary/10 px-1.5 py-0.5 font-medium text-primary">New</span>}
                     </td>
-                    <td className="px-2 py-1">{r.account}</td>
-                    <td className="px-2 py-1">
+                    <td className="px-2 py-1 max-md:min-w-0 max-md:truncate">{r.account}</td>
+                    <td className="px-2 py-1 max-md:order-1 max-md:min-w-0 max-md:flex-1 max-md:basis-2/5">
                       {editable ? (
                         <Select value={String(at)} onValueChange={(v) => changeCategory(i, choices[Number(v)])}>
-                          <SelectTrigger className="h-7 w-40 text-xs" aria-label={`Category of row ${i + 1}`}><SelectValue /></SelectTrigger>
+                          <SelectTrigger className="h-7 w-40 text-xs max-md:w-full" aria-label={`Category of row ${i + 1}`}><SelectValue /></SelectTrigger>
                           <SelectContent>
                             {at < 0 ? <SelectItem value="-1">{categoryLabel(r)} (new)</SelectItem> : null}
                             {choices.map((c, k) => <SelectItem key={k} value={String(k)}>{categoryLabel(c)}</SelectItem>)}
@@ -679,14 +680,14 @@ function Review({ loaded, answers, onBack, onCancel, onDone }: { loaded: Loaded;
                         </Select>
                       ) : categoryLabel(r)}
                     </td>
-                    <td className="px-2 py-1 max-w-48 truncate">
+                    <td className="px-2 py-1 max-w-48 truncate max-md:order-2 max-md:max-w-none max-md:flex-1 max-md:basis-2/5">
                       {editable ? (
                         // saved when the field is left: every change re-runs the dry run over the whole file
-                        <Input key={r.note} defaultValue={r.note ?? ""} className="h-7 w-44 text-xs" aria-label={`Note of row ${i + 1}`}
+                        <Input key={r.note} defaultValue={r.note ?? ""} className="h-7 w-44 pointer-fine:text-xs max-md:w-full" aria-label={`Note of row ${i + 1}`}
                           onBlur={(e) => { const note = e.target.value.trim(); if (note !== (r.note ?? "")) change(i, { note }); }} />
                       ) : r.note}
                     </td>
-                    <td className="px-2 py-1 tabular">{r.amount}</td>
+                    <td className="px-2 py-1 tabular max-md:ml-auto max-md:font-medium">{r.amount}</td>
                     <td className="px-2 py-1">{r.type}</td>
                   </tr>
                 );

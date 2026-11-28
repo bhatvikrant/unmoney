@@ -43,7 +43,7 @@ export function YearField({ value, onChange }: { value: string; onChange: (v: st
       <div className="mt-2 flex flex-wrap gap-1.5" aria-label="Recent years">
         {recent.map((y) => (
           <button key={y} type="button" onClick={() => onChange(String(y))} aria-pressed={value === String(y)}
-            className={cn("rounded-full border px-2.5 py-0.5 text-xs tabular transition-colors", value === String(y) ? "border-primary bg-accent/40 font-medium text-foreground" : "text-muted-foreground hover:bg-accent/40")}>
+            className={cn("tap-target rounded-full border px-2.5 py-0.5 text-xs tabular transition-colors", value === String(y) ? "border-primary bg-accent/40 text-foreground" : "text-muted-foreground hover:bg-accent/40")}>
             {y === thisYear ? "This year" : y}
           </button>
         ))}
@@ -56,7 +56,7 @@ export function YearField({ value, onChange }: { value: string; onChange: (v: st
 function Fact({ icon: Icon, children, tone }: { icon: typeof Clock; children: React.ReactNode; tone?: "good" | "warn" }) {
   return (
     <div className="flex items-start gap-2 text-xs">
-      <Icon className={cn("mt-px size-3.5 shrink-0", tone === "good" ? "text-income" : tone === "warn" ? "text-amber-600 dark:text-amber-400" : "text-muted-foreground")} />
+      <Icon className={cn("mt-px size-3.5 shrink-0", tone === "good" ? "text-income" : tone === "warn" ? "text-amber-700 dark:text-amber-400" : "text-muted-foreground")} />
       <span className="text-muted-foreground">{children}</span>
     </div>
   );
