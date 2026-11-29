@@ -710,9 +710,11 @@ function UsersTable({ rows, onPick, period, now }: { rows: UserRow[]; onPick: (i
     .sort((a, b) => ((a[sort.key] ?? 0) - (b[sort.key] ?? 0)) * (sort.desc ? -1 : 1));
   const th = (key: SortKey, label: string) => (
     <th className="px-2 py-2 text-right font-normal">
-      <button type="button" onClick={() => setSort((s) => ({ key, desc: s.key === key ? !s.desc : true }))} className={cn("whitespace-nowrap hover:text-foreground", sort.key === key && "text-foreground")}
+      <button type="button" onClick={() => setSort((s) => ({ key, desc: s.key === key ? !s.desc : true }))} className={cn("relative whitespace-nowrap hover:text-foreground", sort.key === key && "text-foreground")}
         aria-sort={sort.key === key ? (sort.desc ? "descending" : "ascending") : undefined}>
-        {label}{sort.key === key ? (sort.desc ? " ↓" : " ↑") : ""}
+        {label}
+        {/* in the gap between two columns, out of the layout: sorting moves no column, and the label stays over its numbers */}
+        {sort.key === key ? <span className="absolute left-full pl-0.5">{sort.desc ? "↓" : "↑"}</span> : null}
       </button>
     </th>
   );
