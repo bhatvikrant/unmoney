@@ -164,7 +164,7 @@ export default function SearchPage() {
         </div>
       } />
       <Page className={cn(bulk.active && "pb-40")}>
-        {!active ? <div className="p-10 text-center text-sm text-muted-foreground">Type to search, or open the filters.{user?.ai ? ` Or type a question, like "food over 500 last month", and tap Ask AI.` : ""}</div> : null}
+        {!active ? <div className="p-10 text-center text-sm text-muted-foreground">Type to search, or open the filters.{user?.ai ? ` Or type a question, like “food over 500 last month”, and tap Ask AI.` : ""}</div> : null}
         {active && results === undefined ? <div className="p-8 text-center text-sm text-muted-foreground">Searching…</div> : null}
         {answered ? (
           <div className="bg-card border-b text-sm">
