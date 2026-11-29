@@ -70,7 +70,7 @@ export type Archetype = "The Planner" | "The Homebody" | "The Foodie" | "The Exp
 export const PERSONALITY_WHY: Record<Archetype, string> = {
   "The Planner": "Most of your money moves on a schedule, and budgets mostly held.",
   "The Homebody": "Home took the biggest share by far.",
-  "The Foodie": "Eating well was the year's main line item.",
+  "The Foodie": "Eating well was the year’s main line item.",
   "The Explorer": "A fifth of the year went on getting somewhere.",
   "The Weekender": "Saturdays and Sundays carried nearly half the year.",
   "The Night Owl": "Most of your entries land after nine.",
