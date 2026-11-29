@@ -104,7 +104,7 @@ export function MarkSipSheet({ picked, open, onOpenChange, onDone }: {
     : "Only payments read from Gmail can be SIPs.";
   return (
     <BottomSheet open={open} onOpenChange={onOpenChange} title={title} description={description}>
-      <div className="space-y-3 px-2">
+      <form className="space-y-3 px-2" onSubmit={(e) => { e.preventDefault(); void save(); }}>
         {!existing ? (
           <div className="flex items-center gap-2">
             <label htmlFor="mark-sip-name" className="w-16 shrink-0 text-sm text-muted-foreground">Name</label>
@@ -114,7 +114,7 @@ export function MarkSipSheet({ picked, open, onOpenChange, onDone }: {
         {needsAccount ? (
           <div className="flex items-center gap-2">
             <span className="w-16 shrink-0 text-sm text-muted-foreground">Paid from</span>
-            <Button variant="outline" className="h-9 flex-1 justify-start" onClick={() => setPicking(true)}>
+            <Button type="button" variant="outline" className="h-9 flex-1 justify-start" onClick={() => setPicking(true)}>
               {accountId ? accountName(accountId) : "Pick the bank account"}
             </Button>
           </div>
@@ -136,10 +136,10 @@ export function MarkSipSheet({ picked, open, onOpenChange, onDone }: {
           })}
         </div>
         {needsAccount && !accountId ? <p className="px-1 text-xs text-muted-foreground">The mails didn’t say which bank account these came from.</p> : null}
-        <Button className="h-11 w-full" disabled={!chosen.length || busy || (!existing && !name.trim()) || (needsAccount && !accountId)} onClick={() => void save()}>
+        <Button type="submit" className="h-11 w-full" disabled={!chosen.length || busy || (!existing && !name.trim()) || (needsAccount && !accountId)}>
           {existing ? `Add ${chosen.length} to ${existing.name}` : `Make it a SIP · ${chosen.length} payment${chosen.length === 1 ? "" : "s"}`}
         </Button>
-      </div>
+      </form>
       <AccountPicker open={picking} onOpenChange={setPicking} onPick={setAccountId} title="Paid from" />
     </BottomSheet>
   );

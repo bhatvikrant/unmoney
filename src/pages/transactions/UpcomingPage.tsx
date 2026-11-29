@@ -117,7 +117,7 @@ export default function UpcomingPage() {
             {subs.map(({ repeat: r, monthly }) => {
               const t = r.template;
               return (
-                <button key={r._id} type="button" onClick={() => setOcc({ repeat: r, date: r.nextDate, isNext: true })} className="w-full flex items-center gap-3 px-4 py-2.5 border-b last:border-b-0 text-sm text-left hover:bg-accent/40">
+                <button key={r._id} type="button" onClick={() => setOcc({ repeat: r, date: r.nextDate, isNext: true })} className="w-full flex items-center gap-3 px-4 py-2.5 border-b last:border-b-0 text-sm text-left hover:bg-accent/40 active:bg-accent">
                   <div className="min-w-0 flex-1">
                     <div className="truncate">{t.note || categoryLabel(t)}</div>
                     <div className="text-xs text-muted-foreground truncate">{FREQ_LABEL[r.frequency]} · next {dateLabel(r.nextDate)} · {accountName(t.accountId)}</div>
@@ -140,7 +140,7 @@ export default function UpcomingPage() {
           <Section title={<span className="inline-flex items-center gap-1">Looks like a subscription <InfoHint text="Paid about once a month, three times or more, with about the same amount, and no repeat set. Make it a repeat to see it coming." /></span>}>
             {suggestions.map((s) => (
               <div key={s.key} className="border-b last:border-b-0">
-                <button type="button" onClick={() => openEntry(s.last._id)} className="w-full flex items-center gap-3 px-4 pt-2.5 pb-1 text-sm text-left hover:bg-accent/40">
+                <button type="button" onClick={() => openEntry(s.last._id)} className="w-full flex items-center gap-3 px-4 pt-2.5 pb-1 text-sm text-left hover:bg-accent/40 active:bg-accent">
                   <div className="min-w-0 flex-1">
                     <div className="truncate">{s.last.note}</div>
                     <div className="text-xs text-muted-foreground truncate">{s.count} payments, about monthly · last {dateLabel(s.last.date)} · {accountName(s.last.accountId)}</div>
@@ -160,7 +160,7 @@ export default function UpcomingPage() {
           <Section title={<span className="inline-flex items-center gap-1">Price went up <InfoHint text="A payment that came round regularly at one price, three times or more, and now costs at least 5% more. Bills that change every time are left out." /></span>}>
             {rises.map((r) => (
               <div key={r.key} className="border-b last:border-b-0">
-                <button type="button" onClick={() => openEntry(r.after._id)} className="w-full flex items-center gap-3 px-4 pt-2.5 pb-1 text-sm text-left hover:bg-accent/40">
+                <button type="button" onClick={() => openEntry(r.after._id)} className="w-full flex items-center gap-3 px-4 pt-2.5 pb-1 text-sm text-left hover:bg-accent/40 active:bg-accent">
                   <div className="min-w-0 flex-1">
                     <div className="truncate">{r.after.note}</div>
                     <div className="text-xs text-muted-foreground">Went from {price(r.before)} to {price(r.after)} in {longMonth(r.after.date.slice(0, 7))} · {accountName(r.after.accountId)}</div>
@@ -180,7 +180,7 @@ export default function UpcomingPage() {
           <Section title={<span className="inline-flex items-center gap-1">Charged twice? <InfoHint text="Two payments with the same note, amount and payment method, on the same day or a day apart, where you don’t usually pay it twice. If one is a mistake, open it and delete it." /></span>}>
             {doubles.map((d) => (
               <div key={d.key} className="border-b last:border-b-0">
-                <button type="button" onClick={() => openEntry(d.second._id)} className="w-full flex items-center gap-3 px-4 pt-2.5 pb-1 text-sm text-left hover:bg-accent/40">
+                <button type="button" onClick={() => openEntry(d.second._id)} className="w-full flex items-center gap-3 px-4 pt-2.5 pb-1 text-sm text-left hover:bg-accent/40 active:bg-accent">
                   <div className="min-w-0 flex-1">
                     <div className="truncate">{d.second.note}</div>
                     <div className="text-xs text-muted-foreground truncate">{d.first.date === d.second.date ? `Twice on ${dateLabel(d.first.date)}` : `${dateLabel(d.first.date)} and ${dateLabel(d.second.date)}`} · {accountName(d.second.accountId)}</div>

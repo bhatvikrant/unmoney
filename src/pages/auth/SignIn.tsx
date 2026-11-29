@@ -80,7 +80,7 @@ export default function SignIn() {
               className={cn(
                 "mt-5 flex h-11 w-full items-center justify-center gap-2.5 rounded-xl bg-background text-sm font-medium text-foreground shadow-card",
                 "transition-[transform,background-color,box-shadow] duration-150 ease-out",
-                "hover:bg-muted focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50",
+                "hover:bg-muted focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring",
                 "disabled:pointer-events-none disabled:opacity-60",
               )}
             >
@@ -216,9 +216,10 @@ function LedgerPeek({ delay }: { delay: number }) {
           {rows.map((r) => (
             <motion.div
               key={r.id}
-              layout
-              initial={{ opacity: 0, y: -10, height: 0 }}
-              animate={{ opacity: 1, y: 0, height: "auto" }}
+              // the new row takes its place at once and the rows under it glide down by transform ("position"): no height is animated
+              layout="position"
+              initial={{ opacity: 0, y: -10 }}
+              animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.55, ease: [0.23, 1, 0.32, 1] }}
               className="overflow-hidden"
             >

@@ -5,6 +5,7 @@ import { useOp, useView } from "@/lib/store";
 import { repeatsList } from "../../../shared/views";
 import type { Doc, Id } from "../../../convex/_generated/dataModel";
 import { useApp } from "@/lib/app";
+import { useOnce } from "@/lib/once";
 import { PageHeader, Page } from "@/components/shell/PageHeader";
 import { EmptyState } from "@/components/shell/misc";
 import { SwipeToDelete, useSwipedRow } from "@/components/shell/SwipeToDelete";
@@ -59,6 +60,7 @@ export default function RepeatSettings() {
   };
   // why a save was refused, shown in the dialog itself rather than in a toast behind it
   const [error, setError] = useState("");
+  const [saving, once] = useOnce();
   const save = async (e: Edit) => {
     setError("");
     const t = e.r.template;
@@ -102,7 +104,7 @@ export default function RepeatSettings() {
             const when = r.kind === "installment" ? `${r.installmentCount} installments from ${r.startDate}` : `${FREQ_LABEL[r.frequency]} · next ${r.nextDate}${r.endDate ? ` · until ${r.endDate}` : ""}`;
             return (
               <SwipeToDelete key={r._id} className="border-b last:border-b-0" {...swipe.row(r._id)} onDelete={() => void del(r._id)}>
-                <button type="button" onClick={() => openEdit(r)} className={cn("w-full flex items-center gap-3 px-4 py-2.5 text-sm text-left hover:bg-accent/40")}>
+                <button type="button" onClick={() => openEdit(r)} className={cn("w-full flex items-center gap-3 px-4 py-2.5 text-sm text-left hover:bg-accent/40 active:bg-accent")}>
                   <div className="w-20 shrink-0 text-xs text-muted-foreground line-clamp-2">{t.type === "transfer" ? "Transfer" : categoryLabel(t)}</div>
                   <div className="flex-1 min-w-0">
                     <div className={cn("truncate", (!t.note || !r.active) && "text-muted-foreground")}>{t.note || "No note"}</div>
@@ -123,7 +125,7 @@ export default function RepeatSettings() {
             {editType ? <DialogDescription>{TYPE_LABEL[editType]} entry</DialogDescription> : null}
           </DialogHeader>
           {edit && edit.r.kind === "repeat" ? (
-            <div className="space-y-3">
+            <form id="repeat-form" className="space-y-3" onSubmit={(e) => { e.preventDefault(); void once(() => save(edit)); }}>
               <div className="space-y-1.5"><Label>Frequency</Label><Select value={edit.frequency} onValueChange={(v) => setEdit({ ...edit, frequency: v as typeof edit.frequency })}><SelectTrigger className="w-full"><SelectValue /></SelectTrigger><SelectContent>{Object.entries(FREQ_LABEL).map(([k, l]) => <SelectItem key={k} value={k}>{l}</SelectItem>)}</SelectContent></Select></div>
               <div className="grid grid-cols-2 gap-3">
                 <div className="space-y-1.5"><Label>Next date</Label><Input type="date" value={edit.nextDate} onChange={(e) => setEdit({ ...edit, nextDate: e.target.value })} /></div>
@@ -145,12 +147,12 @@ export default function RepeatSettings() {
                 <div className="space-y-1.5"><Label>Note</Label><Input value={edit.note} onChange={(e) => setEdit({ ...edit, note: e.target.value })} /></div>
               </div>
               <label className="flex items-center justify-between text-sm"><span>Active</span><Switch checked={edit.active} onCheckedChange={(v) => setEdit({ ...edit, active: v })} /></label>
-            </div>
+            </form>
           ) : edit ? <p className="text-sm text-muted-foreground">All {edit.r.installmentCount} entries were created when the plan was set. Edit or delete them from the ledger (use “This and future” to change the rest).</p> : null}
           {error ? <p className="text-sm text-destructive" role="alert">{error}</p> : null}
           <DialogFooter>
             <Button variant="destructive" onClick={async () => { if (await del(edit!.r._id)) setEdit(null); }}>Delete schedule</Button>
-            {edit?.r.kind === "repeat" ? <Button onClick={() => void save(edit)}>Save</Button> : null}
+            {edit?.r.kind === "repeat" ? <Button type="submit" form="repeat-form" disabled={saving}>Save</Button> : null}
           </DialogFooter>
         </DialogContent>
       </Dialog>

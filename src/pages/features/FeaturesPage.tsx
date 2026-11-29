@@ -21,7 +21,7 @@ import { RollingNumber } from "@/components/motion/RollingNumber";
 import { Logo } from "@/components/shell/Logo";
 import { Button } from "@/components/ui/button";
 import { useGoBack } from "@/lib/nav";
-import { applyTheme } from "@/lib/theme";
+import { applyTheme, savedTheme } from "@/lib/theme";
 import { cn } from "@/lib/utils";
 import { AI_FEATURES, type AiFeature } from "../../../shared/aiCost";
 import { SPLIT_MONTHLY_CAP } from "../../../shared/billSplit";
@@ -147,9 +147,15 @@ const COPY = "text-[17px] leading-6 tracking-[-0.012em] text-muted-foreground te
 export default function FeaturesPage() {
   const goBack = useGoBack();
   const { hash, key } = useLocation();
-  // Signed out, nothing has applied a theme yet: follow the system, as the sign-in screen does.
+  // Opened on its own, nothing has applied a theme yet: keep the mode index.html painted with (the system’s when signed out).
   useEffect(() => {
-    if (!document.documentElement.dataset.colorset) applyTheme("system", "neutral", "A");
+    if (!document.documentElement.dataset.colorset) applyTheme(savedTheme(), "neutral", "A");
+  }, []);
+  // the tab and the history say which page this is, as PageHeader does for the app’s screens
+  useEffect(() => {
+    const before = document.title;
+    document.title = "What the AI in UnMoney does, and what it sees · UnMoney";
+    return () => { document.title = before; };
   }, []);
   // A "How it works" link names its feature in the hash. After the app's own scroll-to-top for a new page.
   // `key` changes with every navigation, so a link to the section already in the address scrolls back to it.
@@ -179,7 +185,7 @@ export default function FeaturesPage() {
 
         <nav aria-label="AI features" className="mt-6 flex flex-wrap gap-2">
           {KEYS.map((k) => (
-            <Link key={k} to={`#${k}`} className="tap-target rounded-full bg-muted px-3.5 py-1.5 text-sm font-medium hover:bg-accent focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50">
+            <Link key={k} to={`#${k}`} className="tap-target rounded-full bg-muted px-3.5 py-1.5 text-sm font-medium hover:bg-accent active:bg-accent focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring">
               {AI_FEATURES[k]}
             </Link>
           ))}

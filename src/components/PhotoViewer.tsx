@@ -456,8 +456,8 @@ function Stage({ urls, index, onIndexChange, onClose }: { urls: (string | undefi
   }
 
   const url = urls[index];
-  const barClass = cn("absolute inset-x-0 flex items-center text-white transition-opacity duration-200", chrome ? "pointer-events-auto" : "pointer-events-none opacity-0");
-  const iconBtn = "rounded-full p-3 hover:bg-white/15 focus-visible:outline-2 focus-visible:outline-white";
+  const barClass = cn("absolute inset-x-0 flex items-center text-white transition-opacity duration-200", chrome ? "pointer-events-auto" : "pointer-events-none opacity-0 has-[:focus-visible]:pointer-events-auto has-[:focus-visible]:opacity-100"); // hidden bars come back when Tab reaches a button in them
+  const iconBtn = "rounded-full p-3 hover:bg-white/15 active:bg-white/15 focus-visible:outline-2 focus-visible:outline-white";
 
   return (
     <div ref={rootRef} tabIndex={-1} className="absolute inset-0 overflow-hidden outline-none" onKeyDown={onKeyDown}>

@@ -31,6 +31,19 @@ export default defineConfig({
         this.emitFile({ type: "asset", fileName: "version.json", source: JSON.stringify({ version, builtAt: builtAt.getTime() }) });
       },
     },
+    // The text font, asked for alongside the scripts. Without this the browser only requests it once the first text is
+    // laid out, so a first visit paints in the system font and then reflows. Latin only: the file with ₹ (latin-ext)
+    // still loads on first use, since the public pages never need it.
+    {
+      name: "unmoney-font-preload",
+      transformIndexHtml: {
+        order: "post",
+        handler(_html, ctx) {
+          const font = Object.keys(ctx.bundle ?? {}).find((f) => /geist-latin-wght-normal-[\w-]+\.woff2$/.test(f));
+          return font ? [{ tag: "link", attrs: { rel: "preload", as: "font", type: "font/woff2", href: "/" + font, crossorigin: true }, injectTo: "head" }] : [];
+        },
+      },
+    },
     tailwindcss(),
     VitePWA({
       // src/lib/pwa.ts registers the worker and asks before reloading into a new version

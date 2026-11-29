@@ -2,6 +2,20 @@ import { useEffect, useLayoutEffect, useRef, type TouchEvent } from "react";
 
 const typing = (t: EventTarget | null) =>
   t instanceof HTMLElement && (t.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(t.tagName));
+// Whether focus was last moved with Tab rather than by a click or a tap. (:focus-visible cannot tell: Chrome
+// turns it on for a clicked button as soon as any key is pressed.)
+let tabbed = false;
+if (typeof window !== "undefined") {
+  window.addEventListener("keydown", (e) => { if (e.key === "Tab") tabbed = true; }, true);
+  window.addEventListener("pointerdown", () => { tabbed = false; }, true);
+}
+/**
+ * Enter or Space on a button, link or checkbox reached with Tab presses that control: a screen's shortcut
+ * never takes the key from it. One that only holds focus from a click leaves the key to the screen, so Space
+ * still pauses the recap after a click on its Next button.
+ */
+const pressing = (e: KeyboardEvent) =>
+  (e.key === "Enter" || e.key === " ") && tabbed && e.target instanceof HTMLElement && !!e.target.closest('a[href], button, summary, [role="button"], [role="checkbox"], [role="radio"], [role="switch"], [role="tab"], [role="option"]');
 
 /**
  * Single-key shortcuts for a screen: { n: newEntry, ArrowLeft: prev, … }. Ignored while typing,
@@ -13,7 +27,7 @@ export function useShortcuts(keys: Record<string, () => void>, enabled = true) {
   useEffect(() => {
     if (!enabled) return;
     const h = (e: KeyboardEvent) => {
-      if (e.defaultPrevented || e.metaKey || e.ctrlKey || e.altKey || typing(e.target)) return;
+      if (e.defaultPrevented || e.metaKey || e.ctrlKey || e.altKey || typing(e.target) || pressing(e)) return;
       if (document.querySelector('[role="dialog"], [role="alertdialog"]')) return;
       const fn = ref.current[e.key];
       if (!fn) return;

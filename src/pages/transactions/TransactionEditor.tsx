@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useLocation, useNavigate, useParams, useSearchParams } from "react-router";
 import { ArrowLeftRight, Calculator, ChevronRight, ExternalLink, Globe, Mail, Mic, Repeat, Star, Copy, Trash2, Users, X } from "lucide-react";
 import { toast } from "sonner";
+import { useOnce } from "@/lib/once";
 import type { Doc, Id } from "../../../convex/_generated/dataModel";
 import { useOp, useStore, useView } from "@/lib/store";
 import { bookmarksList, draftGet, draftMatches, draftsOpen, noteSuggestions, recentCategories, txGet, txTags, type TxDetail } from "../../../shared/views";
@@ -657,6 +658,7 @@ function Editor({ initial, id, existing, draft, panel }: { initial: Form; id?: I
     }
   }
 
+  const [, onceBookmark] = useOnce();
   async function toggleBookmark() {
     try {
       if (bookmarked) {
@@ -786,7 +788,7 @@ function Editor({ initial, id, existing, draft, panel }: { initial: Form; id?: I
                 <PrefixedInput aria-label={`Amount in ${settings.mainCurrency}`} prefix={settings.symbol} inputMode="decimal" value={f.amount} onChange={(e) => { set("amount", e.target.value); const m = evaluateExpression(e.target.value, LOCALE_DECIMAL); const s = evaluateExpression(f.subAmount, LOCALE_DECIMAL); if (m && s) setF((p) => ({ ...p, rate: s / m, rateFromFeed: false })); }} />
                 <span className="flex flex-col items-end text-xs text-muted-foreground whitespace-nowrap">
                   <span>{rate ? formatRate(mainSide, sub, rate) : "No rate"}</span>
-                  {rateAge ? <span className="text-[11px] text-muted-foreground/80">{rateAge}</span> : null}
+                  {rateAge ? <span className="text-[11px] text-muted-foreground">{rateAge}</span> : null}
                 </span>
               </div>
             </Field>
@@ -813,7 +815,7 @@ function Editor({ initial, id, existing, draft, panel }: { initial: Form; id?: I
             <div className="flex-1 relative">
               <Input aria-label="Note" value={f.note} onChange={(e) => { setNotePicked(false); set("note", e.target.value); }} onFocus={() => { setNotePicked(false); setNoteFocus(true); }} onBlur={() => setTimeout(() => setNoteFocus(false), 150)} placeholder={f.type === "transfer" ? "Optional" : "Store, payee, item…"} className="h-8" />
               {noteFocus && suggestions?.length ? (
-                <div className="absolute z-20 left-0 right-0 top-9 rounded-md border bg-popover shadow-md max-h-56 overflow-y-auto">
+                <div className="absolute z-20 left-0 right-0 top-9 rounded-md border bg-popover shadow-md max-h-56 overflow-y-auto overscroll-contain">
                   {suggestions.map((s) => (
                     <button
                       key={s.note}
@@ -833,7 +835,7 @@ function Editor({ initial, id, existing, draft, panel }: { initial: Form; id?: I
                           accountId: useAccount ? s.accountId : p.accountId,
                         }));
                       }}
-                      className="w-full text-left px-3 py-2 text-sm hover:bg-accent flex justify-between gap-2"
+                      className="w-full text-left px-3 py-2 text-sm hover:bg-accent active:bg-accent flex justify-between gap-2"
                     >
                       <span className="truncate">{s.note}</span>
                       <span className="text-xs text-muted-foreground truncate">{categoryLabel(s)} · {fmt(s.amount)}</span>
@@ -867,7 +869,7 @@ function Editor({ initial, id, existing, draft, panel }: { initial: Form; id?: I
                 <Button variant="ghost" size="sm" className="text-muted-foreground" onClick={() => void setSplit({ ids: [saved._id], split: null }).then(() => toast("Link to the split removed"))}>Unlink</Button>
               </div>
             ) : (
-              <button type="button" onClick={() => setSheet("split")} className="w-full flex items-center gap-2 px-4 py-2.5 text-sm text-left hover:bg-accent/40 pointer-coarse:min-h-11">
+              <button type="button" onClick={() => setSheet("split")} className="w-full flex items-center gap-2 px-4 py-2.5 text-sm text-left hover:bg-accent/40 active:bg-accent pointer-coarse:min-h-11">
                 <Users className="size-4 text-muted-foreground shrink-0" />
                 <span className="flex-1">Split on UnSplit</span>
                 <span className="text-xs text-muted-foreground">Share it with others</span>
@@ -885,7 +887,7 @@ function Editor({ initial, id, existing, draft, panel }: { initial: Form; id?: I
             <div className="grid grid-cols-3 gap-2">
               <Button variant="outline" className="h-10 text-destructive hover:text-destructive" onClick={async () => { if (inSeries) return setConfirm("delete"); if (await ask({ title: "Delete this entry?", description: "You can undo this for a few seconds afterwards." })) void undoable.entry(id!).then(() => done(closeEntry)); }}><Trash2 className="size-4" />Delete</Button>
               <Button variant="outline" className="h-10" onClick={() => setConfirm("copy")}><Copy className="size-4" />Copy</Button>
-              <Button variant="outline" className={cn("h-10", bookmarked && "border-amber-400/60 text-amber-500 hover:text-amber-500")} aria-pressed={!!bookmarked} onClick={toggleBookmark}>
+              <Button variant="outline" className={cn("h-10", bookmarked && "border-amber-400/60 text-amber-700 hover:text-amber-700 dark:text-amber-400 dark:hover:text-amber-400")} aria-pressed={!!bookmarked} onClick={() => void onceBookmark(toggleBookmark)}>
                 <Star key={bookmarked ? "on" : "off"} className={cn("size-4", bookmarked && "fill-current animate-in zoom-in-50 duration-300")} />
                 {bookmarked ? "Bookmarked" : "Bookmark"}
               </Button>
@@ -924,7 +926,7 @@ function Editor({ initial, id, existing, draft, panel }: { initial: Form; id?: I
           ))}
         </div>
         {ratesAge ? <p className="text-xs text-muted-foreground mt-3 px-2">{ratesAge}</p> : null}
-        <button type="button" className="text-xs text-muted-foreground underline mt-3 px-2" onClick={() => { setSheet(null); leaveTo("/settings/sub-currencies"); }}>Manage sub-currencies and rates</button>
+        <button type="button" className="tap-target text-xs text-muted-foreground underline mt-3 px-2" onClick={() => { setSheet(null); leaveTo("/settings/sub-currencies"); }}>Manage sub-currencies and rates</button>
       </BottomSheet>
 
       <DeleteSeriesEntryDialog open={confirm === "delete"} onOpenChange={(o) => !o && setConfirm(null)} onPick={(scope) => void undoable.entry(id!, scope).then(() => done(closeEntry))} />
@@ -933,8 +935,8 @@ function Editor({ initial, id, existing, draft, panel }: { initial: Form; id?: I
           <AlertDialogHeader><AlertDialogTitle>Copy this entry</AlertDialogTitle><AlertDialogDescription>Which date should the copy use?</AlertDialogDescription></AlertDialogHeader>
           <AlertDialogFooter className="flex-col sm:flex-row">
             <AlertDialogCancel>Cancel</AlertDialogCancel>
-            <AlertDialogAction onClick={() => copy({ id: id!, useToday: false }).then((nid) => done(() => openEntry(nid)))}>Date of entry</AlertDialogAction>
-            <AlertDialogAction onClick={() => copy({ id: id!, useToday: true, today: todayISO() }).then((nid) => done(() => openEntry(nid)))}>Today’s date</AlertDialogAction>
+            <AlertDialogAction onClick={() => copy({ id: id!, useToday: false }).then((nid) => done(() => openEntry(nid)), (e: unknown) => toast.error(e instanceof Error ? e.message : "Could not save"))}>Date of entry</AlertDialogAction>
+            <AlertDialogAction onClick={() => copy({ id: id!, useToday: true, today: todayISO() }).then((nid) => done(() => openEntry(nid)), (e: unknown) => toast.error(e instanceof Error ? e.message : "Could not save"))}>Today’s date</AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
@@ -1002,7 +1004,7 @@ function Field({ label, children, onClick, value, right }: { label: string; chil
   );
   if (!onClick) return <div className="flex items-center gap-2 px-4 py-2">{body}{right}</div>;
   return (
-    <div className="flex items-center pr-2 hover:bg-accent/40">
+    <div className="flex items-center pr-2 hover:bg-accent/40 active:bg-accent">
       <button type="button" onClick={onClick} className="flex-1 min-w-0 flex items-center gap-2 px-4 py-2.5 text-left pointer-coarse:min-h-11">{body}</button>
       {right}
     </div>

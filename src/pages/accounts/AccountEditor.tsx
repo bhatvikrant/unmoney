@@ -5,6 +5,7 @@ import { toast } from "sonner";
 import { Archive, ArchiveRestore } from "lucide-react";
 import type { Id } from "../../../convex/_generated/dataModel";
 import { useApp } from "@/lib/app";
+import { useOnce } from "@/lib/once";
 import { PageHeader, Page } from "@/components/shell/PageHeader";
 import { useGoBack } from "@/lib/nav";
 import { Button } from "@/components/ui/button";
@@ -64,6 +65,7 @@ export default function AccountEditor() {
   const [confirm, setConfirm] = useState(false);
   // why Save was refused, kept on the form until the next try (a toast is gone before the field is found)
   const [error, setError] = useState("");
+  const [saving, once] = useOnce();
   const create = useOp("accounts.create");
   const update = useOp("accounts.update");
   const kind = f.kind;
@@ -108,11 +110,13 @@ export default function AccountEditor() {
     } catch (e) { setError(e instanceof Error ? e.message : "Could not save"); }
   }
 
-  if (id && !existing) return <><PageHeader back="/payment-methods" title="" /><div className="p-8 text-center text-sm text-muted-foreground">Loading…</div></>;
+  if (id && !existing) return <><PageHeader back="/payment-methods" title="" /><div className="p-8 text-center text-sm text-muted-foreground">Payment method not found</div></>;
   return (
     <>
-      <PageHeader back title={id ? "Edit payment method" : "New payment method"} right={<Button size="sm" onClick={save} disabled={!f.name.trim()}>Save</Button>} />
-      <Page className="p-4 space-y-4 pb-10">
+      <PageHeader back title={id ? "Edit payment method" : "New payment method"} right={<Button size="sm" type="submit" form="payment-method-form" disabled={!f.name.trim() || saving}>Save</Button>} />
+      <Page>
+        {/* a form, so Enter in any field saves; every other button in it says type="button", or Enter would press the first of them */}
+        <form id="payment-method-form" className="p-4 space-y-4 pb-10" onSubmit={(e) => { e.preventDefault(); void once(save); }}>
         {error ? <p className="text-sm text-destructive" role="alert">{error}</p> : null}
         {hint ? (
           <div className="flex items-center gap-3 rounded-lg border bg-muted/40 px-3 py-2 text-sm" role="status">
@@ -120,7 +124,7 @@ export default function AccountEditor() {
               {filled ? "Filled in from your Gmail. Save to keep it." : `Looks like ${hint.looks}. Fill in?`}
               <span className="block text-xs text-muted-foreground">From the mail you saved to this payment method.</span>
             </span>
-            {filled ? null : <Button variant="outline" size="sm" onClick={() => setF((p) => ({ ...p, ...fillOf(hint) }))}>Fill in</Button>}
+            {filled ? null : <Button type="button" variant="outline" size="sm" onClick={() => setF((p) => ({ ...p, ...fillOf(hint) }))}>Fill in</Button>}
           </div>
         ) : null}
         <div className="grid grid-cols-2 gap-3">
@@ -159,8 +163,8 @@ export default function AccountEditor() {
               <Select value={f.billingAccountId} onValueChange={(v) => setF({ ...f, billingAccountId: v })}><SelectTrigger className="w-full"><SelectValue placeholder="Pick the account that pays this card" /></SelectTrigger><SelectContent>{others.map((a) => <SelectItem key={a._id} value={a._id}>{a.name}</SelectItem>)}</SelectContent></Select>
             </div>
             <div className="grid grid-cols-2 gap-3">
-              <div className="space-y-1.5"><Label>Settlement day</Label><Input type="number" min={1} max={31} value={f.settlementDay} onChange={(e) => setF({ ...f, settlementDay: e.target.value })} /></div>
-              <div className="space-y-1.5"><Label>Payment day</Label><Input type="number" min={1} max={31} value={f.paymentDay} onChange={(e) => setF({ ...f, paymentDay: e.target.value })} /></div>
+              <div className="space-y-1.5"><Label>Settlement day</Label><Input type="number" inputMode="numeric" min={1} max={31} value={f.settlementDay} onChange={(e) => setF({ ...f, settlementDay: e.target.value })} /></div>
+              <div className="space-y-1.5"><Label>Payment day</Label><Input type="number" inputMode="numeric" min={1} max={31} value={f.paymentDay} onChange={(e) => setF({ ...f, paymentDay: e.target.value })} /></div>
             </div>
             <p className="text-xs text-muted-foreground">Spending from the settlement day onward is “outstanding”; everything before it is “payable” on the payment day.</p>
             <div className="space-y-1.5"><Label htmlFor="pm-limit">Credit limit (optional)</Label><Input id="pm-limit" inputMode="decimal" placeholder="Shows available credit" value={f.creditLimit} onChange={(e) => setF({ ...f, creditLimit: e.target.value })} /></div>
@@ -192,11 +196,12 @@ export default function AccountEditor() {
         <div className="space-y-1.5"><Label>Description</Label><Input value={f.description} onChange={(e) => setF({ ...f, description: e.target.value })} /></div>
         {id ? (
           <div className="space-y-2">
-            <Button variant="outline" className="w-full" onClick={() => void toggleArchived()}>{existing?.archivedAt ? <><ArchiveRestore className="size-4" />Unarchive payment method</> : <><Archive className="size-4" />Archive payment method</>}</Button>
+            <Button type="button" variant="outline" className="w-full" onClick={() => void toggleArchived()}>{existing?.archivedAt ? <><ArchiveRestore className="size-4" />Unarchive payment method</> : <><Archive className="size-4" />Archive payment method</>}</Button>
             {!existing?.archivedAt ? <p className="text-center text-xs text-muted-foreground">For a method you no longer use: it stops showing when you add entries, and its entries and balance stay as they are.</p> : null}
-            <Button variant="outline" className="w-full text-destructive" onClick={() => setConfirm(true)}>Delete payment method</Button>
+            <Button type="button" variant="outline" className="w-full text-destructive" onClick={() => setConfirm(true)}>Delete payment method</Button>
           </div>
         ) : null}
+        </form>
       </Page>
       <DeletePaymentMethodDialog method={confirm ? { _id: id as Id<"accounts">, name: f.name } : null} onOpenChange={setConfirm} onDeleted={() => nav("/payment-methods")} />
     </>

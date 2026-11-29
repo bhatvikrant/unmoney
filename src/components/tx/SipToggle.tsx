@@ -41,7 +41,7 @@ export function SipToggle({ tx, draft, onDone }: { tx?: Doc<"transactions">; dra
   if (!p || !gmail || p.type !== "expense" || p.amount <= 0) return null;
   return (
     <>
-      <button type="button" onClick={() => setOpen(true)} className="flex w-full items-center gap-2 border-b px-4 py-2.5 text-left text-sm hover:bg-accent/40">
+      <button type="button" onClick={() => setOpen(true)} className="flex w-full items-center gap-2 border-b px-4 py-2.5 text-left text-sm hover:bg-accent/40 active:bg-accent">
         <Sprout className="size-4 shrink-0 text-muted-foreground" />
         <span className="flex-1">Mark as SIP</span>
         <span className="text-xs text-muted-foreground">An investment, not spending</span>

@@ -417,7 +417,7 @@ export default function GmailSettings() {
                   </div>
                 ) : <div className="mt-1.5 text-xs text-muted-foreground">No senders. Turn on a preset or add one below.</div>}
                 <div className="mt-3 flex gap-2">
-                  <Input value={newSender} onChange={(e) => setNewSender(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); addSender(); } }} placeholder="alerts@bank.com or bank.com" className="h-9" aria-label="Add a sender" />
+                  <Input value={newSender} onChange={(e) => setNewSender(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); addSender(); } }} placeholder="alerts@bank.com or bank.com" className="h-9" aria-label="Add a sender" autoCapitalize="none" autoCorrect="off" spellCheck={false} />
                   <Button variant="outline" className="h-9" onClick={addSender} disabled={!newSender.trim()}>Add</Button>
                 </div>
               </Collapsible>
@@ -472,7 +472,7 @@ function LookbackPicker({ value, onChange }: { value: Choice; onChange: (d: Choi
     <div role="radiogroup" aria-label="Look back" className="grid grid-cols-3 gap-2 sm:grid-cols-5">
       {CHOICES.map((d) => (
         <button key={d} type="button" role="radio" aria-checked={value === d} onClick={() => onChange(d)}
-          className={cn("tap-target h-9 rounded-md border text-sm transition-colors", d === "year" && "col-span-2 sm:col-span-1", value === d ? "border-primary text-foreground bg-accent/40" : "text-muted-foreground hover:bg-accent/40")}>
+          className={cn("tap-target h-9 rounded-md border text-sm transition-colors", d === "year" && "col-span-2 sm:col-span-1", value === d ? "border-primary text-foreground bg-accent/40" : "text-muted-foreground hover:bg-accent/40 active:bg-accent")}>
           {d === 0 ? "From now" : d === "year" ? "Since a year" : `${d} days`}
         </button>
       ))}
@@ -504,7 +504,7 @@ function Chip({ label, remove, onRemove }: { label: string; remove: string; onRe
   return (
     <span className="inline-flex items-center gap-1 rounded-full border bg-muted/40 py-0.5 pl-2.5 pr-1 text-xs">
       {label}
-      <button type="button" aria-label={remove} className="rounded-full p-0.5 text-muted-foreground hover:text-foreground" onClick={onRemove}><X className="size-3" /></button>
+      <button type="button" aria-label={remove} className="tap-target rounded-full p-0.5 text-muted-foreground hover:text-foreground" onClick={onRemove}><X className="size-3" /></button>
     </span>
   );
 }
