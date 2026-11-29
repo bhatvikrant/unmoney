@@ -100,8 +100,8 @@ export default function GmailSettings() {
       }, () => { setWaitingSince(null); toast.error("Could not connect Gmail. Try again."); });
     } else if (outcome === "connected") toast.success("Gmail connected");
     else if (outcome === "denied") toast("Gmail was not connected.");
-    else if (outcome === "no-scope") toast.error("Google didn't give UnMoney access to your mail. Connect again and tick the Gmail box on Google's screen.", { duration: 10000 });
-    else if (outcome === "api-off") toast.error("Gmail can't be connected yet: the Gmail API is switched off in UnMoney's Google Cloud project.", { duration: 10000 });
+    else if (outcome === "no-scope") toast.error("Google didn’t give UnMoney access to your mail. Connect again and tick the Gmail box on Google’s screen.", { duration: 10000 });
+    else if (outcome === "api-off") toast.error("Gmail can’t be connected yet: the Gmail API is switched off in UnMoney’s Google Cloud project.", { duration: 10000 });
     else toast.error("Could not connect Gmail. Try again.");
     const n = new URLSearchParams(sp);
     n.delete("gmail");
@@ -190,7 +190,7 @@ export default function GmailSettings() {
     if (backfilling) {
       const ok = await confirm({
         title: "Stop reading old mail?",
-        description: `UnMoney is still reading back to ${s.backfill!.year}. Entries it already found stay; the rest of that mail isn't read.`,
+        description: `UnMoney is still reading back to ${s.backfill!.year}. Entries it already found stay; the rest of that mail isn’t read.`,
         action: "Stop reading",
       });
       if (!ok) return;
@@ -222,7 +222,7 @@ export default function GmailSettings() {
     if (!s?.backfill) return;
     const ok = await confirm({
       title: "Stop reading old mail?",
-      description: `Entries already found stay for you to review. Mail before ${new Date(s.backfill.cursor).toLocaleDateString(undefined, { month: "short", year: "numeric" })} isn't read. You can start again later; what was read is skipped.`,
+      description: `Entries already found stay for you to review. Mail before ${new Date(s.backfill.cursor).toLocaleDateString(undefined, { month: "short", year: "numeric" })} isn’t read. You can start again later; what was read is skipped.`,
       action: "Stop reading",
     });
     if (!ok) return;
@@ -298,8 +298,8 @@ export default function GmailSettings() {
               <Button className="w-full h-11" disabled={busy !== null || !s.configured || (lookback === "year" && year === null)} onClick={() => void connect()}>
                 <Mail className="size-4" />{busy === "connect" ? "Opening Google…" : "Connect Gmail"}
               </Button>
-              {!s.configured ? <p className="mt-2 text-xs text-muted-foreground">Gmail sync isn't set up on this server yet (GMAIL_TOKEN_KEY is missing).</p> : null}
-              <p className="mt-3 text-xs text-muted-foreground">Google will show its consent screen. Until UnMoney finishes Google's app verification it may warn that the app is unverified; Advanced › Continue gets past that.</p>
+              {!s.configured ? <p className="mt-2 text-xs text-muted-foreground">Gmail sync isn’t set up on this server yet (GMAIL_TOKEN_KEY is missing).</p> : null}
+              <p className="mt-3 text-xs text-muted-foreground">Google will show its consent screen. Until UnMoney finishes Google’s app verification it may warn that the app is unverified; Advanced › Continue gets past that.</p>
             </div>
           </>
         ) : null}
@@ -314,7 +314,7 @@ export default function GmailSettings() {
                 <RefreshCw className="mt-0.5 size-4 shrink-0 animate-spin text-muted-foreground" />
                 <div>
                   <div className="font-medium">Looking for money mail in your inbox…</div>
-                  <div className="mt-0.5 text-xs text-muted-foreground">You'll see everything it finds and pick what to import; nothing is added before that.</div>
+                  <div className="mt-0.5 text-xs text-muted-foreground">You’ll see everything it finds and pick what to import; nothing is added before that.</div>
                 </div>
               </div>
             ) : null}
@@ -334,7 +334,7 @@ export default function GmailSettings() {
                   <div className="mt-0.5 flex items-center gap-1.5 text-xs text-muted-foreground" aria-live="polite">
                     <span aria-hidden className={cn("size-1.5 shrink-0 rounded-full", s.status === "ok" ? "bg-income" : s.status === "paused" ? "bg-muted-foreground" : "bg-amber-500")} />
                     <span>
-                      {s.status === "ok" ? "Checks every hour, once a day while you're away" : s.status === "paused" ? "Paused" : "Needs reconnecting"}
+                      {s.status === "ok" ? "Checks every hour, once a day while you’re away" : s.status === "paused" ? "Paused" : "Needs reconnecting"}
                       {" · "}{s.syncing && !backfilling ? "checking now…" : s.lastSyncAt ? `last checked ${ago(s.lastSyncAt)}` : "not checked yet"}
                     </span>
                   </div>
@@ -387,8 +387,8 @@ export default function GmailSettings() {
             </Section>
 
             <Section title="What is read">
-              {s.ai ? <Row label="Mail no rule can read" hint={<>Read by Anthropic's Claude. <AiHow feature="gmail" /></>} /> : null}
-              <Row label="Mail Gmail files under Purchases" hint="Receipts from shops the sender list doesn't name" right={<Switch aria-label="Read mail Gmail files under Purchases" checked={s.scanPurchases} onCheckedChange={(v) => void patch({ scanPurchases: v })} />} />
+              {s.ai ? <Row label="Mail no rule can read" hint={<>Read by Anthropic’s Claude. <AiHow feature="gmail" /></>} /> : null}
+              <Row label="Mail Gmail files under Purchases" hint="Receipts from shops the sender list doesn’t name" right={<Switch aria-label="Read mail Gmail files under Purchases" checked={s.scanPurchases} onCheckedChange={(v) => void patch({ scanPurchases: v })} />} />
               <Collapsible label="Senders" hint={s.senders.length ? `${s.senders.length} ${s.senders.length === 1 ? "address or domain" : "addresses and domains"} always read` : "None: only mail with a payment in its subject"} count={s.senders.length}>
                 <div className="text-xs text-muted-foreground">Mail from these is always read. Mail from anyone else only when its subject mentions a payment.</div>
                 <div className="mt-3 text-xs uppercase tracking-wide text-muted-foreground">Presets</div>
@@ -450,7 +450,7 @@ export default function GmailSettings() {
               </Collapsible>
             </Section>
 
-            <p className="px-4 pt-6 text-xs text-muted-foreground">UnMoney keeps only what it read from each mail (amount, date, merchant, card digits) and the mail's id, so a saved entry can link back to it in Gmail. The mail itself is never stored.</p>
+            <p className="px-4 pt-6 text-xs text-muted-foreground">UnMoney keeps only what it read from each mail (amount, date, merchant, card digits) and the mail’s id, so a saved entry can link back to it in Gmail. The mail itself is never stored.</p>
 
             <Section>
               <Row label={<span className="text-destructive">{busy === "disconnect" ? "Disconnecting…" : "Disconnect Gmail"}</span>} hint="Saved entries stay; drafts still waiting are removed"
@@ -472,7 +472,7 @@ function LookbackPicker({ value, onChange }: { value: Choice; onChange: (d: Choi
     <div role="radiogroup" aria-label="Look back" className="grid grid-cols-3 gap-2 sm:grid-cols-5">
       {CHOICES.map((d) => (
         <button key={d} type="button" role="radio" aria-checked={value === d} onClick={() => onChange(d)}
-          className={cn("tap-target h-9 rounded-md border text-sm transition-colors", d === "year" && "col-span-2 sm:col-span-1", value === d ? "border-primary text-foreground font-medium bg-accent/40" : "text-muted-foreground hover:bg-accent/40")}>
+          className={cn("tap-target h-9 rounded-md border text-sm transition-colors", d === "year" && "col-span-2 sm:col-span-1", value === d ? "border-primary text-foreground bg-accent/40" : "text-muted-foreground hover:bg-accent/40")}>
           {d === 0 ? "From now" : d === "year" ? "Since a year" : `${d} days`}
         </button>
       ))}

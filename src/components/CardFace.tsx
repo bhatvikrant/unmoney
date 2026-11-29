@@ -57,8 +57,8 @@ export function CardFace({ kind, name, bankName, last4, color, edit, footer, cla
   return (
     <div style={surface(color)} className={cn("relative isolate flex aspect-[1.586/1] w-full max-w-[340px] flex-col overflow-hidden rounded-2xl p-5 shadow-lg ring-1 ring-foreground/10 select-none", edit && "select-auto", className)}>
       {/* two faint rings, the way many cards are printed */}
-      <div aria-hidden className="absolute -right-16 -bottom-20 -z-10 size-56 rounded-full border-[28px] border-white/[0.06]" />
-      <div aria-hidden className="absolute -right-4 -bottom-28 -z-10 size-56 rounded-full border-[18px] border-white/[0.05]" />
+      <div aria-hidden className="pointer-events-none absolute -right-16 -bottom-20 -z-10 size-56 rounded-full border-[28px] border-white/[0.06]" />
+      <div aria-hidden className="pointer-events-none absolute -right-4 -bottom-28 -z-10 size-56 rounded-full border-[18px] border-white/[0.05]" />
 
       <div className="flex items-start justify-between gap-3">
         {edit ? (

@@ -45,7 +45,7 @@ export function ArchivedHistoryTabs({ scope, archivedCount, archived, open, onOp
       <div className="flex divide-x">
         {tabs.map((t) => (
           <button key={t.id} type="button" onClick={() => onOpenChange(shown === t.id ? null : t.id)} aria-expanded={shown === t.id} aria-controls={panelId}
-            className={cn("flex-1 min-w-0 flex items-center gap-1.5 px-4 py-2 text-sm transition-colors pointer-coarse:min-h-11", shown === t.id ? "bg-card text-foreground font-medium" : "bg-muted/60 text-muted-foreground")}>
+            className={cn("flex-1 min-w-0 flex items-center gap-1.5 px-4 py-2 text-sm transition-colors pointer-coarse:min-h-11", shown === t.id ? "bg-card text-foreground" : "bg-muted/60 text-muted-foreground")}>
             <t.icon className="size-3.5 shrink-0" />
             <span className="flex-1 text-left truncate">{t.label}</span>
             <span className="text-xs tabular font-normal">{t.count}</span>

@@ -148,7 +148,7 @@ function Body({ d, open, recapKey, range, back, onDrill }: {
             <button key={c.id} type="button" onClick={() => onDrill({ kind: "category", id: c.id }, d)}
               className="flex w-full items-center gap-2 border-b px-4 py-2.5 text-left text-sm last:border-b-0 hover:bg-accent/40 active:bg-accent">
               <span className="min-w-0 flex-1 truncate">{c.name}</span>
-              <span className="text-xs text-muted-foreground">{Math.round(c.pct * 100)}%</span>
+              <span className="text-xs text-muted-foreground tabular">{Math.round(c.pct * 100)}%</span>
               <Money amount={c.amount} kind="expense" />
               <ChevronRight className="size-4 text-muted-foreground" />
             </button>

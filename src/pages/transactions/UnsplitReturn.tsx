@@ -20,7 +20,7 @@ export default function UnsplitReturn() {
     done.current = true;
     const r = parseReturn(hash);
     if (!r) {
-      toast.error("Couldn't read the split UnSplit sent back");
+      toast.error("Couldn’t read the split UnSplit sent back");
       nav("/", { replace: true });
       return;
     }
@@ -28,7 +28,7 @@ export default function UnsplitReturn() {
     if (known.length) {
       void setSplit({ ids: known as Id<"transactions">[], split: { app: "unsplit", expenseId: r.expenseId } }).then(
         () => toast.success(`${known.length === 1 ? "Entry" : `${known.length} entries`} linked to the split on UnSplit`, { action: { label: "Open", onClick: () => window.open(expenseUrl(r.expenseId), "_blank", "noopener") } }),
-        (e: unknown) => toast.error(e instanceof Error ? e.message : "Couldn't link the entries"),
+        (e: unknown) => toast.error(e instanceof Error ? e.message : "Couldn’t link the entries"),
       );
     } else toast.error("The entries this split was made from are no longer here");
     nav(known.length ? `/t/${known[0]}` : "/", { replace: true });

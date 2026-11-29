@@ -231,7 +231,7 @@ function useSaveFromLink(link: ReturnType<typeof parseEntryLink> | null, bookmar
   useEffect(() => {
     if (!ready || savedLinks.has(key)) return;
     if (!wanted) {
-      if (link?.unknown.length) { savedLinks.add(key); toast.error(`Couldn't find ${link.unknown.join(", ")}`); }
+      if (link?.unknown.length) { savedLinks.add(key); toast.error(`Couldn’t find ${link.unknown.join(", ")}`); }
       return;
     }
     savedLinks.add(key);
@@ -436,7 +436,7 @@ function Editor({ initial, id, existing, draft, panel }: { initial: Form; id?: I
   async function fillFromSentence(text = sentence) {
     trace(`fill:${filling ? "busy" : !text.trim() ? "empty" : !navigator.onLine ? "offline" : "send"}:${text.length}`);
     if (filling || !text.trim()) return;
-    if (!navigator.onLine) { toast.error("You're offline. Fill in the entry yourself."); return; }
+    if (!navigator.onLine) { toast.error("You’re offline. Fill in the entry yourself."); return; }
     setFilling(true);
     try {
       const r = await quickEntry({ sentence: text, today: todayISO() });
@@ -471,7 +471,7 @@ function Editor({ initial, id, existing, draft, panel }: { initial: Form; id?: I
       if (r.note) patch.note = r.note;
       if (r.description) patch.description = r.description;
       trace(`fill:fields:${Object.keys(patch).join(",")}`);
-      if (!Object.keys(patch).length) { toast.error("Couldn't make an entry out of that. Fill it in yourself."); return; }
+      if (!Object.keys(patch).length) { toast.error("Couldn’t make an entry out of that. Fill it in yourself."); return; }
       // a note that was just filled in is not being typed: no list of suggestions under it
       setNotePicked(true);
       setF((x) => ({ ...x, ...patch }));
@@ -483,7 +483,7 @@ function Editor({ initial, id, existing, draft, panel }: { initial: Form; id?: I
     } catch (e) {
       trace(`fill:failed:${e instanceof ConvexError ? "told" : String((e as Error)?.message ?? e).slice(0, 80)}`);
       // a sentence meant for the person (the month's limit, not set up), or a dropped connection
-      toast.error(e instanceof ConvexError ? String(e.data) : "Couldn't fill that in. Enter it yourself this time.");
+      toast.error(e instanceof ConvexError ? String(e.data) : "Couldn’t fill that in. Enter it yourself this time.");
     } finally {
       setFilling(false);
     }
@@ -494,13 +494,13 @@ function Editor({ initial, id, existing, draft, panel }: { initial: Form; id?: I
     onDone: (text) => void fillFromSentence(text),
     onError: (code) => {
       toast.error(code === "not-allowed" || code === "service-not-allowed" ? "The microphone is blocked. Allow it for UnMoney in your browser, or type the entry."
-        : code === "no-speech" ? "Didn't hear anything. Tap the mic and try again, or type the entry."
-        : "Couldn't hear that. Type the entry instead.");
+        : code === "no-speech" ? "Didn’t hear anything. Tap the mic and try again, or type the entry."
+        : "Couldn’t hear that. Type the entry instead.");
     },
   });
   /** Filling in needs the connection anyway, so there is no point listening without one. */
   function toggleMic() {
-    if (!mic.listening && !navigator.onLine) { toast.error("You're offline. Fill in the entry yourself."); return; }
+    if (!mic.listening && !navigator.onLine) { toast.error("You’re offline. Fill in the entry yourself."); return; }
     mic.toggle();
   }
 
@@ -513,7 +513,7 @@ function Editor({ initial, id, existing, draft, panel }: { initial: Form; id?: I
   const dirty = comparable(f) !== comparable(baseline);
   useEffect(() => {
     if (!dirty) return;
-    const guard = () => ask({ title: "Discard changes?", description: "Your changes to this entry haven't been saved.", action: "Discard" });
+    const guard = () => ask({ title: "Discard changes?", description: "Your changes to this entry haven’t been saved.", action: "Discard" });
     setLeaveGuard(guard);
     const unload = (e: BeforeUnloadEvent) => e.preventDefault();
     window.addEventListener("beforeunload", unload);
@@ -644,11 +644,11 @@ function Editor({ initial, id, existing, draft, panel }: { initial: Form; id?: I
   /** "Not an entry": the draft goes, the mail is not offered again. */
   async function notAnEntry() {
     if (!draft) return;
-    if (!(await ask({ title: "Not an entry?", description: "It won't be imported, and this mail won't be offered again.", action: "Dismiss" }))) return;
+    if (!(await ask({ title: "Not an entry?", description: "It won’t be imported, and this mail won’t be offered again.", action: "Dismiss" }))) return;
     setBusy(true);
     try {
       await dismissDrafts({ ids: [draft._id] });
-      offerUndo("Dismissed. This mail won't be offered again.", () => reopenDrafts({ ids: [draft._id] }));
+      offerUndo("Dismissed. This mail won’t be offered again.", () => reopenDrafts({ ids: [draft._id] }));
       done(closeEntry);
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "Could not dismiss");
@@ -694,7 +694,7 @@ function Editor({ initial, id, existing, draft, panel }: { initial: Form; id?: I
               ) : null}
               <Button variant="outline" className="h-9 shrink-0 pointer-coarse:h-11" disabled={filling || mic.listening || !sentence.trim()} onClick={() => void fillFromSentence()}>{filling ? "Filling in…" : "Fill in"}</Button>
             </div>
-            {quickUsed ? <p className="mt-1.5 text-xs text-muted-foreground">The sentence goes to Anthropic's Claude with the names of your categories and payment methods. <AiHow feature="quick" /></p> : <p className="mt-1.5 text-xs text-muted-foreground">{mic.supported ? "Type the entry, or tap the mic and say it: your browser turns your voice into text, and UnMoney never gets the audio." : "Type or dictate the entry."} {mic.supported ? "When you tap \"Fill in\" or stop speaking, the sentence goes" : "\"Fill in\" sends this sentence"} to Anthropic's Claude, with the names of your categories and payment methods and the notes you use most. You check the entry before saving. <AiHow feature="quick" /></p>}
+            {quickUsed ? <p className="mt-1.5 text-xs text-muted-foreground">The sentence goes to Anthropic’s Claude with the names of your categories and payment methods. <AiHow feature="quick" /></p> : <p className="mt-1.5 text-xs text-muted-foreground">{mic.supported ? "Type the entry, or tap the mic and say it: your browser turns your voice into text, and UnMoney never gets the audio." : "Type or dictate the entry."} {mic.supported ? "When you tap “Fill in” or stop speaking, the sentence goes" : "“Fill in” sends this sentence"} to Anthropic’s Claude, with the names of your categories and payment methods and the notes you use most. You check the entry before saving. <AiHow feature="quick" /></p>}
           </div>
         ) : null}
         <div className="grid grid-cols-3 gap-2 p-4">
@@ -796,7 +796,7 @@ function Editor({ initial, id, existing, draft, panel }: { initial: Form; id?: I
             <Field label="Refund">
               <div className="flex-1 flex items-center gap-3">
                 <Switch checked={f.refund} onCheckedChange={(v) => set("refund", v)} aria-label="Refund" />
-                <span className="text-xs text-muted-foreground">{f.refund ? "Money back: comes off this category's spending, not counted as income" : "Money back from a shop or service"}</span>
+                <span className="text-xs text-muted-foreground">{f.refund ? "Money back: comes off this category’s spending, not counted as income" : "Money back from a shop or service"}</span>
               </div>
             </Field>
           ) : null}
@@ -934,7 +934,7 @@ function Editor({ initial, id, existing, draft, panel }: { initial: Form; id?: I
           <AlertDialogFooter className="flex-col sm:flex-row">
             <AlertDialogCancel>Cancel</AlertDialogCancel>
             <AlertDialogAction onClick={() => copy({ id: id!, useToday: false }).then((nid) => done(() => openEntry(nid)))}>Date of entry</AlertDialogAction>
-            <AlertDialogAction onClick={() => copy({ id: id!, useToday: true, today: todayISO() }).then((nid) => done(() => openEntry(nid)))}>Today's date</AlertDialogAction>
+            <AlertDialogAction onClick={() => copy({ id: id!, useToday: true, today: todayISO() }).then((nid) => done(() => openEntry(nid)))}>Today’s date</AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>

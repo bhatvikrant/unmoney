@@ -72,7 +72,7 @@ export default function StatsPage() {
       <Page className="pb-8">
         <div className="grid grid-cols-2 border-y text-sm">
           {(["income", "expense"] as const).map((t) => (
-            <button key={t} type="button" aria-pressed={type === t} onClick={() => setType(t)} className={cn("py-2.5 border-b-2 flex items-center justify-center gap-2 pointer-coarse:min-h-11", type === t ? "border-primary font-medium" : "border-transparent text-muted-foreground")}>
+            <button key={t} type="button" aria-pressed={type === t} onClick={() => setType(t)} className={cn("py-2.5 border-b-2 flex items-center justify-center gap-2 pointer-coarse:min-h-11", type === t ? "border-primary" : "border-transparent text-muted-foreground")}>
               <span>{t === "income" ? "Income" : "Expenses"}</span>
               <Money amount={(t === "income" ? income : expense)?.total ?? 0} kind={t} />
             </button>

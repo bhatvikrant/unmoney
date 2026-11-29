@@ -164,15 +164,15 @@ export default function GmailReviewPage() {
   }
   async function dismissSelected() {
     const n = selected.length;
-    if (!(await confirm({ title: `Dismiss ${plural(n, "entry", "entries")}?`, description: "They won't be imported, and these mails won't be offered again.", action: "Dismiss" }))) return;
+    if (!(await confirm({ title: `Dismiss ${plural(n, "entry", "entries")}?`, description: "They won’t be imported, and these mails won’t be offered again.", action: "Dismiss" }))) return;
     const ids = selected.map((i) => i.draft._id);
     await dismiss({ ids });
     offerUndo(`Dismissed ${plural(n, "entry", "entries")}`, () => reopen({ ids }));
   }
   async function dismissOne(d: Draft) {
-    if (!(await confirm({ title: "Dismiss this entry?", description: "It won't be imported, and this mail won't be offered again.", action: "Dismiss" }))) return;
+    if (!(await confirm({ title: "Dismiss this entry?", description: "It won’t be imported, and this mail won’t be offered again.", action: "Dismiss" }))) return;
     await dismiss({ ids: [d._id] });
-    offerUndo("Dismissed. This mail won't be offered again.", () => reopen({ ids: [d._id] }));
+    offerUndo("Dismissed. This mail won’t be offered again.", () => reopen({ ids: [d._id] }));
   }
   /** "Not money mail from this sender": it is never read again, and what it sent that is still waiting goes. */
   async function mute(d: Draft) {
@@ -251,7 +251,7 @@ export default function GmailReviewPage() {
           <>
             <div className="px-4 pt-4 text-sm">
               <div className="font-medium">{plural(items.length, "entry", "entries")} found in your Gmail</div>
-              <div className="mt-0.5 text-xs text-muted-foreground">{items.some((i) => !i.matched) ? "Untick any you don't want, then import the rest." : "Tick any you still want to import, or link them to the entries you have."} Tap a row to check or change it first.</div>
+              <div className="mt-0.5 text-xs text-muted-foreground">{items.some((i) => !i.matched) ? "Untick any you don’t want, then import the rest." : "Tick any you still want to import, or link them to the entries you have."} Tap a row to check or change it first.</div>
             </div>
             <div role="radiogroup" aria-label="Show" className="-mb-1.5 flex gap-2 overflow-x-auto px-4 pt-3 pb-1.5 [scrollbar-width:none]">
               {(["all", "credit", "debit", "transfer"] as const).filter((k) => k !== "transfer" || counts.transfer).map((k) => (
@@ -334,7 +334,7 @@ function StillReading({ gmail, onDetails }: { gmail: Status; onDetails: () => vo
       className="mx-4 mt-4 flex w-[calc(100%-2rem)] items-start gap-3 rounded-lg border bg-muted/40 px-3 py-2 text-left text-sm active:bg-muted">
       <LiveDot className="mt-1.5" />
       <span className="min-w-0 flex-1">
-        <span className="block font-medium">{b ? `Still reading Gmail back to ${b.year}${pct !== null ? ` · ${pct}%` : "…"}` : "Checking Gmail for new mail…"}</span>
+        <span className="block font-medium tabular">{b ? `Still reading Gmail back to ${b.year}${pct !== null ? ` · ${pct}%` : "…"}` : "Checking Gmail for new mail…"}</span>
         <span className="block text-xs text-muted-foreground">{b ? "More entries show up here as it finds them. You can close the app meanwhile." : "Anything new shows up here in a moment."}</span>
       </span>
       {b ? <span className="mt-0.5 shrink-0 text-xs text-muted-foreground">Details</span> : null}

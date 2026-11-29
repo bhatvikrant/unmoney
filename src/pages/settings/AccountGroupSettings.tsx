@@ -48,7 +48,7 @@ export default function AccountGroupSettings() {
               </div>
             </SwipeToDelete>
           ))}
-          {!live.length ? <div className="px-4 py-3 text-sm text-muted-foreground">No groups. Every payment method shows under "No group".</div> : null}
+          {!live.length ? <div className="px-4 py-3 text-sm text-muted-foreground">No groups. Every payment method shows under “No group”.</div> : null}
         </div>
         <p className="px-4 py-3 text-xs text-muted-foreground">Groups only organise your payment methods. What a method does (credit card billing, a debit card drawing from its bank account) comes from its own type, set in its editor. Move methods between groups from the Payment methods tab: tap select, pick some, then Move to.</p>
       </Page>
@@ -67,7 +67,7 @@ export default function AccountGroupSettings() {
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>Delete {deleting?.name}?</AlertDialogTitle>
-            <AlertDialogDescription>{deleting && inGroup(deleting._id) ? `Its ${count(inGroup(deleting._id))} move to "No group". Nothing else changes.` : "It is empty, so nothing else changes."}</AlertDialogDescription>
+            <AlertDialogDescription>{deleting && inGroup(deleting._id) ? `Its ${count(inGroup(deleting._id))} move to “No group”. Nothing else changes.` : "It is empty, so nothing else changes."}</AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter><AlertDialogCancel>Cancel</AlertDialogCancel><AlertDialogAction variant="destructive" onClick={async () => { try { await remove({ id: deleting!._id }); } catch (e) { toast.error(e instanceof Error ? e.message : "Failed"); } }}>Delete</AlertDialogAction></AlertDialogFooter>
         </AlertDialogContent>

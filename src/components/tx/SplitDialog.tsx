@@ -73,14 +73,14 @@ export function SplitDialog({ open, onOpenChange, txs }: { open: boolean; onOpen
       const res = url ? await fetch(url, { signal: AbortSignal.timeout(30_000) }) : null;
       const blob = res?.ok ? await res.blob() : null;
       const small = blob ? await compressImage(new File([blob], "bill", { type: blob.type }), RECEIPT_MAX_EDGE) : null;
-      if (!small || !isReceiptMediaType(small.type) || small.size > RECEIPT_MAX_BYTES) return failed("That photo can't be read.");
+      if (!small || !isReceiptMediaType(small.type) || small.size > RECEIPT_MAX_BYTES) return failed("That photo can’t be read.");
       const r = await readBill({ image: await small.arrayBuffer(), mediaType: small.type, amount: one.amount });
       if (!r.ok) return failed(r.reason);
       setOff(new Set());
       setRead({ id: one._id, bill: r.bill });
     } catch (e) {
       // a sentence meant for the person (turned off, the month's limit); anything else is a read that did not work
-      failed(e instanceof ConvexError ? String(e.data) : "Couldn't read the bill from the photo.");
+      failed(e instanceof ConvexError ? String(e.data) : "Couldn’t read the bill from the photo.");
     } finally {
       setReading(false);
     }
@@ -92,7 +92,7 @@ export function SplitDialog({ open, onOpenChange, txs }: { open: boolean; onOpen
   }
   const toggle = (key: string) => setOff((s) => { const next = new Set(s); if (!next.delete(key)) next.add(key); return next; });
   // no clipboard on a page that is not served over https
-  const copyShares = () => void (navigator.clipboard?.writeText(sharesText(shares ?? [], settings.decimals)) ?? Promise.reject()).then(() => toast.success("Shares copied"), () => toast.error("Couldn't copy the shares"));
+  const copyShares = () => void (navigator.clipboard?.writeText(sharesText(shares ?? [], settings.decimals)) ?? Promise.reject()).then(() => toast.success("Shares copied"), () => toast.error("Couldn’t copy the shares"));
 
   const go = () => {
     const h = buildHandoff(chosen, { currency: settings.mainCurrency, decimals: settings.decimals, categoryLabel });
@@ -118,7 +118,7 @@ export function SplitDialog({ open, onOpenChange, txs }: { open: boolean; onOpen
         {canRead && !bill ? (
           <div className="space-y-1.5">
             <Button variant="outline" size="sm" onClick={() => void readItems()} disabled={reading || !status.connected}><ScanText className="size-4" />{reading ? "Reading the bill…" : "Read items from the photo"}</Button>
-            <p className="text-xs text-muted-foreground">To split it by who had what. This sends the entry's photo to Anthropic's Claude, which lists the items on the bill. <AiHow feature="split" /></p>
+            <p className="text-xs text-muted-foreground">To split it by who had what. This sends the entry’s photo to Anthropic’s Claude, which lists the items on the bill. <AiHow feature="split" /></p>
             {mine?.problem ? <p role="alert" className="text-sm text-destructive">{mine.problem} You can still split the whole amount.</p> : null}
           </div>
         ) : null}
@@ -159,7 +159,7 @@ export function SplitDialog({ open, onOpenChange, txs }: { open: boolean; onOpen
               <Button variant="outline" size="sm" disabled={!shares} onClick={copyShares}><Copy className="size-4" />Copy shares</Button>
               <Button variant="ghost" size="sm" className="text-muted-foreground" onClick={() => setRead(null)}>Split without the items</Button>
             </div>
-            <p className="text-xs text-muted-foreground">UnSplit takes the bill's lines but not who had them. Each line opens there with its tax and tip included and these names beside it, for you to tick the people; the shares go in the expense's notes.</p>
+            <p className="text-xs text-muted-foreground">UnSplit takes the bill’s lines but not who had them. Each line opens there with its tax and tip included and these names beside it, for you to tick the people; the shares go in the expense’s notes.</p>
           </div>
         ) : null}
         <DialogFooter>

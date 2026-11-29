@@ -83,14 +83,14 @@ export default function SipsPage() {
   async function notASip(s: SipSuggestion) {
     const ok = await confirm({
       title: `Stop suggesting ${s.name}?`,
-      description: "It won't be suggested as a SIP again. Its payments stay where they are.",
+      description: "It won’t be suggested as a SIP again. Its payments stay where they are.",
       action: "Not a SIP", destructive: false,
     });
     if (!ok) return;
     const before = settings.dismissedSips ?? [];
     try {
       await updateSettings({ patch: { dismissedSips: [...before, s.key] } });
-      toast(`${s.name} won't be suggested again`, {
+      toast(`${s.name} won’t be suggested again`, {
         duration: 8000, action: { label: "Undo", onClick: () => void updateSettings({ patch: { dismissedSips: before } }).catch(fail) },
       });
     } catch (e) { fail(e); }
@@ -99,7 +99,7 @@ export default function SipsPage() {
     const one = waiting.length === 1;
     const ok = await confirm({
       title: `Save ${waiting.length} SIP payment${one ? "" : "s"}?`,
-      description: `${one ? "It's" : "They're"} saved from Gmail review into ${one ? "its SIP" : "their SIPs"}, off the daily list.`,
+      description: `${one ? "It’s" : "They’re"} saved from Gmail review into ${one ? "its SIP" : "their SIPs"}, off the daily list.`,
       action: "Save", destructive: false,
     });
     if (!ok) return;
@@ -187,7 +187,7 @@ export default function SipsPage() {
           </Section>
         ) : null}
         {maybe.length ? (
-          <Section title={<span className="inline-flex items-center gap-1">Maybe a SIP · {maybe.length} <InfoHint text="These repeat like a SIP, but their mail doesn't say it's an investment: rent, a bill or an EMI looks the same. Add the ones that are SIPs; Not a SIP hides the rest for good." /></span>}>
+          <Section title={<span className="inline-flex items-center gap-1">Maybe a SIP · {maybe.length} <InfoHint text="These repeat like a SIP, but their mail doesn’t say it’s an investment: rent, a bill or an EMI looks the same. Add the ones that are SIPs; Not a SIP hides the rest for good." /></span>}>
             {maybe.map(suggestionRow)}
           </Section>
         ) : null}

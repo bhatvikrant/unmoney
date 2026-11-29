@@ -55,7 +55,7 @@ const FEATURES: Record<AiFeature, Feature> = {
     lead: "Type it like a text.", rest: "One sentence fills in the amount, category, payment method and date.",
     Picture: QuickPicture,
     steps: ["Type or dictate a sentence", "Tap Fill in", "Check the form, then save"],
-    sent: ["The sentence", "Today's date", "Category names", "Payment method names", "Currency codes", "Your most-used notes"],
+    sent: ["The sentence", "Today’s date", "Category names", "Payment method names", "Currency codes", "Your most-used notes"],
     kept: { icon: EyeOff, lead: "No entries, amounts or balances.", rest: "The answer only fills in the form. Nothing is saved until you save it." },
     stat: { lead: "Up to", value: num(QUICK_MONTHLY_CAP), label: "sentences a month" },
     where: "New entry, above the form",
@@ -73,8 +73,8 @@ const FEATURES: Record<AiFeature, Feature> = {
     lead: "Split by who had what.", rest: "Claude reads the items off the bill. UnMoney works out each share.",
     Picture: SplitPicture,
     steps: ["Split an expense that has a photo", "Tap Read items from the photo", "Pick who had each item"],
-    sent: ["The entry's first photo, made smaller", "Your currency's code"],
-    kept: { icon: Users, lead: "Names stay with you.", rest: "The people you split with are never sent, and every sum is UnMoney's." },
+    sent: ["The entry’s first photo, made smaller", "Your currency’s code"],
+    kept: { icon: Users, lead: "Names stay with you.", rest: "The people you split with are never sent, and every sum is UnMoney’s." },
     stat: { lead: "Up to", value: num(SPLIT_MONTHLY_CAP), label: "bills a month" },
     where: "Split, on an expense with a photo. Needs Read photos with AI turned on",
   },
@@ -92,17 +92,17 @@ const FEATURES: Record<AiFeature, Feature> = {
     lead: "Statements, named and filed.", rest: "Each new row gets a note and a category before you import it.",
     Picture: StatementPicture,
     steps: ["Choose a bank statement", "Tap Suggest", "Review, then confirm the import"],
-    sent: ["Each new row's bank text", "Money in, out or a refund", "Category names", "Your most-used notes"],
+    sent: ["Each new row’s bank text", "Money in, out or a refund", "Category names", "Your most-used notes"],
     kept: { icon: FileLock, lead: "No amounts, dates or balances.", rest: "The file itself stays on your device." },
-    stat: { lead: "At most", value: num(STATEMENT_MAX_TEXT), label: "characters of each row's bank text" },
+    stat: { lead: "At most", value: num(STATEMENT_MAX_TEXT), label: "characters of each row’s bank text" },
     where: "More › Import, with a bank statement",
-    limit: `Up to ${num(STATEMENT_MAX_LINES)} different descriptions a file. If the columns can't be told apart, Match the columns with AI sends the header row and the ${LAYOUT_ROWS} rows under it, amounts and dates included.`,
+    limit: `Up to ${num(STATEMENT_MAX_LINES)} different descriptions a file. If the columns can’t be told apart, Match the columns with AI sends the header row and the ${LAYOUT_ROWS} rows under it, amounts and dates included.`,
   },
   search: {
     lead: "Ask instead of filtering.", rest: "A question turns into the filters Search already has.",
     Picture: SearchPicture,
     steps: ["Type a question in Search", "Tap Ask AI", "The filters fill in, and your device searches"],
-    sent: ["The question", "Today's date", "Your currency", "The days your month and week start", "Category names", "Payment method names", "Tag names"],
+    sent: ["The question", "Today’s date", "Your currency", "The days your month and week start", "Category names", "Payment method names", "Tag names"],
     kept: { icon: Smartphone, lead: "The search runs on your device.", rest: "Only filters come back. Typing without tapping Ask AI sends nothing." },
     stat: { lead: "Entries, amounts and notes sent", value: "0", label: "for any question" },
     where: "Search",
@@ -111,18 +111,18 @@ const FEATURES: Record<AiFeature, Feature> = {
   recap: {
     lead: "What stood out.", rest: "What marked a month or a year, as cards in its recap, and budgets to try.",
     Picture: RecapPicture,
-    steps: ["Open a month's or year's recap", "Tap Get insights", "See the cards, try a budget"],
+    steps: ["Open a month’s or year’s recap", "Tap Get insights", "See the cards, try a budget"],
     sent: ["Totals spent and received", "The five months before, or two years", "Your ten largest categories", "Budgets, and whether they held", "Your five most-logged notes", "What stood out, with the notes and amounts of the few largest entries behind it"],
-    kept: { icon: Calculator, lead: "The figures are UnMoney's own.", rest: "UnMoney finds what stands out and draws the charts; Claude picks and words it. No date, account or photo is sent." },
+    kept: { icon: Calculator, lead: "The figures are UnMoney’s own.", rest: "UnMoney finds what stands out and draws the charts; Claude picks and words it. No date, account or photo is sent." },
     stat: { lead: "Only your top", value: "10", label: "expense categories go out, by name and total" },
-    where: "A month's or year's recap",
+    where: "A month’s or year’s recap",
     limit: `${num(RECAP_MONTHLY_CAP)} runs a month. An answer is kept with the recap, so opening it again sends nothing. After your first Get insights on a device, a recap that has just finished gets its insights when you open it there; Preferences turns that off.`,
   },
   tidy: {
     lead: "Categories, tidied.", rest: "Look-alikes, vague names and categories that belong together.",
     Picture: TidyPicture,
     steps: ["Open Categories, then Tidy up", "Agree to send a summary", "Tick the changes you want"],
-    sent: ["Category names", "How many entries each has", "Each one's total", "Their most common notes, if you allow it"],
+    sent: ["Category names", "How many entries each has", "Each one’s total", "Their most common notes, if you allow it"],
     kept: { icon: CircleCheck, lead: "Nothing changes until you approve it.", rest: "No dates, payment methods, photos or single entries are sent." },
     stat: { lead: "Once every", value: `${AI_RUN_EVERY_MS / 86_400_000} days`, label: "and only when you ask" },
     where: "More › Categories › Tidy up",
@@ -172,7 +172,7 @@ export default function FeaturesPage() {
       <main className="mx-auto max-w-[1040px] px-4 pt-10 pb-20">
         <h1 className="max-w-xl text-3xl font-semibold tracking-tight text-balance sm:text-4xl">What the AI in UnMoney does, and what it sees</h1>
         <p className="mt-4 max-w-xl text-[17px] leading-7 text-muted-foreground text-pretty">
-          UnMoney uses Anthropic's Claude in {KEYS.length} places. Each one is optional, sends only what is listed here, and
+          UnMoney uses Anthropic’s Claude in {KEYS.length} places. Each one is optional, sends only what is listed here, and
           cannot save or change an entry on its own: you check everything first.
         </p>
         <p className="mt-2 max-w-xl text-sm text-muted-foreground">AI is being turned on account by account, so you may not see these in the app yet.</p>
@@ -522,7 +522,7 @@ function StatementPicture() {
 
 /** The question is written, Ask AI is pressed, the filters arrive, and the first rows resolve into what they find. */
 function SearchPicture() {
-  const rows: [string, number, string, string, string][] = [["T", 30, "Toit", "Eating out · HDFC Card", "₹1,180.00"], ["N", 150, "Nature's Basket", "Groceries · UPI", "₹960.00"]];
+  const rows: [string, number, string, string, string][] = [["T", 30, "Toit", "Eating out · HDFC Card", "₹1,180.00"], ["N", 150, "Nature’s Basket", "Groceries · UPI", "₹960.00"]];
   return (
     <Shot>
       <div className="flex gap-2 p-3.5 pb-2.5">
