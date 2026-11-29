@@ -122,7 +122,7 @@ export default function Lock({ hash, salt, resetRequested, onUnlock }: { hash: s
           </div>
         </div>
       ) : (
-        <button type="button" className="mt-10 text-xs text-muted-foreground underline-offset-4 hover:underline" onClick={() => setForgot(true)}>
+        <button type="button" className="tap-target mt-10 text-xs text-muted-foreground underline-offset-4 hover:underline" onClick={() => setForgot(true)}>
           Forgot it?
         </button>
       )}

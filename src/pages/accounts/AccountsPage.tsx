@@ -67,7 +67,7 @@ export default function AccountsPage() {
     const due = a.kind === "card" && a.nextPayment && (a.payable ?? 0) > 0
       ? (today > a.nextPayment ? { text: "Overdue", overdue: true } : { text: `Due ${dateLabel(a.nextPayment)}`, overdue: false })
       : null;
-    const row = cn("w-full flex items-center gap-3 py-3 pr-4 text-sm hover:bg-accent/40 text-left", indent ? "pl-9" : "pl-4", selected.has(a._id) && "bg-primary/10", dim && "text-muted-foreground [&_.tabular]:opacity-70");
+    const row = cn("w-full flex items-center gap-3 py-3 pr-4 text-sm hover:bg-accent/40 active:bg-accent text-left", indent ? "pl-9" : "pl-4", selected.has(a._id) && "bg-primary/10", dim && "text-muted-foreground [&_.tabular]:opacity-70");
     const body = (
       <>
         {a.kind === "card" || a.kind === "debitCard" ? <CardThumb color={cardColorOf(a)} /> : null}
@@ -170,7 +170,7 @@ export default function AccountsPage() {
                     <>
                       {hiddenOpen ? hidden.map((a) => renderRow(a, { indent: !!g.group, dim: true })) : null}
                       <button type="button" aria-expanded={hiddenOpen} onClick={() => setShowHidden((s) => flip(s, g.id))}
-                        className={cn("w-full flex items-center gap-1 py-2 pr-4 text-xs text-muted-foreground hover:bg-accent/40 text-left border-t pointer-coarse:min-h-11", g.group ? "pl-9" : "pl-4")}>
+                        className={cn("w-full flex items-center gap-1 py-2 pr-4 text-xs text-muted-foreground hover:bg-accent/40 active:bg-accent text-left border-t pointer-coarse:min-h-11", g.group ? "pl-9" : "pl-4")}>
                         <ChevronDown className={cn("size-3.5 transition-transform", !hiddenOpen && "-rotate-90")} />
                         {hidden.length} hidden
                       </button>

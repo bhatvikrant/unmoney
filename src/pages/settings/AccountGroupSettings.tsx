@@ -4,6 +4,7 @@ import { ArrowDown, ArrowUp, Pencil, Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import type { Doc, Id } from "../../../convex/_generated/dataModel";
 import { useApp } from "@/lib/app";
+import { useOnce } from "@/lib/once";
 import { PageHeader, Page } from "@/components/shell/PageHeader";
 import { SwipeToDelete, useSwipedRow } from "@/components/shell/SwipeToDelete";
 import { Button } from "@/components/ui/button";
@@ -26,6 +27,7 @@ export default function AccountGroupSettings() {
   const swipe = useSwipedRow();
   const inGroup = (id: string) => accounts.filter((a) => a.groupId === id).length;
   const move = (i: number, dir: -1 | 1) => { const ids = live.map((g) => g._id); const j = i + dir; if (j < 0 || j >= ids.length) return; [ids[i], ids[j]] = [ids[j], ids[i]]; reorder({ ids }); };
+  const [saving, once] = useOnce();
   async function save() {
     try {
       if (dialog!.id) await update({ id: dialog!.id, name: dialog!.name }); else await create({ name: dialog!.name });
@@ -56,11 +58,11 @@ export default function AccountGroupSettings() {
         <DialogContent>
           <DialogHeader><DialogTitle>{dialog?.id ? "Rename group" : "New group"}</DialogTitle></DialogHeader>
           {dialog ? (
-            <form className="space-y-1.5" onSubmit={(e) => { e.preventDefault(); if (dialog.name.trim()) void save(); }}>
+            <form id="group-form" className="space-y-1.5" onSubmit={(e) => { e.preventDefault(); if (dialog.name.trim()) void once(save); }}>
               <Label htmlFor="group-name">Name</Label><Input id="group-name" autoFocus value={dialog.name} onChange={(e) => setDialog({ ...dialog, name: e.target.value })} />
             </form>
           ) : null}
-          <DialogFooter><Button disabled={!dialog?.name.trim()} onClick={() => void save()}>Save</Button></DialogFooter>
+          <DialogFooter><Button type="submit" form="group-form" disabled={!dialog?.name.trim() || saving}>Save</Button></DialogFooter>
         </DialogContent>
       </Dialog>
       <AlertDialog open={!!deleting} onOpenChange={(o) => { if (!o) { setDeleting(null); swipe.close(); } }}>

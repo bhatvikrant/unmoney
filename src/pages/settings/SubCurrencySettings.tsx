@@ -4,6 +4,7 @@ import { ArrowDown, ArrowLeftRight, ArrowUp, Pencil, Plus, RefreshCw, Trash2 } f
 import { toast } from "sonner";
 import type { Id } from "../../../convex/_generated/dataModel";
 import { useApp, useRefreshRates } from "@/lib/app";
+import { useOnce } from "@/lib/once";
 import { staleLabel, useFxState } from "@/lib/fxRates";
 import { cn } from "@/lib/utils";
 import { CURRENCIES } from "../../../shared/currencies";
@@ -46,7 +47,7 @@ function RateField({ main, sub, value, flip, onChange }: { main: RateSide; sub: 
       <span className="text-sm whitespace-nowrap">{rateAmount(one, "1", one.symbol === other.symbol)} =</span>
       <Input inputMode="decimal" className="min-w-0" value={value} onChange={(e) => onChange(e.target.value, flip)} />
       <span className="text-sm text-muted-foreground">{other.code}</span>
-      <Button variant="ghost" size="icon" className="size-8 shrink-0" aria-label="Swap direction" onClick={swap}><ArrowLeftRight className="size-4" /></Button>
+      <Button variant="ghost" size="icon" className="size-8 shrink-0" type="button" aria-label="Swap direction" onClick={swap}><ArrowLeftRight className="size-4" /></Button>
     </div>
   );
 }
@@ -69,6 +70,7 @@ export default function SubCurrencySettings() {
   const [error, setError] = useState("");
   const [edit, setEdit] = useState<null | { id: Id<"currencies">; code: string; rate: string; flip: boolean; savedRate: number; symbolPosition: "before" | "after"; symbol: string; isCustom: boolean }>(null);
   const [busy, setBusy] = useState(false);
+  const [saving, once] = useOnce();
   const options = useMemo(() => { const l = q.toLowerCase(); return CURRENCIES.filter((c) => c.code !== s.mainCurrency && !currencies.some((x) => x.code === c.code) && (!l || c.code.toLowerCase().includes(l) || c.name.toLowerCase().includes(l))); }, [q, currencies, s.mainCurrency]);
 
   // Opening this page counts as looking at the rates: bring them up to date (a recent fetch is reused).
@@ -91,6 +93,14 @@ export default function SubCurrencySettings() {
     setBusy(true);
     await refreshRates({ maxAge: 0, force: true });
     setBusy(false);
+  }
+  async function addCustom() {
+    if (!custom) return;
+    setError("");
+    try {
+      await add({ code: custom.code, name: custom.name, symbol: custom.symbol || custom.code, rate: toStored(custom.rate, custom.flip), decimals: Number(custom.decimals), symbolPosition: "after", isCustom: true });
+      setCustom(null);
+    } catch (e) { setError(e instanceof Error ? e.message : "Could not add it"); }
   }
   async function saveEdit() {
     setError("");
@@ -128,9 +138,9 @@ export default function SubCurrencySettings() {
       </Page>
       <BottomSheet open={adding} onOpenChange={setAdding} title="Add currency">
         <div className="px-2 space-y-2">
-          <Input placeholder="Search" value={q} onChange={(e) => setQ(e.target.value)} />
+          <Input placeholder="Search" aria-label="Search currencies" value={q} onChange={(e) => setQ(e.target.value)} />
           <div className="max-h-64 overflow-y-auto border rounded-md divide-y">
-            {options.map((c) => <button key={c.code} type="button" disabled={busy} onClick={() => addStandard(c.code)} className="w-full flex justify-between px-3 py-2 text-sm hover:bg-accent"><span>{c.name}</span><span className="text-muted-foreground">{c.code}</span></button>)}
+            {options.map((c) => <button key={c.code} type="button" disabled={busy} onClick={() => addStandard(c.code)} className="w-full flex justify-between px-3 py-2 text-sm hover:bg-accent active:bg-accent"><span>{c.name}</span><span className="text-muted-foreground">{c.code}</span></button>)}
           </div>
           <Button variant="outline" className="w-full" onClick={() => { setAdding(false); setCustom({ code: "", name: "", symbol: "", rate: localNumber(1), flip: true, decimals: "2" }); }}>Custom currency (gold, points, crypto…)</Button>
         </div>
@@ -139,30 +149,30 @@ export default function SubCurrencySettings() {
         <DialogContent>
           <DialogHeader><DialogTitle>Custom currency</DialogTitle></DialogHeader>
           {custom ? (
-            <div className="grid grid-cols-2 gap-3">
+            <form id="custom-currency-form" className="grid grid-cols-2 gap-3" onSubmit={(e) => { e.preventDefault(); void once(addCustom); }}>
               <div className="space-y-1.5"><Label>Code</Label><Input value={custom.code} onChange={(e) => setCustom({ ...custom, code: e.target.value.toUpperCase() })} placeholder="XAU" /></div>
               <div className="space-y-1.5"><Label>Symbol</Label><Input value={custom.symbol} onChange={(e) => setCustom({ ...custom, symbol: e.target.value })} placeholder="oz" /></div>
               <div className="space-y-1.5 col-span-2"><Label>Name</Label><Input value={custom.name} onChange={(e) => setCustom({ ...custom, name: e.target.value })} placeholder="Gold" /></div>
               <div className="space-y-1.5 col-span-2"><Label>Rate</Label><RateField main={mainSide} sub={{ code: custom.code || "unit", symbol: custom.symbol || custom.code, symbolPosition: "after" }} value={custom.rate} flip={custom.flip} onChange={(rate, flip) => setCustom({ ...custom, rate, flip })} /></div>
               <div className="space-y-1.5 col-span-2"><Label>Smallest amount</Label><Select value={custom.decimals} onValueChange={(v) => setCustom({ ...custom, decimals: v })}><SelectTrigger className="w-full"><SelectValue /></SelectTrigger><SelectContent>{SMALLEST.map((o) => <SelectItem key={o.decimals} value={String(o.decimals)}>{o.amount} <span className="text-muted-foreground">· {o.hint}</span></SelectItem>)}</SelectContent></Select></div>
-            </div>
+            </form>
           ) : null}
           {error ? <p className="text-sm text-destructive" role="alert">{error}</p> : null}
-          <DialogFooter><Button disabled={!custom?.code || !custom.name || !readRate(custom.rate)} onClick={async () => { setError(""); try { await add({ code: custom!.code, name: custom!.name, symbol: custom!.symbol || custom!.code, rate: toStored(custom!.rate, custom!.flip), decimals: Number(custom!.decimals), symbolPosition: "after", isCustom: true }); setCustom(null); } catch (e) { setError(e instanceof Error ? e.message : "Could not add it"); } }}>Add</Button></DialogFooter>
+          <DialogFooter><Button type="submit" form="custom-currency-form" disabled={!custom?.code || !custom.name || !readRate(custom.rate) || saving}>Add</Button></DialogFooter>
         </DialogContent>
       </Dialog>
       <Dialog open={!!edit} onOpenChange={(o) => { if (!o) { setEdit(null); setError(""); } }}>
         <DialogContent>
           <DialogHeader><DialogTitle>Edit currency</DialogTitle></DialogHeader>
           {edit ? (
-            <div className="grid grid-cols-2 gap-3">
+            <form id="edit-currency-form" className="grid grid-cols-2 gap-3" onSubmit={(e) => { e.preventDefault(); void once(saveEdit); }}>
               <div className="space-y-1.5 col-span-2"><Label>Rate</Label><RateField main={mainSide} sub={{ code: edit.code, symbol: edit.symbol, symbolPosition: edit.symbolPosition }} value={edit.rate} flip={edit.flip} onChange={(rate, flip) => setEdit({ ...edit, rate, flip })} />{edit.isCustom ? null : <p className="text-xs text-muted-foreground">Updates to the latest rate when online.</p>}</div>
               <div className="space-y-1.5"><Label>Symbol</Label><Input value={edit.symbol} onChange={(e) => setEdit({ ...edit, symbol: e.target.value })} /></div>
               <div className="space-y-1.5"><Label>Symbol position</Label><Select value={edit.symbolPosition} onValueChange={(v) => setEdit({ ...edit, symbolPosition: v as "before" | "after" })}><SelectTrigger className="w-full"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="before">Before</SelectItem><SelectItem value="after">After</SelectItem></SelectContent></Select></div>
-            </div>
+            </form>
           ) : null}
           {error ? <p className="text-sm text-destructive" role="alert">{error}</p> : null}
-          <DialogFooter><Button disabled={!edit || !readRate(edit.rate)} onClick={saveEdit}>Save</Button></DialogFooter>
+          <DialogFooter><Button type="submit" form="edit-currency-form" disabled={!edit || !readRate(edit.rate) || saving}>Save</Button></DialogFooter>
         </DialogContent>
       </Dialog>
     </>

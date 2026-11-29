@@ -4,6 +4,7 @@ import { toast } from "sonner";
 import type { Id } from "../../../convex/_generated/dataModel";
 import { useOp } from "@/lib/store";
 import { useApp } from "@/lib/app";
+import { useOnce } from "@/lib/once";
 import { BottomSheet } from "@/components/shell/BottomSheet";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -23,7 +24,8 @@ export function MoveToGroupSheet({ open, onOpenChange, onPick, title = "Move to"
   const live = groups.filter((g) => !g.deletedAt).sort((a, b) => a.order - b.order);
   const close = () => { onOpenChange(false); setName(null); };
   const pick = (id: Id<"accountGroups"> | undefined) => { onPick(id); close(); };
-  const row = "w-full flex items-center gap-3 rounded-md px-3 py-2.5 text-sm text-left hover:bg-accent";
+  const row = "w-full flex items-center gap-3 rounded-md px-3 py-2.5 text-sm text-left hover:bg-accent active:bg-accent";
+  const [creating, once] = useOnce();
   async function create() {
     try { pick(await createGroup({ name: name ?? "" })); } catch (e) { toast.error(e instanceof Error ? e.message : "Could not create the group"); }
   }
@@ -40,9 +42,9 @@ export function MoveToGroupSheet({ open, onOpenChange, onPick, title = "Move to"
       {name === null ? (
         <button type="button" className={row} onClick={() => setName("")}><FolderPlus className="size-4 text-muted-foreground" />New group…</button>
       ) : (
-        <form className="flex gap-2 px-1 pt-2" onSubmit={(e) => { e.preventDefault(); if (name.trim()) void create(); }}>
+        <form className="flex gap-2 px-1 pt-2" onSubmit={(e) => { e.preventDefault(); if (name.trim()) void once(create); }}>
           <Input autoFocus placeholder="Group name" aria-label="Group name" value={name} onChange={(e) => setName(e.target.value)} />
-          <Button type="submit" disabled={!name.trim()}>Create</Button>
+          <Button type="submit" disabled={!name.trim() || creating}>Create</Button>
         </form>
       )}
     </BottomSheet>

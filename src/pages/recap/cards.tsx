@@ -42,7 +42,8 @@ const TINT: Record<StoryCard["kind"], string> = {
 const WEEKDAY_LONG = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 /** Text drawn on a solid chart colour: a fixed near-black in both themes (spec §4.2). */
 const ON_CHART = "#000";
-const ON_SIGNAL = "oklch(0.985 0 0)";
+/** Text on the income and expense colours: white in the light theme, black in the dark one, where those colours are brighter (white was 3.3:1 there). */
+const ON_SIGNAL = "text-white dark:text-black";
 const REST = "var(--chart-rest)";
 
 export { longMonth };
@@ -542,8 +543,8 @@ export function InOutCard({ card }: Props<"inout">) {
         <Num>{over ? 100 - card.keptPct : card.keptPct}%</Num>
         <H className="-mt-1">of what came in, {over ? "spent" : "kept"}</H>
         <div className="my-3.5 mb-2.5 flex h-12 gap-1 overflow-hidden rounded-md">
-          <i className="flex h-full items-center overflow-hidden bg-expense px-2.5 text-[13px] font-medium whitespace-nowrap" style={{ width: spentShare < 1 ? pct(spentShare) : undefined, flex: spentShare < 1 ? undefined : 1, color: ON_SIGNAL }}>Spent {fmt(card.spent)}</i>
-          {spentShare < 1 ? <i className="flex h-full flex-1 items-center overflow-hidden bg-income px-2.5 text-[13px] font-medium whitespace-nowrap" style={{ color: ON_SIGNAL }}>Kept</i> : null}
+          <i className={cn("flex h-full items-center overflow-hidden bg-expense px-2.5 text-[13px] font-medium whitespace-nowrap", ON_SIGNAL)} style={{ width: spentShare < 1 ? pct(spentShare) : undefined, flex: spentShare < 1 ? undefined : 1 }}>Spent {fmt(card.spent)}</i>
+          {spentShare < 1 ? <i className={cn("flex h-full flex-1 items-center overflow-hidden bg-income px-2.5 text-[13px] font-medium whitespace-nowrap", ON_SIGNAL)}>Kept</i> : null}
         </div>
         <Legend className="mb-1.5">
           <TapRow drill={{ kind: "income" }} hint="-left-2 top-1/2 -translate-y-1/2">{legendRow("in", "var(--income)", "Income", <Money amount={card.income} kind="income" />)}</TapRow>
@@ -1146,7 +1147,7 @@ function OneOff({ categoryId, month }: { categoryId: Id<"categories">; month: Mo
     void update({ patch: { recapOneOffs: [...rest, ...(answer === yes ? [] : [{ categoryId, month, yes }])].slice(-RECAP_ONE_OFFS_MAX) } });
   };
   const choice = (yes: boolean, label: string) => (
-    <button type="button" aria-pressed={answer === yes} onClick={() => set(yes)} className={cn("pointer-events-auto cursor-pointer rounded-full border px-3 py-1 text-xs font-medium", answer === yes ? "border-foreground bg-foreground text-background" : "bg-card text-foreground")}>{label}</button>
+    <button type="button" aria-pressed={answer === yes} onClick={() => set(yes)} className={cn("tap-target pointer-events-auto cursor-pointer rounded-full border px-3 py-1 text-xs font-medium", answer === yes ? "border-foreground bg-foreground text-background" : "bg-card text-foreground")}>{label}</button>
   );
   return (
     <div className="mt-3 flex items-center gap-2 text-[13px] text-muted-foreground">
@@ -1218,7 +1219,7 @@ export function IdeasCard({ budgets, month }: { budgets: RecapInsights["budgets"
         {budgets.length > 1 ? (
           <div className="mb-4 flex flex-wrap gap-1.5">
             {budgets.map((x, i) => (
-              <button key={x.categoryId} type="button" aria-pressed={i === pick} onClick={() => setPick(i)} className={cn("pointer-events-auto cursor-pointer rounded-full border px-2.5 py-1 text-xs", i === pick ? "border-foreground bg-foreground text-background" : "bg-card text-muted-foreground")}>
+              <button key={x.categoryId} type="button" aria-pressed={i === pick} onClick={() => setPick(i)} className={cn("tap-target pointer-events-auto cursor-pointer rounded-full border px-2.5 py-1 text-xs", i === pick ? "border-foreground bg-foreground text-background" : "bg-card text-muted-foreground")}>
                 {categoryById.get(x.categoryId)?.name}
               </button>
             ))}

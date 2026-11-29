@@ -85,7 +85,7 @@ export function PhotoField({ photoIds, onChange, onAmountRead, onPhotos, reading
         </div>
       ))}
       {photoIds.length < 3 ? (
-        <button type="button" disabled={busy} onClick={() => inputRef.current?.click()} className={cn("size-20 rounded-md border border-dashed flex items-center justify-center text-muted-foreground hover:bg-accent", busy && "opacity-50")} aria-label="Add photo">
+        <button type="button" disabled={busy} onClick={() => inputRef.current?.click()} className={cn("size-20 rounded-md border border-dashed flex items-center justify-center text-muted-foreground hover:bg-accent active:bg-accent", busy && "opacity-50")} aria-label="Add photo">
           <Camera className="size-5" />
         </button>
       ) : null}
@@ -122,7 +122,7 @@ export function TagInput({ tags, onChange, suggestions }: { tags: string[]; onCh
         <input value={draft} onChange={(e) => setDraft(e.target.value)} onKeyDown={onKey} onBlur={() => draft && add(draft)} placeholder={tags.length ? "" : "Add tags"} aria-label="Tags" className="flex-1 min-w-24 rounded-sm bg-transparent outline-none focus-visible:ring-2 focus-visible:ring-ring text-base pointer-fine:text-sm py-1 pointer-coarse:py-2.5" />
       </div>
       {draft && sug.length ? (
-        <div className="flex gap-1 flex-wrap mt-1">{sug.map((s) => <button key={s} type="button" className="text-xs rounded-full border px-2 py-0.5 hover:bg-accent" onMouseDown={(e) => e.preventDefault() /* keep focus, so blur does not add the half-typed draft first */} onClick={() => add(s)}>#{s}</button>)}</div>
+        <div className="flex gap-1 flex-wrap mt-1">{sug.map((s) => <button key={s} type="button" className="tap-target text-xs rounded-full border px-2 py-0.5 hover:bg-accent active:bg-accent" onMouseDown={(e) => e.preventDefault() /* keep focus, so blur does not add the half-typed draft first */} onClick={() => add(s)}>#{s}</button>)}</div>
       ) : null}
     </div>
   );

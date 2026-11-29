@@ -9,7 +9,7 @@ import { ChevronLeft } from "lucide-react";
 import { Logo } from "@/components/shell/Logo";
 import { Button } from "@/components/ui/button";
 import { useGoBack } from "@/lib/nav";
-import { applyTheme } from "@/lib/theme";
+import { applyTheme, savedTheme } from "@/lib/theme";
 
 /** Also the support and developer contact on Google's consent screen (docs/google-verification.md). */
 const CONTACT_EMAIL = "vik.bhat223@gmail.com";
@@ -19,9 +19,15 @@ const LIMITED_USE = "https://developers.google.com/terms/api-services-user-data-
 
 export default function PrivacyPage() {
   const goBack = useGoBack();
-  // Signed out, nothing has applied a theme yet: follow the system, as the sign-in screen does.
+  // Opened on its own, nothing has applied a theme yet: keep the mode index.html painted with (the system’s when signed out).
   useEffect(() => {
-    if (!document.documentElement.dataset.colorset) applyTheme("system", "neutral", "A");
+    if (!document.documentElement.dataset.colorset) applyTheme(savedTheme(), "neutral", "A");
+  }, []);
+  // the tab and the history say which page this is, as PageHeader does for the app’s screens
+  useEffect(() => {
+    const before = document.title;
+    document.title = "Privacy policy · UnMoney";
+    return () => { document.title = before; };
   }, []);
 
   return (

@@ -265,7 +265,7 @@ function FixCard({ card, choice, nameOf, categories, onChange, onPick }: {
   const { fmt } = useApp();
   const liveIds = card.ids.filter((id) => !categories.find((c) => c._id === id)?.deletedAt);
   const usable = !!card.steps && !card.error;
-  const chip = (active: boolean) => cn("rounded-full border px-2.5 py-0.5 text-xs", active ? "border-primary bg-primary/10 text-foreground" : "text-muted-foreground hover:bg-accent");
+  const chip = (active: boolean) => cn("tap-target rounded-full border px-2.5 py-0.5 text-xs", active ? "border-primary bg-primary/10 text-foreground" : "text-muted-foreground hover:bg-accent");
   return (
     <div className="flex gap-3 border-b last:border-b-0 px-4 py-3">
       <Checkbox className="mt-0.5" checked={choice.checked && usable} disabled={!usable} onCheckedChange={(v) => onChange({ checked: !!v })} aria-label={card.title} />
@@ -298,7 +298,7 @@ function FixCard({ card, choice, nameOf, categories, onChange, onPick }: {
           <Button variant="outline" size="sm" className="h-7 text-xs" onClick={onPick}>{choice.target ? "Change category" : "Choose a category"}</Button>
         ) : null}
         {card.entries.length ? (
-          <button type="button" className="flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground" onClick={() => setOpen(!open)} aria-expanded={open}>
+          <button type="button" className="tap-target flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground" onClick={() => setOpen(!open)} aria-expanded={open}>
             {card.entries.length} {card.entries.length === 1 ? "entry" : "entries"} · {fmt(card.total)}
             <ChevronDown className={cn("size-3.5 transition-transform", open && "rotate-180")} />
           </button>

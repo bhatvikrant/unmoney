@@ -22,7 +22,6 @@ import { AiHow } from "@/components/shell/misc";
 import { sumKinds } from "../../../shared/ledger";
 import { cn } from "@/lib/utils";
 
-const PAGE = 300;
 const FILTERS = ["from", "to", "type", "account", "category", "tag", "min", "max"];
 /** A typed amount as a number, or nothing when the box is empty or holds no amount. */
 const amountOf = (s: string) => (s.trim() && Number(s) >= 0 ? Number(s) : undefined);
@@ -83,9 +82,7 @@ export default function SearchPage() {
   // The answer is worked out here, from the entries listed under it, so a changed filter changes it too.
   const answered = useMemo(() => (answer && results ? answerSearch(view, results, answer, args, fmt, todayISO()) : null), [view, results, answer, args, fmt]);
   const bulk = useBulkSelect();
-  // every match counts in the totals and Select all; the list renders a page at a time
-  const [more, setMore] = useState<{ for: typeof results; n: number }>({ for: undefined, n: PAGE });
-  const shown = more.for === results ? more.n : PAGE; // a new search starts from the first page
+  // every match counts in the totals and Select all; the list itself draws a page at a time (TransactionList)
   const totals = useMemo(() => sumKinds(results ?? [], ledger), [results, ledger]);
 
   /**
@@ -139,7 +136,7 @@ export default function SearchPage() {
       } sub={
         <div className="mx-auto max-w-3xl px-3 pb-2 space-y-2">
           <div className="flex gap-2">
-            <Input autoFocus placeholder="Search notes, tags, categories, payment methods" value={q} onChange={(e) => setQ(e.target.value)} />
+            <Input autoFocus enterKeyHint="search" aria-label="Search notes, tags, categories, payment methods" placeholder="Search notes, tags, categories, payment methods" value={q} onChange={(e) => setQ(e.target.value)} />
             {user?.ai ? <Button variant="outline" className="shrink-0 pointer-coarse:h-11" disabled={!q.trim() || asking} onClick={ask}>{asking ? <Loader2 className="size-4 animate-spin" /> : <Sparkles className="size-4" />}Ask AI</Button> : null}
             <Button variant={showFilters ? "secondary" : "outline"} size="icon" className="pointer-coarse:size-11" aria-label="Filters" onClick={() => setShowFilters(!showFilters)}><SlidersHorizontal className="size-4" /></Button>
           </div>
@@ -178,10 +175,7 @@ export default function SearchPage() {
             )) : null}
           </div>
         ) : null}
-        {results ? <TransactionList txs={results.slice(0, shown)} selectable={bulk.active} selected={bulk.selected} onToggle={bulk.toggle} onLongPress={bulk.start} emptyText="No matches" /> : null}
-        {results && results.length > shown ? (
-          <div className="p-4 text-center"><Button variant="outline" onClick={() => setMore({ for: results, n: shown + PAGE })}>Show more ({results.length - shown} left)</Button></div>
-        ) : null}
+        {results ? <TransactionList txs={results} selectable={bulk.active} selected={bulk.selected} onToggle={bulk.toggle} onLongPress={bulk.start} emptyText="No matches" /> : null}
       </Page>
       <BulkBar bulk={bulk} txs={results ?? []} />
     </>

@@ -81,7 +81,12 @@ export default function UnfuelSettings() {
     if (!(await confirm({ title: "Turn off the Unfuel link?", description: "Fill-ups sent from Unfuel stop arriving. The entries already here stay.", action: "Turn off" }))) return;
     // what was picked stays picked, so turning the link back on is one tap
     if (status) setDraft({ accountId: status.accountId, categoryId: status.categoryId, subcategoryId: status.subcategoryId });
-    await revoke({});
+    try {
+      await revoke({});
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Could not change it. Check your connection.");
+      return;
+    }
     setLink(null);
     setCopied(false);
   }
@@ -104,7 +109,8 @@ export default function UnfuelSettings() {
         <Section title="The link">
           <div className="space-y-2 px-4 py-3 text-sm">
             <div className="flex flex-wrap items-center gap-2">
-              <Button size="sm" variant="outline" disabled={busy || !ready} onClick={() => void copyNewLink()}>
+              {/* not while the link’s status is still loading (or offline): a new link then would turn off one that exists, without asking */}
+              <Button size="sm" variant="outline" disabled={busy || !ready || status === undefined} onClick={() => void copyNewLink()}>
                 {copied ? <Check className="size-4" /> : <Copy className="size-4" />}{status ? "Copy a new link" : "Copy Unfuel link"}
               </Button>
               {status ? <Button size="sm" variant="ghost" onClick={() => void turnOff()}>Turn off link</Button> : null}
@@ -112,7 +118,7 @@ export default function UnfuelSettings() {
             {!ready ? <div className="text-xs text-muted-foreground">Pick a payment method and a category first.</div> : null}
             {link ? (
               <>
-                <Input readOnly value={link} onFocus={(e) => e.currentTarget.select()} className="h-8 text-xs" aria-label="Unfuel link" />
+                <Input readOnly value={link} onFocus={(e) => e.currentTarget.select()} className="h-8 text-base pointer-fine:text-xs" aria-label="Unfuel link" />
                 <div className="text-xs text-muted-foreground">This is the only time the link is shown. Anyone who has it can add expenses to this payment method, so keep it to yourself.</div>
               </>
             ) : null}

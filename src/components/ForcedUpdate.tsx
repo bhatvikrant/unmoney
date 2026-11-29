@@ -10,7 +10,17 @@ export function ForcedUpdate() {
   const { state, current } = useForcedUpdate();
   const ref = useRef<HTMLDivElement>(null);
   // it covers the app: keyboard and screen-reader focus comes here too, instead of staying on what is underneath
-  useEffect(() => { if (state !== "idle") ref.current?.focus(); }, [state]);
+  // and nothing underneath can be reached while it is up: everything else on the page (the app beside this in #root,
+  // and the dialogs and sheets that sit on <body>) is inert until it goes, so Tab stays on these buttons
+  useEffect(() => {
+    const el = ref.current;
+    if (state === "idle" || !el) return;
+    const behind = [...document.body.children, ...(el.parentElement?.children ?? [])]
+      .filter((x): x is HTMLElement => x instanceof HTMLElement && !x.contains(el) && !x.inert);
+    for (const x of behind) x.inert = true;
+    el.focus();
+    return () => { for (const x of behind) x.inert = false; };
+  }, [state]);
   if (state === "idle") return null;
   const failed = state === "failed";
   return (

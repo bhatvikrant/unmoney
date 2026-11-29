@@ -694,7 +694,7 @@ function sortValue(u: UserRow, key: SortKey): string {
 function GapNote({ u, ago, className }: { u: UserRow; ago: (ms: number | null) => string; className?: string }) {
   if (!u.gap) return null;
   return (
-    <div className={cn("flex min-w-0 items-start gap-1 text-xs text-amber-600 dark:text-amber-400", className)} title="Their app saves changes but sends no usage counts: most likely an installed copy stuck on an older version. Opens and time are not real.">
+    <div className={cn("flex min-w-0 items-start gap-1 text-xs text-amber-700 dark:text-amber-400", className)} title="Their app saves changes but sends no usage counts: most likely an installed copy stuck on an older version. Opens and time are not real.">
       <TriangleAlert className="mt-0.5 size-3 shrink-0" aria-hidden />
       {/* wraps on a phone rather than cut: the time is the point */}
       <span>{u.gap === "none" ? "No usage reported" : "Usage stopped reporting"} · last synced {ago(u.lastSyncAt)}</span>

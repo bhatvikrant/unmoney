@@ -3,6 +3,7 @@ import { toast } from "sonner";
 import type { Doc } from "../../../convex/_generated/dataModel";
 import { useOp } from "@/lib/store";
 import { useApp } from "@/lib/app";
+import { useOnce } from "@/lib/once";
 import { amountInput, LOCALE_DECIMAL } from "@/lib/format";
 import { parseNumber } from "../../../shared/money";
 import { Money } from "@/components/shell/Money";
@@ -38,6 +39,7 @@ export function AdjustBalanceDialog({ open, onOpenChange, account, kind, balance
   const target = typed === null ? null : owed ? -typed : typed;
   const delta = target === null ? 0 : target - balance;
 
+  const [saving, once] = useOnce();
   async function save() {
     if (target === null) return;
     try {
@@ -55,17 +57,17 @@ export function AdjustBalanceDialog({ open, onOpenChange, account, kind, balance
           <DialogTitle>Adjust balance</DialogTitle>
           <DialogDescription>UnMoney shows <Money amount={shown} /> {owed ? "owed" : ""} on {account.name} today.</DialogDescription>
         </DialogHeader>
-        <div className="space-y-1.5">
+        <form id="adjust-balance-form" className="space-y-1.5" onSubmit={(e) => { e.preventDefault(); void once(save); }}>
           <Label htmlFor="adjust-balance">{owed ? `What ${account.name} says you owe` : `What ${account.name} says the balance is`}</Label>
-          <Input id="adjust-balance" inputMode="decimal" autoFocus value={text} onChange={(e) => setText(e.target.value)} onFocus={(e) => e.currentTarget.select()} onKeyDown={(e) => { if (e.key === "Enter") void save(); }} />
-        </div>
+          <Input id="adjust-balance" inputMode="decimal" autoFocus value={text} onChange={(e) => setText(e.target.value)} onFocus={(e) => e.currentTarget.select()} />
+        </form>
         <p className="text-xs text-muted-foreground" aria-live="polite">
           {target === null ? "Type an amount." : delta === 0 ? "That matches. It will be marked as reconciled today." : (
             <>The difference, <Money amount={owed ? -delta : delta} sign className="text-foreground" />, is saved as a transfer {delta > 0 ? "from" : "to"} Balance adjustments. It doesn’t count as income or spending.</>
           )}
         </p>
         <DialogFooter>
-          <Button disabled={target === null} onClick={() => void save()}>{delta === 0 ? "Mark reconciled" : "Save adjustment"}</Button>
+          <Button type="submit" form="adjust-balance-form" disabled={target === null || saving}>{delta === 0 ? "Mark reconciled" : "Save adjustment"}</Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>

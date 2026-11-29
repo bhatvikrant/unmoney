@@ -277,7 +277,7 @@ function WeeklyView({ txs, range }: { txs: Tx[]; range: { from: string; to: stri
       <div className={PERIOD_TABLE}>
       <div className={cn(PERIOD_ROW, "px-4 py-1.5 text-[11px] text-muted-foreground border-b")}><span>Week</span><span>Income</span><span>Expenses</span><span>Total</span></div>
       {rows.map((r) => (
-        <button key={r.from} type="button" onClick={() => setOpen(r)} className={cn(PERIOD_ROW, "px-4 py-3 border-b text-sm w-full text-left hover:bg-accent/40 pointer-coarse:min-h-11")}>
+        <button key={r.from} type="button" onClick={() => setOpen(r)} className={cn(PERIOD_ROW, "px-4 py-3 border-b text-sm w-full text-left hover:bg-accent/40 active:bg-accent pointer-coarse:min-h-11")}>
           <span className="text-xs">{dateLabel(r.from)} – {dateLabel(r.to)}</span>
           <Money amount={r.income} kind="income" className="text-xs" />
           <Money amount={r.expense} kind="expense" className="text-xs" />
@@ -310,7 +310,7 @@ function MonthlyView({ month, reachable, onPick }: { month: string; reachable: (
     <div className={PERIOD_TABLE}>
       <div className={cn(PERIOD_ROW, "px-4 py-1.5 text-[11px] text-muted-foreground border-b")}><span>{y}</span><span>Income</span><span>Expenses</span><span>Total</span></div>
       {rows.map((r) => (
-        <button key={r.key} type="button" disabled={!reachable(r.key)} title={reachable(r.key) ? undefined : "Nothing this month"} onClick={() => onPick(r.key)} className={cn(PERIOD_ROW, "px-4 py-3 border-b text-sm w-full text-left hover:bg-accent/40 disabled:pointer-events-none disabled:opacity-40 pointer-coarse:min-h-11", r.key === month && "bg-accent/30")}>
+        <button key={r.key} type="button" disabled={!reachable(r.key)} title={reachable(r.key) ? undefined : "Nothing this month"} onClick={() => onPick(r.key)} className={cn(PERIOD_ROW, "px-4 py-3 border-b text-sm w-full text-left hover:bg-accent/40 active:bg-accent disabled:pointer-events-none disabled:opacity-40 pointer-coarse:min-h-11", r.key === month && "bg-accent/30")}>
           <span>{r.label}</span>
           <Money amount={r.income} kind="income" className="text-xs" />
           <Money amount={r.expense} kind="expense" className="text-xs" />

@@ -17,6 +17,7 @@ import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "
 import { Switch } from "@/components/ui/switch";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { toMinor } from "../../../shared/money";
+import { useOnce } from "@/lib/once";
 import { amountInput, LOCALE_DECIMAL } from "@/lib/format";
 import { periodKeyLabel } from "@/lib/budgetText";
 import { budgetSteps } from "../../../shared/budgetAmounts";
@@ -65,6 +66,7 @@ export default function BudgetSettings() {
 
   // Why a save was refused, in the dialog beside what has to change: a toast goes away, and behind an open dialog it is easy to miss.
   const [error, setError] = useState("");
+  const [saving, once] = useOnce();
   async function save() {
     setError("");
     if (!dialog) return;
@@ -104,7 +106,8 @@ export default function BudgetSettings() {
         <DialogContent>
           <DialogHeader><DialogTitle>{dialog?.id ? "Edit budget" : "New budget"}</DialogTitle></DialogHeader>
           {dialog ? (
-            <div className="space-y-3">
+            // a form, so Enter (and a phone keyboard's return key) saves; the Save button below belongs to it through form=
+            <form id="budget-form" className="space-y-3" onSubmit={(e) => { e.preventDefault(); void once(save); }}>
               {!dialog.id ? (
                 <div className="space-y-1.5"><Label>Category</Label>
                   <Select value={dialog.categoryId} onValueChange={(v) => setDialog({ ...dialog, categoryId: v })}>
@@ -133,12 +136,12 @@ export default function BudgetSettings() {
                 </span>
                 <Switch checked={dialog.rollover} onCheckedChange={(v) => setDialog({ ...dialog, rollover: v })} aria-label="Carry over" />
               </label>
-            </div>
+            </form>
           ) : null}
           {error ? <p className="text-sm text-destructive" role="alert">{error}</p> : null}
           <DialogFooter>
             {dialog?.id ? <Button variant="destructive" onClick={async () => { if (await del(dialog.id!)) setDialog(null); }}>Delete</Button> : null}
-            <Button onClick={save} disabled={!dialog?.categoryId || !dialog.amount}>Save</Button>
+            <Button type="submit" form="budget-form" disabled={!dialog?.categoryId || !dialog.amount || saving}>Save</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>

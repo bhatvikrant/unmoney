@@ -12,6 +12,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { cn } from "@/lib/utils";
 import { useSettleIn } from "@/lib/useSettleIn";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import { SwipeToDelete, useSwipedRow } from "@/components/shell/SwipeToDelete";
 import { useConfirm } from "@/components/ConfirmDialog";
 import { useUndoableDelete } from "@/lib/undo";
@@ -148,6 +149,13 @@ export function DraftRow({ draft, onClick, selected, onSelect, className }: { dr
 /** A row's key: a draft and the entry it becomes share one, so the row fades up in place instead of remounting. */
 const rowKey = (t: Tx) => (t.source ? `g:${t.source.messageId}` : t._id);
 
+/**
+ * How many rows the list draws at first, and how many more each "Show more" adds. A year of a busy payment
+ * method or category is thousands of rows, each with its own swipe wrapper: drawn at once, the screen takes
+ * seconds to open on a phone.
+ */
+const PAGE = 300;
+
 /** What a day lists, in order: entries and drafts by time, then the coming dates. */
 type Row = { kind: "tx"; t: Tx; at: number } | { kind: "draft"; d: Draft; at: number } | { kind: "upcoming"; o: Occurrence; at: number };
 
@@ -199,12 +207,19 @@ export function TransactionList({ txs, drafts, upcoming, selectable, selected, o
     for (const o of upcoming ?? []) day(o.date).rows.push({ kind: "upcoming", o, at: 0 });
     return [...map.entries()].sort((a, b) => b[0].localeCompare(a[0]));
   }, [txs, drafts, upcoming]);
+  // Whole days up to the limit, so every day drawn has all its rows and its totals are right.
+  const [limit, setLimit] = useState(PAGE);
+  const { days, left } = useMemo(() => {
+    let rows = 0, i = 0;
+    while (i < groups.length && rows < limit) rows += groups[i++][1].rows.length;
+    return { days: groups.slice(0, i), left: groups.slice(i).reduce((n, g) => n + g[1].rows.length, 0) };
+  }, [groups, limit]);
   const listRef = useRef<HTMLDivElement>(null);
   useSettleIn(listRef, ":scope > *", settleKey);
   if (!txs.length && !drafts?.length && !upcoming?.length) return <div className="py-12 text-center text-sm text-muted-foreground">{emptyText}</div>;
   return (
     <div ref={listRef} className={className}>
-      {groups.map(([date, { txs: list, rows }]) => {
+      {days.map(([date, { txs: list, rows }]) => {
         const k = sumKinds(list, ledger);
         return (
           <Fragment key={date}>
@@ -238,6 +253,7 @@ export function TransactionList({ txs, drafts, upcoming, selectable, selected, o
           </Fragment>
         );
       })}
+      {left ? <div className="p-4 text-center"><Button variant="outline" onClick={() => setLimit(limit + PAGE)}>Show more ({left} left)</Button></div> : null}
       <DeleteSeriesEntryDialog open={!!series} onOpenChange={(o) => { if (!o) { setSeries(null); swipe.close(); } }}
         onPick={(scope) => { if (series) void undoable.entry(series._id, scope); }} />
       <UpcomingSheet occ={occ} onOpenChange={(o) => { if (!o) setOcc(null); }} />

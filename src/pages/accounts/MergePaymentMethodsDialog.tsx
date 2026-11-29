@@ -61,7 +61,7 @@ export function MergePaymentMethodsDialog({ methods, onOpenChange, onMerged }: {
             const on = a._id === keep;
             return (
               <button key={a._id} type="button" role="radio" aria-checked={on} onClick={() => setPicked(a._id)}
-                className={cn("flex w-full items-center gap-3 px-3 py-2.5 text-left text-sm hover:bg-accent/50", on && "bg-primary/10")}>
+                className={cn("flex w-full items-center gap-3 px-3 py-2.5 text-left text-sm hover:bg-accent/50 active:bg-accent", on && "bg-primary/10")}>
                 <span className={cn("flex size-4 shrink-0 items-center justify-center rounded-full border", on ? "border-primary" : "border-input")}>{on ? <span className="size-2 rounded-full bg-primary" /> : null}</span>
                 {a.kind === "card" || a.kind === "debitCard" ? <CardThumb color={cardColorOf(a)} /> : null}
                 <span className="min-w-0 flex-1 truncate">{a.name}{on ? <span className="ml-1.5 text-xs text-muted-foreground">keep</span> : null}</span>
