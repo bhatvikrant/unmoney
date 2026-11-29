@@ -87,7 +87,7 @@ export default function SettingsPage() {
           {link(<Bookmark />, "Bookmarks", "/bookmarks", { hint: "Entries you save to add again" })}
         </Section>
         <Section title="Look ahead">
-          {link(<CalendarClock />, "Bills & subscriptions", "/upcoming", { hint: "What's due in the next 30 days" })}
+          {link(<CalendarClock />, "Bills & subscriptions", "/upcoming", { hint: "What’s due in the next 30 days" })}
         </Section>
         <Section title="Invest">
           {link(<Sprout />, "SIPs", "/sips", { value: sipsSuggested ? `${sipsSuggested} to review` : running ? `${running}` : undefined, hint: "Investments, kept out of spending" })}

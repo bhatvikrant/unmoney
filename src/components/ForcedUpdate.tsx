@@ -16,10 +16,10 @@ export function ForcedUpdate() {
   return (
     <div ref={ref} tabIndex={-1} role="alertdialog" aria-modal="true" aria-labelledby="forced-update-title" aria-describedby="forced-update-body" className="fixed inset-0 z-[100] flex flex-col items-center justify-center bg-background px-8 text-center outline-none">
       <img src="/pwa-192x192.png" alt="" className="size-16 rounded-2xl" />
-      <h1 id="forced-update-title" className="mt-6 text-lg font-semibold">{failed ? "Couldn't finish updating" : "Updating UnMoney"}</h1>
+      <h1 id="forced-update-title" className="mt-6 text-lg font-semibold">{failed ? "Couldn’t finish updating" : "Updating UnMoney"}</h1>
       <p id="forced-update-body" className="mt-2 max-w-xs text-sm text-muted-foreground">
         {failed
-          ? "The new version didn't download. Check your connection and try again. Your entries are safe: anything not yet synced stays on this device."
+          ? "The new version didn’t download. Check your connection and try again. Your entries are safe: anything not yet synced stays on this device."
           : `The version on this device is from ${day(current)}. Getting the latest, this takes a few seconds.`}
       </p>
       {failed ? (

@@ -42,7 +42,7 @@ const SHORTCUT_FILE = "/send-to-unmoney.shortcut";
 
 type Origin = { kind: "pick" } | { kind: "share" } | { kind: "pending"; id: Id<"pendingImports"> };
 /** mapped: a bank statement whose columns are matched, so the review shows (Back to columns clears it). */
-type Loaded = ParsedImport & { name: string; origin: Origin; mapped?: boolean; /** Day or month first, where the column step knows (a layout worked out by AI) and the file's own dates cannot tell. */ dateOrder?: ImportFormat["dateOrder"] };
+type Loaded = ParsedImport & { name: string; origin: Origin; mapped?: boolean; /** Day or month first, where the column step knows (a layout worked out by AI) and the file’s own dates cannot tell. */ dateOrder?: ImportFormat["dateOrder"] };
 type DryRun = OpResult<"transactions.importRows">;
 /** A category a row can be filed under, by name as an import row carries it. */
 type CategoryChoice = Pick<ImportRow, "category" | "subcategory">;
@@ -175,7 +175,7 @@ export default function ImportPage() {
             <Section title="Or pick the file">
               <Row
                 label="Choose a file"
-                hint="Money Manager's Excel export, or a bank statement (CSV or Excel): you match its columns next"
+                hint="Money Manager’s Excel export, or a bank statement (CSV or Excel): you match its columns next"
                 right={<Button size="sm" variant="outline" disabled={reading} onClick={() => pickRef.current?.click()}>{reading ? "Reading…" : "Choose"}</Button>}
               />
               <input
@@ -268,7 +268,7 @@ function MoneyManagerSteps() {
   return (
     <Section title="From Money Manager">
       <ol>
-        <Step n={1}>On your phone, open Money Manager's <b>Settings › Backup</b> and tap <b>Export to Excel</b>.</Step>
+        <Step n={1}>On your phone, open Money Manager’s <b>Settings › Backup</b> and tap <b>Export to Excel</b>.</Step>
         <Step n={2}>Send the file to this computer (email, AirDrop, a cloud drive), then pick it below.</Step>
         <Step n={3}>
           <div className="text-muted-foreground">Or open UnMoney on that phone instead: on Android it appears in the share menu, and on iPhone a shortcut sends the file here.</div>
@@ -481,7 +481,7 @@ function Review({ loaded, answers, onBack, onCancel, onDone }: { loaded: Loaded;
         missed = res.missed;
       }
     } catch (e) {
-      setAi({ kind: "error", text: e instanceof ConvexError ? String(e.data) : "Couldn't get AI suggestions. You can still import the file as it is." });
+      setAi({ kind: "error", text: e instanceof ConvexError ? String(e.data) : "Couldn’t get AI suggestions. You can still import the file as it is." });
       return;
     }
     const got = want.filter((i) => answers.has(lineKey(lines[i]!)));
@@ -593,7 +593,7 @@ function Review({ loaded, answers, onBack, onCancel, onDone }: { loaded: Loaded;
               <div className={cn("text-xs", ai.kind === "error" ? "text-destructive" : "text-muted-foreground")}>
                 {ai.kind === "running" ? "Reading the descriptions…" : ai.text
                   ?? (status.connected
-                    ? <>Sends the bank's description of each new row, with your category names and the notes you use most, to Anthropic's Claude. No amounts or dates. Nothing is imported until you confirm. <AiHow feature="statement" newTab /></>
+                    ? <>Sends the bank’s description of each new row, with your category names and the notes you use most, to Anthropic’s Claude. No amounts or dates. Nothing is imported until you confirm. <AiHow feature="statement" newTab /></>
                     : "AI suggestions need a connection. You can import without them.")}
               </div>
             </div>
@@ -624,8 +624,8 @@ function Review({ loaded, answers, onBack, onCancel, onDone }: { loaded: Loaded;
         </Section>
       ) : null}
       <Section title="Options">
-        <label className="flex items-center gap-3 px-4 py-3 border-b text-sm"><Checkbox checked={createMissing} onCheckedChange={(v) => setCreateMissing(!!v)} />Create categories that don't exist yet</label>
-        <label className="flex items-center gap-3 px-4 py-3 text-sm"><Checkbox checked={createAccounts} onCheckedChange={(v) => setCreateAccounts(!!v)} />Create payment methods that don't exist yet</label>
+        <label className="flex items-center gap-3 px-4 py-3 border-b text-sm"><Checkbox checked={createMissing} onCheckedChange={(v) => setCreateMissing(!!v)} />Create categories that don’t exist yet</label>
+        <label className="flex items-center gap-3 px-4 py-3 text-sm"><Checkbox checked={createAccounts} onCheckedChange={(v) => setCreateAccounts(!!v)} />Create payment methods that don’t exist yet</label>
         {hasSlashDates ? (
           <Row label="Dates are written" right={
             <Select value={format.dateOrder} onValueChange={(v) => setFormat((f) => ({ ...f, dateOrder: v as ImportFormat["dateOrder"] }))}>
@@ -703,7 +703,7 @@ function Review({ loaded, answers, onBack, onCancel, onDone }: { loaded: Loaded;
       </Section>
       <div className="flex gap-2 px-4 pt-4 md:px-4">
         <Button variant="outline" className="flex-1" disabled={busy} onClick={() => void onCancel()}>Cancel</Button>
-        <Button className="flex-1" disabled={busy || !ready} onClick={() => void run()}>
+        <Button className="flex-1 tabular" disabled={busy || !ready} onClick={() => void run()}>
           {saving ? (status.connected ? `Saving… ${saving.done.toLocaleString()} of ${saving.total.toLocaleString()}` : "Waiting for a connection to save…") : busy ? `Importing… ${Math.round(progress * 100)}%` : !ready ? "Nothing new to import" : skipped ? `Import ${ready}, skip ${skipped}` : `Import ${ready}`}
         </Button>
       </div>

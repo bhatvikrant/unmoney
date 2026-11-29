@@ -42,7 +42,7 @@ export function useSipUndo() {
         if (wasDismissed.length) await dismiss({ ids: wasDismissed });
       }
     } catch (e) {
-      toast.error(e instanceof Error ? e.message : "Couldn't undo");
+      toast.error(e instanceof Error ? e.message : "Couldn’t undo");
     }
   };
 }
@@ -92,7 +92,7 @@ export function MarkSipSheet({ picked, open, onOpenChange, onDone }: {
       onOpenChange(false);
       onDone?.();
     } catch (e) {
-      toast.error(e instanceof Error ? e.message : "Couldn't save");
+      toast.error(e instanceof Error ? e.message : "Couldn’t save");
     } finally {
       setBusy(false);
     }
@@ -100,7 +100,7 @@ export function MarkSipSheet({ picked, open, onOpenChange, onDone }: {
 
   const title = existing ? `Add to ${existing.name}` : "Mark as SIP";
   const description = payments.length
-    ? `${payments.length} payment${payments.length === 1 ? "" : "s"} from Gmail with this name and amount${rhythm ? `, ${rhythmText(rhythm, chosen.map((p) => p.date))}` : ""}. Untick any that aren't part of it.`
+    ? `${payments.length} payment${payments.length === 1 ? "" : "s"} from Gmail with this name and amount${rhythm ? `, ${rhythmText(rhythm, chosen.map((p) => p.date))}` : ""}. Untick any that aren’t part of it.`
     : "Only payments read from Gmail can be SIPs.";
   return (
     <BottomSheet open={open} onOpenChange={onOpenChange} title={title} description={description}>
@@ -135,7 +135,7 @@ export function MarkSipSheet({ picked, open, onOpenChange, onDone }: {
             );
           })}
         </div>
-        {needsAccount && !accountId ? <p className="px-1 text-xs text-muted-foreground">The mails didn't say which bank account these came from.</p> : null}
+        {needsAccount && !accountId ? <p className="px-1 text-xs text-muted-foreground">The mails didn’t say which bank account these came from.</p> : null}
         <Button className="h-11 w-full" disabled={!chosen.length || busy || (!existing && !name.trim()) || (needsAccount && !accountId)} onClick={() => void save()}>
           {existing ? `Add ${chosen.length} to ${existing.name}` : `Make it a SIP · ${chosen.length} payment${chosen.length === 1 ? "" : "s"}`}
         </Button>

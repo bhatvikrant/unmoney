@@ -51,7 +51,7 @@ export function useBulkOps() {
     try {
       await saveSafetyCopy(userId, reason, backupExport(now));
     } catch {
-      toast.warning("Couldn't keep a safety copy on this device. Download a backup first if you may want this data back.");
+      toast.warning("Couldn’t keep a safety copy on this device. Download a backup first if you may want this data back.");
     }
   }
 

@@ -88,13 +88,13 @@ export function ColumnMapping({ name, grid, headerRow: foundRow, onCancel, onCon
       });
       const next = { ...m, ...columns };
       // tried on the whole file before it is believed
-      if (!mappingReads(grid, next)) throw new ConvexError("AI couldn't work out this file's columns. Match them yourself.");
+      if (!mappingReads(grid, next)) throw new ConvexError("AI couldn’t work out this file’s columns. Match them yourself.");
       setM(next);
       setSignTouched(true);
       setDateOrder(order);
       setAi({ kind: "done", text: "Matched by AI. Check the columns and the preview below." });
     } catch (e) {
-      setAi({ kind: "error", text: e instanceof ConvexError ? String(e.data) : "Couldn't ask AI about this file. Match the columns yourself." });
+      setAi({ kind: "error", text: e instanceof ConvexError ? String(e.data) : "Couldn’t ask AI about this file. Match the columns yourself." });
     }
   }
 
@@ -159,7 +159,7 @@ export function ColumnMapping({ name, grid, headerRow: foundRow, onCancel, onCon
               <div className={cn("text-xs", ai.kind === "error" ? "text-destructive" : "text-muted-foreground")}>
                 {ai.kind === "running" ? "Reading the first rows…" : ai.text
                   ?? (status.connected
-                    ? <>UnMoney couldn't tell which column is which. This sends the header row below and the {LAYOUT_ROWS} rows under it to Anthropic's Claude to work it out. The rest of the file stays on your device. <AiHow feature="statement" newTab /></>
+                    ? <>UnMoney couldn’t tell which column is which. This sends the header row below and the {LAYOUT_ROWS} rows under it to Anthropic’s Claude to work it out. The rest of the file stays on your device. <AiHow feature="statement" newTab /></>
                     : "Matching with AI needs a connection. You can match the columns yourself.")}
               </div>
             </div>

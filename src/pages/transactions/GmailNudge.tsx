@@ -92,7 +92,7 @@ function Strip({ label, extra, action, warn, muted, live, onClick }: { label: st
   return (
     <button type="button" onClick={onClick} className={cn("flex w-full items-center gap-2 border-b px-4 py-2 text-left text-xs pointer-coarse:min-h-11", warn ? "bg-[color-mix(in_oklch,var(--destructive)_10%,var(--card))] text-destructive active:bg-destructive/20" : muted ? "bg-muted/40 text-muted-foreground active:bg-muted" : "bg-amber-50 active:bg-amber-100 dark:bg-amber-950/30 dark:active:bg-amber-950/50")}>
       {live ? <LiveDot className="mx-[3px]" /> : <Mail className={cn("size-3.5 shrink-0", !warn && !muted && "text-amber-600 dark:text-amber-400")} />}
-      <span className="truncate font-medium">{label}</span>
+      <span className="truncate font-medium tabular">{label}</span>
       {extra ? <span className="shrink-0 text-muted-foreground">· {extra}</span> : null}
       <span className="ml-auto flex shrink-0 items-center text-muted-foreground">{action}<ChevronRight className="size-3.5" /></span>
     </button>

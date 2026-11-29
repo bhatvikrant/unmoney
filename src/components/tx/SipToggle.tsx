@@ -13,7 +13,7 @@ import { MarkSipSheet, pickOf } from "@/components/tx/MarkSipSheet";
  * with a way back to the ledger, or "Mark as SIP", which lists the earlier payments like it to make
  * a SIP of. Entries typed by hand are never SIPs, so they show nothing.
  */
-export function SipToggle({ tx, draft, onDone }: { tx?: Doc<"transactions">; draft?: Doc<"drafts">; /** After a SIP is made: a draft's screen closes, as the draft is saved now. */ onDone?: () => void }) {
+export function SipToggle({ tx, draft, onDone }: { tx?: Doc<"transactions">; draft?: Doc<"drafts">; /** After a SIP is made: a draft’s screen closes, as the draft is saved now. */ onDone?: () => void }) {
   const view = useView();
   const nav = useNavigate();
   const mark = useOp("sips.mark");

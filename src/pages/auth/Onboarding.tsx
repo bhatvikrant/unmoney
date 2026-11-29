@@ -42,7 +42,7 @@ export default function Onboarding() {
               type="button"
               aria-pressed={code === c.code}
               onClick={() => setCode(c.code)}
-              className={cn("w-full flex items-center justify-between px-3 py-2.5 text-sm text-left hover:bg-accent pointer-coarse:min-h-11", code === c.code && "bg-accent font-medium")}
+              className={cn("w-full flex items-center justify-between px-3 py-2.5 text-sm text-left hover:bg-accent pointer-coarse:min-h-11", code === c.code && "bg-accent")}
             >
               <span>{c.name}</span>
               <span className="text-muted-foreground tabular">{c.code} · {c.symbol}</span>

@@ -100,7 +100,7 @@ export default function SearchPage() {
   async function ask() {
     const question = q.trim();
     const plain = (why: string) => setAiNote(`${why.replace(/\.?$/, ".")} Showing matches for the typed text.`);
-    if (!navigator.onLine) return plain("You're offline");
+    if (!navigator.onLine) return plain("You’re offline");
     setAsking(true);
     asked.current = question;
     try {
@@ -121,10 +121,10 @@ export default function SearchPage() {
       setSp(n, { replace: true });
       setQState(f.text ?? "");
       setShowFilters(true);
-      setAiNote(f.answer ? `Answered "${question}" from the entries below. Change any filter and it is worked out again.` : `Filters set from "${question}". Change any of them below.`);
+      setAiNote(f.answer ? `Answered “${question}” from the entries below. Change any filter and it is worked out again.` : `Filters set from “${question}”. Change any of them below.`);
     } catch (e) {
       // a sentence meant for the person (the month's limit, too long, not set up), or the call never got through
-      plain(e instanceof ConvexError ? String(e.data) : "AI couldn't be reached");
+      plain(e instanceof ConvexError ? String(e.data) : "AI couldn’t be reached");
     } finally {
       setAsking(false);
     }
@@ -145,7 +145,7 @@ export default function SearchPage() {
           </div>
           {user?.ai ? (
             <p role="status" className="text-xs text-muted-foreground">
-              {aiNote || <>Ask AI turns a question into filters. It sends what you typed and the names of your categories, payment methods and tags to Anthropic's Claude. <AiHow feature="search" /></>}
+              {aiNote || <>Ask AI turns a question into filters. It sends what you typed and the names of your categories, payment methods and tags to Anthropic’s Claude. <AiHow feature="search" /></>}
             </p>
           ) : null}
           {showFilters ? (

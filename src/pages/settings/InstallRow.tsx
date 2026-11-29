@@ -7,11 +7,11 @@ import { promptInstall, useInstallState } from "@/lib/pwa";
 
 const steps = {
   ios: [
-    { icon: Share, text: <>Tap <b>Share</b> in the browser's toolbar.</> },
+    { icon: Share, text: <>Tap <b>Share</b> in the browser’s toolbar.</> },
     { icon: SquarePlus, text: <>Scroll down and choose <b>Add to Home Screen</b>, then tap <b>Add</b>.</> },
   ],
   manual: [
-    { icon: EllipsisVertical, text: <>Open your browser's menu.</> },
+    { icon: EllipsisVertical, text: <>Open your browser’s menu.</> },
     { icon: SquarePlus, text: <>Choose <b>Install app</b> or <b>Add to Home screen</b>.</> },
   ],
 };

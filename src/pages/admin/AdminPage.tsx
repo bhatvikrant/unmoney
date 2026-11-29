@@ -115,7 +115,7 @@ export default function AdminPage() {
     let stale = false;
     convex.query(api.admin.overview, { from: fetchFrom, to: today })
       .then((d) => { if (!stale) setData(d); })
-      .catch((e) => { if (!stale) toast.error(e instanceof Error ? e.message : "Couldn't load the dashboard"); });
+      .catch((e) => { if (!stale) toast.error(e instanceof Error ? e.message : "Couldn’t load the dashboard"); });
     return () => { stale = true; };
   }, [convex, fetchFrom, today, reloads]);
   const refresh = useMutation(api.admin.refresh);
@@ -131,9 +131,9 @@ export default function AdminPage() {
       const seconds = (data?.users.length ?? 0) + 30;
       clearTimeout(recounted.current);
       recounted.current = setTimeout(reload, seconds * 1000);
-      toast.success(`Counting everyone's data again. The numbers update in about ${Math.ceil(seconds / 60)} min.`);
+      toast.success(`Counting everyone’s data again. The numbers update in about ${Math.ceil(seconds / 60)} min.`);
     } catch (e) {
-      toast.error(e instanceof Error ? e.message : "Couldn't start the count");
+      toast.error(e instanceof Error ? e.message : "Couldn’t start the count");
     }
   };
 
@@ -249,7 +249,7 @@ function Dashboard({ data, f, setF, meId, today, metric, setMetric, onPick, relo
   const aiTiles = (
     <>
       <Tile label="AI cost" value={fmtUsd(m.ai.costUsd)} sub={`${fmtNum(m.ai.calls)} ${m.ai.calls === 1 ? "call" : "calls"} · ${m.ai.users} of ${m.view.users.length} users`} delta={change(m.ai.costUsd, m.aiPrev.costUsd)} info={aiInfo} />
-      <Tile label="AI cost per user" value={m.ai.users ? fmtUsd(m.ai.costUsd / m.ai.users) : "–"} sub={m.aiUsers[0] ? `Most: ${nameOf(m.aiUsers[0].u)} ${fmtUsd(m.aiUsers[0].t.costUsd)}` : "Nobody used AI"} info="The period's AI cost over the users who made any AI call in it. Every user's own cost is under AI." />
+      <Tile label="AI cost per user" value={m.ai.users ? fmtUsd(m.ai.costUsd / m.ai.users) : "–"} sub={m.aiUsers[0] ? `Most: ${nameOf(m.aiUsers[0].u)} ${fmtUsd(m.aiUsers[0].t.costUsd)}` : "Nobody used AI"} info="The period’s AI cost over the users who made any AI call in it. Every user’s own cost is under AI." />
     </>
   );
 
@@ -257,11 +257,11 @@ function Dashboard({ data, f, setF, meId, today, metric, setMetric, onPick, relo
     <div className="grid grid-cols-2 gap-2 sm:gap-3 md:grid-cols-4 lg:grid-cols-5">
       <Tile label="Users" value={fmtNum(m.view.users.length)} sub={`${m.signups} new in ${periodLabel}`} delta={change(m.signups, m.signupsPrev)} info="Accounts that exist now. The change is in sign-ups against the period before." />
       <Tile label="Active users" value={fmtNum(m.tc.activeUsers)} sub={`${fmtNum(m.avgDau)} a day on average`} delta={change(m.tc.activeUsers, m.tp.activeUsers)} />
-      <Tile label="Stickiness" value={m.tc.activeUsers ? fmtPct(m.avgDau / m.tc.activeUsers) : "–"} sub="Daily ÷ period users" delta={change(m.avgDau, m.avgDauPrev)} info="How many of the period's users come back on a typical day. 50% means a typical user opens it every other day." />
+      <Tile label="Stickiness" value={m.tc.activeUsers ? fmtPct(m.avgDau / m.tc.activeUsers) : "–"} sub="Daily ÷ period users" delta={change(m.avgDau, m.avgDauPrev)} info="How many of the period’s users come back on a typical day. 50% means a typical user opens it every other day." />
       <Tile label="Opens" value={fmtNum(m.tc.opens)} sub={m.tc.activeUsers ? `${fmtNum(m.tc.opens / m.tc.activeUsers)} per user` : undefined} delta={change(m.tc.opens, m.tp.opens)} info="A session starts when the app is opened, or comes back after 30 minutes away." />
       <Tile label="Avg session" value={m.tc.opens ? fmtDuration(m.tc.activeMs / m.tc.opens) : "–"} sub={`${fmtDuration(m.tc.activeMs)} in total`} delta={change(m.tc.opens ? m.tc.activeMs / m.tc.opens : 0, m.tp.opens ? m.tp.activeMs / m.tp.opens : 0)} info="Time the app was on screen, not just open in a background tab." />
       <Tile label="Entries added" value={fmtNum(m.entries)} sub={`${fmtNum(m.view.stats.reduce((n, s) => n + (s.tables.transactions?.count ?? 0), 0))} stored in all`} delta={change(m.entries, m.entriesPrev)} />
-      <Tile label="Bandwidth" value={fmtBytes(m.bandwidth)} sub={`↓ ${fmtBytes(m.tc.bytesDown)} · ↑ ${fmtBytes(m.tc.bytesUp)}`} delta={change(m.bandwidth, m.bandwidthPrev)} info="Measured on each device: sync data as JSON, uploads by size, photo downloads estimated from each user's average photo. An estimate, not Convex's bill." />
+      <Tile label="Bandwidth" value={fmtBytes(m.bandwidth)} sub={`↓ ${fmtBytes(m.tc.bytesDown)} · ↑ ${fmtBytes(m.tc.bytesUp)}`} delta={change(m.bandwidth, m.bandwidthPrev)} info="Measured on each device: sync data as JSON, uploads by size, photo downloads estimated from each user’s average photo. An estimate, not Convex’s bill." />
       <Tile label="Storage" value={fmtBytes(m.docsBytes + m.fileBytes)} sub={`Docs ${fmtBytes(m.docsBytes)} · files ${fmtBytes(m.fileBytes)}`} info="Exact sizes of every document and file the users keep, counted weekly (or with the refresh button)." />
       {aiTiles}
     </div>
@@ -327,10 +327,10 @@ function Dashboard({ data, f, setF, meId, today, metric, setMetric, onPick, relo
     engagement: (
       <>
         <div className="grid gap-4 lg:grid-cols-2">
-          <Card title="When people open it" hint="Opens by weekday and hour, in each device's own time">
+          <Card title="When people open it" hint="Opens by weekday and hour, in each device’s own time">
             <Heatmap grid={m.heat} />
           </Card>
-          <Card title="When entries get logged" hint="Every stored entry, by the hour it was created (user's local time)">
+          <Card title="When entries get logged" hint="Every stored entry, by the hour it was created (user’s local time)">
             <Columns data={Array.from({ length: 24 }, (_, h) => ({ label: String(h), value: m.createdByHour[`h${h}`] ?? 0 }))} label="Entries" color={SLOT(2)} />
           </Card>
           <Card title="Session length" hint="How long the app stays on screen per open">
@@ -494,7 +494,7 @@ function AiAccess({ users, onChanged }: { users: Overview["users"]; onChanged: (
       onChanged();
       if (bulk) { setPicked(new Set()); toast.success(`AI turned ${on ? "on" : "off"} for ${userIds.length} ${userIds.length === 1 ? "user" : "users"}`); }
     } catch (e) {
-      toast.error(e instanceof Error ? e.message : "Couldn't change who has AI");
+      toast.error(e instanceof Error ? e.message : "Couldn’t change who has AI");
     }
   };
   const tick = (ids: Id<"users">[], on: boolean) => setPicked((p) => { const n = new Set(p); for (const id of ids) if (on) n.add(id); else n.delete(id); return n; });
@@ -710,7 +710,7 @@ function UsersTable({ rows, onPick, period, now }: { rows: UserRow[]; onPick: (i
     .sort((a, b) => ((a[sort.key] ?? 0) - (b[sort.key] ?? 0)) * (sort.desc ? -1 : 1));
   const th = (key: SortKey, label: string) => (
     <th className="px-2 py-2 text-right font-normal">
-      <button type="button" onClick={() => setSort((s) => ({ key, desc: s.key === key ? !s.desc : true }))} className={cn("whitespace-nowrap hover:text-foreground", sort.key === key && "font-medium text-foreground")}
+      <button type="button" onClick={() => setSort((s) => ({ key, desc: s.key === key ? !s.desc : true }))} className={cn("whitespace-nowrap hover:text-foreground", sort.key === key && "text-foreground")}
         aria-sort={sort.key === key ? (sort.desc ? "descending" : "ascending") : undefined}>
         {label}{sort.key === key ? (sort.desc ? " ↓" : " ↑") : ""}
       </button>

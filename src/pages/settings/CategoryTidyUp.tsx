@@ -356,7 +356,7 @@ function AiPanel({ loading, recentAt, found, onResult }: { loading: boolean; rec
       onResult(res.suggestions);
       setState({ kind: "idle" });
     } catch (e) {
-      setState({ kind: "error", text: e instanceof ConvexError ? String(e.data) : "Couldn't get AI suggestions. Try again later." });
+      setState({ kind: "error", text: e instanceof ConvexError ? String(e.data) : "Couldn’t get AI suggestions. Try again later." });
     }
   }
   const start = () => {
@@ -373,7 +373,7 @@ function AiPanel({ loading, recentAt, found, onResult }: { loading: boolean; rec
   let line: string;
   let canRun = false;
   const foundText = found ? `${found} AI ${found === 1 ? "suggestion" : "suggestions"} below` : "AI found nothing else to change";
-  if (loading) line = "Looking for this month's suggestions…";
+  if (loading) line = "Looking for this month’s suggestions…";
   else if (state.kind === "running") line = "Reading your categories…";
   else if (state.kind === "error") { line = state.text!; canRun = !recentAt; }
   else if (found !== null) line = recentAt ? `${foundText} · new suggestions on ${nextOn}` : foundText;
@@ -397,7 +397,7 @@ function AiPanel({ loading, recentAt, found, onResult }: { loading: boolean; rec
       <BottomSheet open={consent} onOpenChange={setConsent} title="Tidy up uses AI">
         <div className="space-y-3 px-2 pb-2 text-sm">
           <p className="text-muted-foreground">
-            To suggest changes, UnMoney sends Anthropic's Claude a summary of your expense and income categories: their names, how many entries each
+            To suggest changes, UnMoney sends Anthropic’s Claude a summary of your expense and income categories: their names, how many entries each
             has, their totals, and the most common notes. It does not send dates, accounts, photos or individual entries. Nothing changes until you
             approve it. <AiHow feature="tidy" />
           </p>

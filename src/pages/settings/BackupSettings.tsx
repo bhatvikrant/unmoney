@@ -117,7 +117,7 @@ export default function BackupSettings() {
           <input ref={restoreRef} type="file" accept="application/json,.json,application/zip,.zip" className="hidden" onChange={(e) => onRestoreFile(e.target.files?.[0])} />
         </Section>
         <Section title="Export">
-          <Row label="Money Manager Excel (.xlsx)" hint="Same layout as Money Manager's own export. Import it there or back here, any time" right={<Button size="sm" variant="outline" onClick={exportMoneyManager}>Excel</Button>} />
+          <Row label="Money Manager Excel (.xlsx)" hint="Same layout as Money Manager’s own export. Import it there or back here, any time" right={<Button size="sm" variant="outline" onClick={exportMoneyManager}>Excel</Button>} />
           <Row label="Complete workbook (.xlsx)" hint="Entries with time, fees, tags and rates, plus accounts, categories, budgets, repeats, notes and currencies" right={<Button size="sm" variant="outline" onClick={exportWorkbook}>Excel</Button>} />
           <Row label="Export as CSV" right={<Button size="sm" variant="outline" onClick={() => exportCSV(",")}>CSV</Button>} />
           <Row label="Export as TSV" hint="Re-importable here" right={<Button size="sm" variant="outline" onClick={() => exportCSV("\t")}>TSV</Button>} />
