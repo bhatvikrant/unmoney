@@ -83,7 +83,7 @@ export default function UpcomingPage() {
       <PageHeader back="/settings" title="Bills & subscriptions" />
       <Page className="pb-10">
         {nothing ? (
-          <EmptyState title="Nothing scheduled" hint="Set a repeat from the Repeat button on an entry's date (rent, salary, Netflix) and what's coming shows here and in the ledger." />
+          <EmptyState title="Nothing scheduled" hint="Set a repeat from the Repeat button on an entry’s date (rent, salary, Netflix) and what’s coming shows here and in the ledger." />
         ) : null}
 
         {soon.length ? (
@@ -149,7 +149,7 @@ export default function UpcomingPage() {
                 </button>
                 <div className="flex gap-2 px-4 pb-2.5 pt-1">
                   <Button size="sm" variant="outline" onClick={() => void makeRepeat(s)}>Make it a repeat</Button>
-                  <Button size="sm" variant="ghost" onClick={() => void dismiss(s.key, `${s.last.note} won't be suggested again`)}>Not a bill</Button>
+                  <Button size="sm" variant="ghost" onClick={() => void dismiss(s.key, `${s.last.note} won’t be suggested again`)}>Not a bill</Button>
                 </div>
               </div>
             ))}
@@ -169,7 +169,7 @@ export default function UpcomingPage() {
                 </button>
                 <div className="flex gap-2 px-4 pb-2.5 pt-1">
                   <Button size="sm" variant="outline" onClick={() => seeEntries(r.after)}>See payments</Button>
-                  <Button size="sm" variant="ghost" onClick={() => void dismiss(r.key, `${r.after.note}'s new price won't be shown again`)}>Got it</Button>
+                  <Button size="sm" variant="ghost" onClick={() => void dismiss(r.key, `${r.after.note}'s new price won’t be shown again`)}>Got it</Button>
                 </div>
               </div>
             ))}
@@ -177,7 +177,7 @@ export default function UpcomingPage() {
         ) : null}
 
         {doubles.length ? (
-          <Section title={<span className="inline-flex items-center gap-1">Charged twice? <InfoHint text="Two payments with the same note, amount and payment method, on the same day or a day apart, where you don't usually pay it twice. If one is a mistake, open it and delete it." /></span>}>
+          <Section title={<span className="inline-flex items-center gap-1">Charged twice? <InfoHint text="Two payments with the same note, amount and payment method, on the same day or a day apart, where you don’t usually pay it twice. If one is a mistake, open it and delete it." /></span>}>
             {doubles.map((d) => (
               <div key={d.key} className="border-b last:border-b-0">
                 <button type="button" onClick={() => openEntry(d.second._id)} className="w-full flex items-center gap-3 px-4 pt-2.5 pb-1 text-sm text-left hover:bg-accent/40">
@@ -189,7 +189,7 @@ export default function UpcomingPage() {
                 </button>
                 <div className="flex gap-2 px-4 pb-2.5 pt-1">
                   <Button size="sm" variant="outline" onClick={() => seeEntries(d.second, { account: d.second.accountId, from: d.first.date, to: d.second.date })}>See both</Button>
-                  <Button size="sm" variant="ghost" onClick={() => void dismiss(d.key, `${d.second.note} on ${dateLabel(d.second.date)} won't be shown again`)}>Not a double</Button>
+                  <Button size="sm" variant="ghost" onClick={() => void dismiss(d.key, `${d.second.note} on ${dateLabel(d.second.date)} won’t be shown again`)}>Not a double</Button>
                 </div>
               </div>
             ))}

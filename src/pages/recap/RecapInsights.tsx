@@ -58,7 +58,7 @@ export function RecapInsights({ recapKey, stored, open, onOpenChange }: { recapK
       if (stored && res.hash === stored.hash) setSame(true);
       setState({ kind: "idle" });
     } catch (e) {
-      setState({ kind: "error", text: e instanceof ConvexError ? String(e.data) : "Couldn't get insights. Try again later." });
+      setState({ kind: "error", text: e instanceof ConvexError ? String(e.data) : "Couldn’t get insights. Try again later." });
     }
   }
   const blocked = !sync.connected ? "Insights need a connection" : sync.pending ? "Syncing your changes… try again in a moment" : "";
@@ -97,7 +97,7 @@ export function RecapInsights({ recapKey, stored, open, onOpenChange }: { recapK
                 </ul>
               </div>
             ) : null}
-            <p className="text-xs text-muted-foreground"><WandSparkles className="mr-1 inline size-3.5 align-[-2px]" />Written by AI from this {year ? "year's" : "month's"} totals{stored.cards?.length ? " and what UnMoney found in them" : ""}. The figures are UnMoney's own. <AiHow feature="recap" /></p>
+            <p className="text-xs text-muted-foreground"><WandSparkles className="mr-1 inline size-3.5 align-[-2px]" />Written by AI from this {year ? "year’s" : "month’s"} totals{stored.cards?.length ? " and what UnMoney found in them" : ""}. The figures are UnMoney’s own. <AiHow feature="recap" /></p>
             {changed ? (
               <div className="space-y-2 border-t pt-3">
                 <p className="text-xs text-muted-foreground">{blocked || "Your entries have changed since this was written. Asking again sends the same kind of summary."}</p>
@@ -108,7 +108,7 @@ export function RecapInsights({ recapKey, stored, open, onOpenChange }: { recapK
         ) : (
           <>
             <p className="text-muted-foreground">
-              To point out what stands out{year ? "" : " and suggest next month's budgets"}, UnMoney sends Anthropic's Claude a summary of this{" "}
+              To point out what stands out{year ? "" : " and suggest next month’s budgets"}, UnMoney sends Anthropic’s Claude a summary of this{" "}
               {year ? "year and the two before it" : "month and the five before it"}: totals spent and received, your largest categories by name with
               what went out under each, your budgets and whether they held, and the notes you logged most often. For what stands out it also sends the notes and amounts of the few largest entries behind it.
               It does not send dates, accounts, descriptions or photos. Nothing changes until you set a budget yourself. <AiHow feature="recap" />

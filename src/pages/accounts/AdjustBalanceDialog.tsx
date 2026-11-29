@@ -61,7 +61,7 @@ export function AdjustBalanceDialog({ open, onOpenChange, account, kind, balance
         </div>
         <p className="text-xs text-muted-foreground" aria-live="polite">
           {target === null ? "Type an amount." : delta === 0 ? "That matches. It will be marked as reconciled today." : (
-            <>The difference, <Money amount={owed ? -delta : delta} sign className="text-foreground" />, is saved as a transfer {delta > 0 ? "from" : "to"} Balance adjustments. It doesn't count as income or spending.</>
+            <>The difference, <Money amount={owed ? -delta : delta} sign className="text-foreground" />, is saved as a transfer {delta > 0 ? "from" : "to"} Balance adjustments. It doesn’t count as income or spending.</>
           )}
         </p>
         <DialogFooter>

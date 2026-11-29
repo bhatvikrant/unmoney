@@ -129,7 +129,7 @@ export default function BudgetSettings() {
               <label className="flex items-start justify-between gap-3 pt-1">
                 <span className="space-y-0.5">
                   <span className="block text-sm">Carry over</span>
-                  <span className="block text-xs text-muted-foreground">What's left at the end of each {nextWord} adds to the next one; overspending takes from it. Starts with this {nextWord}.</span>
+                  <span className="block text-xs text-muted-foreground">What’s left at the end of each {nextWord} adds to the next one; overspending takes from it. Starts with this {nextWord}.</span>
                 </span>
                 <Switch checked={dialog.rollover} onCheckedChange={(v) => setDialog({ ...dialog, rollover: v })} aria-label="Carry over" />
               </label>

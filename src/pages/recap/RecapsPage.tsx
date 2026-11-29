@@ -62,7 +62,7 @@ export default function RecapsPage() {
       <PageHeader title="Recaps" back />
       <Page className="pb-10">
         <p className="px-4 pt-3 text-xs text-muted-foreground">
-          The story of each month's and year's spending, built from your entries the moment you open it. Every finished month with at least {RECAP_MIN_ENTRIES} expense entries has one; a year needs {RECAP_YEAR_MIN_MONTHS} such months.
+          The story of each month’s and year’s spending, built from your entries the moment you open it. Every finished month with at least {RECAP_MIN_ENTRIES} expense entries has one; a year needs {RECAP_YEAR_MIN_MONTHS} such months.
         </p>
         {years.map((yr) => (
           <Section key={yr.y} title={String(yr.y)}>

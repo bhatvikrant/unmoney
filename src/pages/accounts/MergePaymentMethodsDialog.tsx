@@ -76,7 +76,7 @@ export function MergePaymentMethodsDialog({ methods, onOpenChange, onMerged }: {
           <ul className="list-disc space-y-1 pl-5 text-sm text-muted-foreground">
             <li>{preview?.moved ?? 0} {preview?.moved === 1 ? "entry moves" : "entries move"} to {kept.name}, with any schedules, bookmarks and cards billed to them. Their opening balances add up, so {kept.name} ends with the combined balance.</li>
             {preview?.droppedTransfers ? <li>{preview.droppedTransfers} {preview.droppedTransfers === 1 ? "transfer" : "transfers"} between them {preview.droppedTransfers === 1 ? "is" : "are"} removed; a fee on one stays as a Transfer Fee expense.</li> : null}
-            <li>{others.map((a) => a.name).join(", ")} {others.length === 1 ? "is" : "are"} then removed. This can't be undone.</li>
+            <li>{others.map((a) => a.name).join(", ")} {others.length === 1 ? "is" : "are"} then removed. This can’t be undone.</li>
           </ul>
         ) : null}
         <DialogFooter>

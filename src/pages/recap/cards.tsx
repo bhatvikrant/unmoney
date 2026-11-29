@@ -522,7 +522,7 @@ export function ChangesCard({ card }: Props<"changes">) {
           );
         })}
       </Vis>
-      <Foot><span>Only moves above {year ? "2% of the year's" : "5% of the month's"} total</span></Foot>
+      <Foot><span>Only moves above {year ? "2% of the year’s" : "5% of the month’s"} total</span></Foot>
     </CardFrame>
   );
 }
@@ -769,7 +769,7 @@ export function CloserCard({ card, month, onClose }: Props<"closer">) {
   async function share() {
     if (!file) return;
     try { await navigator.share({ files: [file], title: `${year ? name : `${name} ${y}`} · UnMoney` }); }
-    catch (e) { if (!(e instanceof DOMException && e.name === "AbortError")) toast.error("Couldn't share it"); }
+    catch (e) { if (!(e instanceof DOMException && e.name === "AbortError")) toast.error("Couldn’t share it"); }
   }
   function download() {
     if (!file) return;
@@ -794,7 +794,7 @@ export function CloserCard({ card, month, onClose }: Props<"closer">) {
         {/* the poster: the thing to keep, and what Share and Download send as an image (poster.ts draws the same rows) */}
         <div className="relative isolate overflow-hidden rounded-[14px] border bg-card px-4 pt-4 pb-3 shadow-card lg:pt-3">
           {/* the watermark: the mark, large and faint, off the bottom-right corner */}
-          <svg viewBox="128 160 256 192" aria-hidden="true" className="absolute -right-6 -bottom-4 -z-10 w-48 fill-foreground opacity-[0.045]"><path d={MARK} /></svg>
+          <svg viewBox="128 160 256 192" aria-hidden="true" className="pointer-events-none absolute -right-6 -bottom-4 -z-10 w-48 fill-foreground opacity-[0.045]"><path d={MARK} /></svg>
           {year
             ? <div className="text-[40px] font-semibold leading-none tracking-[-0.03em] lg:text-[32px]">{name}</div>
             : <div className="text-[30px] font-semibold leading-none tracking-[-0.03em] lg:text-[26px]">{name}<br /><span className="font-medium text-muted-foreground">{y}</span></div>}
@@ -816,7 +816,7 @@ export function CloserCard({ card, month, onClose }: Props<"closer">) {
           </Button>
         </div>
       </Vis>
-      <Foot><span>Every {year ? "year's recap stays on Recaps" : "month's recap stays on Stats"}</span><FootLink onClick={onClose}>Done</FootLink></Foot>
+      <Foot><span>Every {year ? "year’s recap stays on Recaps" : "month’s recap stays on Stats"}</span><FootLink onClick={onClose}>Done</FootLink></Foot>
     </CardFrame>
   );
 }
@@ -871,7 +871,7 @@ export function MonthsCard({ card }: Props<"months">) {
           <Tile label="Swing" value={`±${pct(card.swing)}`} hint="vs the average" />
         </Tiles>
       </Vis>
-      <Foot><span>Each month's spend · drag across, or tap a bar for its entries</span></Foot>
+      <Foot><span>Each month’s spend · drag across, or tap a bar for its entries</span></Foot>
     </CardFrame>
   );
 }
@@ -1065,7 +1065,7 @@ export function PersonalityCard({ card }: Props<"personality">) {
 
 const FINDING_LABEL: Record<FindingType, string> = {
   climb: "Climbing", spike: "Out of the ordinary", low: "A light month", drivers: "What was behind it", without: "One-offs",
-  pace: "The month's pace", habit: "On repeat", weekday: "Your week", missing: "Gone quiet",
+  pace: "The month’s pace", habit: "On repeat", weekday: "Your week", missing: "Gone quiet",
   peak: "One big month", shift: "A year of two halves", oneoffs: "One-offs", growing: "On repeat", stopped: "Gone quiet",
 };
 
@@ -1117,7 +1117,7 @@ function PaceChart({ chart }: { chart: Extract<FindingChart, { kind: "line" }> }
   const path = (c: number[]) => c.map((share, i) => `${i ? "L" : "M"}${((i / Math.max(1, c.length - 1)) * 100).toFixed(1)} ${(100 - share * 100).toFixed(1)}`).join(" ");
   return (
     <div>
-      <svg viewBox="0 0 100 100" preserveAspectRatio="none" className="h-[150px] w-full overflow-visible" role="img" aria-label="The share of the month's spending gone by each day, this month and in the months before">
+      <svg viewBox="0 0 100 100" preserveAspectRatio="none" className="h-[150px] w-full overflow-visible" role="img" aria-label="The share of the month’s spending gone by each day, this month and in the months before">
         <line x1="0" x2="100" y1="50" y2="50" stroke="var(--muted-foreground)" strokeOpacity="0.5" strokeDasharray="2 3" vectorEffect="non-scaling-stroke" />
         <path d={path(chart.usual)} fill="none" stroke={REST} strokeWidth="2" strokeDasharray="6 4" vectorEffect="non-scaling-stroke" />
         <path d={path(chart.now)} fill="none" stroke="var(--tint)" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
@@ -1150,7 +1150,7 @@ function OneOff({ categoryId, month }: { categoryId: Id<"categories">; month: Mo
   );
   return (
     <div className="mt-3 flex items-center gap-2 text-[13px] text-muted-foreground">
-      <span className="mr-auto">{answer === true ? "Left out of what's usual from now on" : answer === false ? "Counted as usual spending" : "A one-off?"}</span>
+      <span className="mr-auto">{answer === true ? "Left out of what’s usual from now on" : answer === false ? "Counted as usual spending" : "A one-off?"}</span>
       {choice(true, "Yes")}{choice(false, "No")}
     </div>
   );

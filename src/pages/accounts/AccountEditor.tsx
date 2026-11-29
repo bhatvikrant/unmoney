@@ -145,7 +145,7 @@ export default function AccountEditor() {
         {kind === "bank" ? (
           <div className="space-y-1.5"><Label htmlFor="pm-last4">Account number, last 4 digits (optional)</Label>
             <Input id="pm-last4" inputMode="numeric" autoComplete="off" maxLength={4} placeholder="1234" value={f.last4} onChange={(e) => setF({ ...f, last4: e.target.value.replace(/\D/g, "").slice(0, 4) })} className="w-28 tabular" />
-            <p className="text-xs text-muted-foreground">Tells your accounts apart, and lets Gmail match alerts like "A/c XX1234" to this account.</p>
+            <p className="text-xs text-muted-foreground">Tells your accounts apart, and lets Gmail match alerts like “A/c XX1234” to this account.</p>
           </div>
         ) : null}
         {/* a debit card or linked UPI spends from its bank: no balance of its own */}
@@ -162,12 +162,12 @@ export default function AccountEditor() {
               <div className="space-y-1.5"><Label>Settlement day</Label><Input type="number" min={1} max={31} value={f.settlementDay} onChange={(e) => setF({ ...f, settlementDay: e.target.value })} /></div>
               <div className="space-y-1.5"><Label>Payment day</Label><Input type="number" min={1} max={31} value={f.paymentDay} onChange={(e) => setF({ ...f, paymentDay: e.target.value })} /></div>
             </div>
-            <p className="text-xs text-muted-foreground">Spending from the settlement day onward is "outstanding"; everything before it is "payable" on the payment day.</p>
+            <p className="text-xs text-muted-foreground">Spending from the settlement day onward is “outstanding”; everything before it is “payable” on the payment day.</p>
             <div className="space-y-1.5"><Label htmlFor="pm-limit">Credit limit (optional)</Label><Input id="pm-limit" inputMode="decimal" placeholder="Shows available credit" value={f.creditLimit} onChange={(e) => setF({ ...f, creditLimit: e.target.value })} /></div>
             <div className="flex items-start justify-between gap-3">
               <div>
                 <Label htmlFor="pm-track-due">Track due date</Label>
-                <p className="text-xs text-muted-foreground mt-0.5">Shows "Due" or "Overdue" and lists the bill under Card bills. Turn off if you pay this card outside UnMoney.</p>
+                <p className="text-xs text-muted-foreground mt-0.5">Shows “Due” or “Overdue” and lists the bill under Card bills. Turn off if you pay this card outside UnMoney.</p>
               </div>
               <Switch id="pm-track-due" checked={f.trackDue} onCheckedChange={(v) => setF({ ...f, trackDue: v })} />
             </div>
@@ -181,7 +181,7 @@ export default function AccountEditor() {
             </div>
             <p className="text-xs text-muted-foreground">{kind === "upi" && (!f.linkedAccountId || f.linkedAccountId === NONE)
               ? "Without a linked account this UPI works like a wallet with its own balance."
-              : `Spending on this ${kind === "upi" ? "UPI" : "card"} is taken from the linked account. It only shows this month's usage itself.`}</p>
+              : `Spending on this ${kind === "upi" ? "UPI" : "card"} is taken from the linked account. It only shows this month’s usage itself.`}</p>
           </div>
         ) : null}
         <div className="rounded-lg border divide-y">

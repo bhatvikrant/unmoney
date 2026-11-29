@@ -51,14 +51,14 @@ export default function PrivacyPage() {
           <ul className="list-disc space-y-1.5 pl-5">
             <li>Your data is used for one thing: showing you your own ledger. It is never sold, never used for ads, and never shared except with the services that run the app, listed below.</li>
             <li>Gmail access is read-only and optional. It is asked for separately, only when you turn it on.</li>
-            <li>UnMoney never stores the mail itself, only what it read from it (amount, date, merchant, card digits) and the mail's id.</li>
+            <li>UnMoney never stores the mail itself, only what it read from it (amount, date, merchant, card digits) and the mail’s id.</li>
             <li>You can disconnect Gmail or delete your account at any time, from inside the app.</li>
           </ul>
         </Section>
 
         <Section title="What UnMoney collects">
           <Sub title="When you sign in with Google">
-            Your name, email address and profile picture, from Google's basic profile. They identify your account and are shown
+            Your name, email address and profile picture, from Google’s basic profile. They identify your account and are shown
             on the More page. UnMoney does not see your Google password.
           </Sub>
           <Sub title="What you put in">
@@ -68,8 +68,8 @@ export default function PrivacyPage() {
           </Sub>
           <Sub title="Reading the amount off a photo">
             When you attach a photo to an entry with no amount yet, UnMoney reads the total off it on your device, with the
-            open-source Tesseract engine. The photo is not sent anywhere to be read, unless you turn on "Read photos with AI"
-            (see "Reading mail and photos with Claude" below). The first time, your browser downloads the
+            open-source Tesseract engine. The photo is not sent anywhere to be read, unless you turn on “Read photos with AI”
+            (see “Reading mail and photos with Claude” below). The first time, your browser downloads the
             engine and its English model (about 5 MB) from the jsDelivr CDN, which sees only that request, like any other download.
           </Sub>
           <Sub title="If you connect Gmail">
@@ -81,7 +81,7 @@ export default function PrivacyPage() {
             device type, operating system and browser, whether it is the installed app, the app version, your time zone, and
             roughly how much data it syncs. On the server UnMoney also counts how many entries, payment methods, photos and so
             on each account has, and how much space they take. These are only counts and sizes: never your amounts, notes,
-            category or merchant names. They stay in UnMoney's own database, are seen only by UnMoney's developer, and are not
+            category or merchant names. They stay in UnMoney’s own database, are seen only by UnMoney’s developer, and are not
             shared with anyone or used for advertising.
           </Sub>
           <Sub title="Product analytics and crash reports">
@@ -91,7 +91,7 @@ export default function PrivacyPage() {
             receives your amounts, notes, merchant, category or payment-method names, receipt photos or anything read from
             your mail. Web addresses are sent without their search terms or filters. You are known to PostHog by an account
             id, not your name or email. You can turn this off in More › Preferences › Usage reports;
-            your browser's Do Not Track setting turns it off too.
+            your browser’s Do Not Track setting turns it off too.
           </Sub>
         </Section>
 
@@ -105,11 +105,11 @@ export default function PrivacyPage() {
           <p className="mt-3">
             The access is read-only. UnMoney cannot send, delete, label or change anything in your mailbox.
           </p>
-          <p className="mt-3">What is stored, in UnMoney's database:</p>
+          <p className="mt-3">What is stored, in UnMoney’s database:</p>
           <ul className="mt-1.5 list-disc space-y-1.5 pl-5">
-            <li>For each draft: the mail's Gmail id and thread id, the sender, the subject cut to 120 characters, when it arrived, and the fields read from it (type, amount, currency, date, time, merchant, which payment method and category it seems to belong to, and the last four digits of a card or account when the mail names them). When Claude read the mail (see below), also its one-line summary of what the mail says happened, at most 80 characters.</li>
+            <li>For each draft: the mail’s Gmail id and thread id, the sender, the subject cut to 120 characters, when it arrived, and the fields read from it (type, amount, currency, date, time, merchant, which payment method and category it seems to belong to, and the last four digits of a card or account when the mail names them). When Claude read the mail (see below), also its one-line summary of what the mail says happened, at most 80 characters.</li>
             <li>On a saved entry: the Gmail id of the mail it came from, so the entry can link back to it in Gmail.</li>
-            <li>For the connection: your Gmail address, Google's refresh token encrypted with AES-256-GCM, your sender list and options, which card digits you matched to which payment method, and a log of the last ten checks (when, how many mails, how many drafts, how many were set aside as not payments and of what kind, and any error).</li>
+            <li>For the connection: your Gmail address, Google’s refresh token encrypted with AES-256-GCM, your sender list and options, which card digits you matched to which payment method, and a log of the last ten checks (when, how many mails, how many drafts, how many were set aside as not payments and of what kind, and any error).</li>
           </ul>
           <p className="mt-3">
             What is not stored: the text of your mail, attachments, other headers, and anything from mail that turned out not
@@ -123,7 +123,7 @@ export default function PrivacyPage() {
             Only to show you your own draft entries, so you can check them and save the right ones to your ledger. Nothing from
             Gmail counts in your balances or stats until you save it, and you decide every time. Gmail data is not used for
             advertising, not used to build profiles, not used to judge creditworthiness or for lending, and not used to train
-            AI or machine-learning models, UnMoney's or anyone else's.
+            AI or machine-learning models, UnMoney’s or anyone else’s.
           </p>
           <p className="mt-3">
             No one at UnMoney reads your mail or the drafts made from it, unless you ask us to (for example, to look into a
@@ -133,8 +133,8 @@ export default function PrivacyPage() {
 
         <Section title="Reading mail and photos with Claude">
           <p>
-            Most bank and shop mail is read by rules that run on UnMoney's server. When a mail looks like a payment but no rule
-            can read it, its sender, subject, date received and up to 2,500 characters of its text are sent to Anthropic's API,
+            Most bank and shop mail is read by rules that run on UnMoney’s server. When a mail looks like a payment but no rule
+            can read it, its sender, subject, date received and up to 2,500 characters of its text are sent to Anthropic’s API,
             where the Claude model picks out the amount, date and merchant, says in one line what the mail is about, and sets
             aside mail that names an amount but is not a payment (an autopay being set up, a declined payment, a bill). With
             them go the names of your categories and payment methods (with the last four digits of cards and accounts), so the
@@ -143,23 +143,23 @@ export default function PrivacyPage() {
             much each is used and its most common notes.
           </p>
           <p className="mt-3">
-            If you turn on "Read photos with AI" in More › Preferences (it is off until you do), a photo you attach to an
-            entry is sent to the same API, reduced in size, to suggest the entry's note, description, category and date. With it
+            If you turn on “Read photos with AI” in More › Preferences (it is off until you do), a photo you attach to an
+            entry is sent to the same API, reduced in size, to suggest the entry’s note, description, category and date. With it
             go the names of your categories and the notes and descriptions you use most, so the suggestion is in your own
             words. The photo is passed through to Anthropic and not kept by UnMoney for this; the copy saved with your entry
             is stored as before. Turn the setting off and photos are again read only on your device.
           </p>
           <p className="mt-3">
-            With that setting on, an expense that has a photo can be split by what each person had. Only when you tap "Read
-            items from the photo" while splitting it, the entry's first photo is sent to the same API, reduced in size, with
+            With that setting on, an expense that has a photo can be split by what each person had. Only when you tap “Read
+            items from the photo” while splitting it, the entry’s first photo is sent to the same API, reduced in size, with
             the code of your currency and nothing else. Claude lists the items, taxes, other charges and total printed on the
             bill; UnMoney checks that they add up and works out the shares itself. The names of the people you split with are
             not sent to Anthropic.
           </p>
           <p className="mt-3">
-            When you tap "Get insights" on a monthly or yearly recap, a summary of that period is sent to the same API: your
+            When you tap “Get insights” on a monthly or yearly recap, a summary of that period is sent to the same API: your
             currency, what you spent and received in the period and in up to five months (or two years) before it, the names
-            of your ten largest expense categories with what went out under each, your budgets' limits and whether they
+            of your ten largest expense categories with what went out under each, your budgets’ limits and whether they
             held, and the up to five notes you logged most often with how many times and what they came to. UnMoney also
             works out what stands out, in a month against the months before and in a year across its months (a category that
             jumped, a habit that grew), and sends those findings, which can include the notes and amounts of the few largest
@@ -167,47 +167,47 @@ export default function PrivacyPage() {
             payment methods, descriptions and photos are not sent. After that first tap on a device, the recap of a month or
             year that has just finished gets its insights the same way when you open it there; Preferences turns this off.
             The insights and suggested budgets that come back are kept with your account, so opening the recap again does
-            not send anything, and are deleted with it. A suggested budget changes nothing until you tap "Set".
+            not send anything, and are deleted with it. A suggested budget changes nothing until you tap “Set”.
           </p>
           <p className="mt-3">
             Search runs on your device. Only when you type a question in Search and tap Ask AI is that question sent to the
-            same API, to turn it into the search's filters (dates, type, category, payment method, tag and amount range).
-            With it go today's date, your currency, the days your month and week start on, and the names of your categories,
+            same API, to turn it into the search’s filters (dates, type, category, payment method, tag and amount range).
+            With it go today’s date, your currency, the days your month and week start on, and the names of your categories,
             payment methods and tags. None of your entries, amounts or notes are sent: the filters come back and the search
             itself still runs on your device. Typing in Search without tapping Ask AI sends nothing.
           </p>
           <p className="mt-3">
-            A new entry can be filled in from a sentence you type or dictate, such as "450 swiggy dinner hdfc yesterday".
-            Where the browser can listen, a mic button lets you say the sentence instead: the browser's own speech recognition
+            A new entry can be filled in from a sentence you type or dictate, such as “450 swiggy dinner hdfc yesterday”.
+            Where the browser can listen, a mic button lets you say the sentence instead: the browser’s own speech recognition
             turns your voice into text, on your device or on the servers of the company that makes the browser (Google for
             Chrome, Apple for Safari), and UnMoney never receives the audio.
-            Nothing is sent until you tap "Fill in", or tap the mic and finish speaking. Then that sentence and today's date go to the same API, with the names of
+            Nothing is sent until you tap “Fill in”, or tap the mic and finish speaking. Then that sentence and today’s date go to the same API, with the names of
             your categories and payment methods (with their kind, bank and the last four digits of cards and accounts), the
             codes of your currencies, and the notes you use most with the category each went under. No entries, amounts or
             balances from your ledger are sent. The answer only fills in the form: nothing is saved until you save it.
           </p>
           <p className="mt-3">
-            When you import a bank statement and tap "Suggest categories with AI" (nothing is sent until you do), the bank's
+            When you import a bank statement and tap “Suggest categories with AI” (nothing is sent until you do), the bank’s
             description of each row that is new to UnMoney, up to 120 characters of it, is sent to the same API with whether
-            the row was money out, money in or a refund, to suggest a note and a category for it. A bank's description can
+            the row was money out, money in or a refund, to suggest a note and a category for it. A bank’s description can
             name the shops and people you paid. With them go the names of your categories and the notes you use most. The
-            rows' amounts, dates and balances are not sent, and the file itself stays on your device. If UnMoney cannot tell
-            which column of a statement is which and you tap "Match the columns with AI", the file's header row and the
+            rows’ amounts, dates and balances are not sent, and the file itself stays on your device. If UnMoney cannot tell
+            which column of a statement is which and you tap “Match the columns with AI”, the file’s header row and the
             first 5 rows under it (as they are, amounts and dates included, each cell cut to 40 characters) are sent so Claude
             can say which column holds the date, the description and the amount. The rest of the file is read on your device.
           </p>
           <p className="mt-3">
-            Anthropic processes this only to return the answer to UnMoney. Under Anthropic's commercial terms, data sent
+            Anthropic processes this only to return the answer to UnMoney. Under Anthropic’s commercial terms, data sent
             through its API is not used to train its models, and it is deleted after a limited retention period. UnMoney checks
             every answer against your real categories and payment methods before it becomes a draft or fills in a form.
           </p>
         </Section>
 
         <Section title="Who else handles your data">
-          <p>UnMoney does not sell, rent or share your data. These services run the app and handle it on UnMoney's behalf:</p>
+          <p>UnMoney does not sell, rent or share your data. These services run the app and handle it on UnMoney’s behalf:</p>
           <ul className="mt-1.5 list-disc space-y-1.5 pl-5">
             <li><strong className="font-medium text-foreground">Convex</strong>: the database and server. Everything listed above is stored here.</li>
-            <li><strong className="font-medium text-foreground">Vercel</strong>: serves the web app's files. It does not receive your ledger or your mail.</li>
+            <li><strong className="font-medium text-foreground">Vercel</strong>: serves the web app’s files. It does not receive your ledger or your mail.</li>
             <li><strong className="font-medium text-foreground">Google</strong>: sign-in, and the Gmail API if you connect Gmail.</li>
             <li><strong className="font-medium text-foreground">Anthropic</strong>: reads the mail no rule could read and, if you use them, the photos you attach and the sentences you ask it to fill an entry from, as described above.</li>
             <li><strong className="font-medium text-foreground">PostHog</strong>: product analytics and crash reports, with all text masked, as described above. It never receives your ledger or your mail.</li>
@@ -215,7 +215,7 @@ export default function PrivacyPage() {
           <p className="mt-3">
             Your data could also be disclosed if the law requires it, or passed to a new owner if UnMoney were ever sold or
             merged, in which case you would be told first. There are no ads in the app, and nothing is shared for advertising or
-            tracking across other sites. The usage counts described above are UnMoney's own and never leave its database.
+            tracking across other sites. The usage counts described above are UnMoney’s own and never leave its database.
           </p>
         </Section>
 
@@ -235,7 +235,7 @@ export default function PrivacyPage() {
             <strong className="font-medium text-foreground">Disconnect Gmail</strong> in More › Gmail. UnMoney tells Google to
             revoke its access, deletes the token and connection, and deletes every draft still waiting. Entries you saved stay in
             your ledger; drafts you already saved or dismissed are deleted on the 90-day schedule above. You can also remove
-            UnMoney's access from your Google Account at{" "}
+            UnMoney’s access from your Google Account at{" "}
             <A href="https://myaccount.google.com/connections">myaccount.google.com/connections</A>; UnMoney then stops reading
             your mail and asks you to reconnect, and Disconnect removes what is left.
           </p>
@@ -250,7 +250,7 @@ export default function PrivacyPage() {
 
         <Section title="Google API Services User Data Policy">
           <p>
-            UnMoney's use and transfer to any other app of information received from Google APIs will adhere to the{" "}
+            UnMoney’s use and transfer to any other app of information received from Google APIs will adhere to the{" "}
             <A href={USER_DATA_POLICY}>Google API Services User Data Policy</A>, including the{" "}
             <A href={LIMITED_USE}>Limited Use requirements</A>.
           </p>
@@ -267,7 +267,7 @@ export default function PrivacyPage() {
 
         <Section title="Security">
           Data travels over HTTPS. The Gmail refresh token is encrypted before it is stored, with a key held only on the server.
-          Mail is read only inside the server's functions, never in the browser. Each account can reach only its own data.
+          Mail is read only inside the server’s functions, never in the browser. Each account can reach only its own data.
         </Section>
 
         <Section title="Children">

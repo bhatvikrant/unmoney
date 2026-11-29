@@ -139,7 +139,10 @@
     @apply border-border outline-ring;
     }
   body {
-    @apply bg-background text-foreground;
+    @apply bg-background text-foreground antialiased;
+    }
+  h1, h2, h3 {
+    text-wrap: balance;
     }
   button:not(:disabled), [role="button"]:not(:disabled) {
     cursor: pointer;

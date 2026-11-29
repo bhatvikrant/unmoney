@@ -58,8 +58,8 @@ function MergeBody({ pair, onCancel, onDone }: { pair: MergePair; onCancel: () =
     description = "Your entry is linked to this email and the draft goes away. Nothing new is added.";
     action = "Merge";
     choices = [
-      { key: "a", label: "Keep your entry's details", tx },
-      { key: "b", label: "Use the email's details", tx: { ...tx, ...withMail(tx, draft.proposal) } },
+      { key: "a", label: "Keep your entry’s details", tx },
+      { key: "b", label: "Use the email’s details", tx: { ...tx, ...withMail(tx, draft.proposal) } },
     ];
     if (tx.source && tx.source.messageId !== draft.messageId) blocked = "That entry is already linked to another email.";
   }
