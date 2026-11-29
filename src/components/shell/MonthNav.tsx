@@ -89,7 +89,8 @@ export function MonthPicker({ month, onPick, withData, spent, children }: { mont
                 className={cn(
                   "flex flex-col items-center justify-center gap-0.5 rounded-md text-sm transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:text-muted-foreground/40",
                   spent ? "h-14" : "h-11",
-                  selected ? "bg-primary text-primary-foreground font-medium hover:bg-primary/90" : isNow ? "text-primary font-medium" : "",
+                  isNow && "font-medium",
+                  selected ? "bg-primary text-primary-foreground hover:bg-primary/90" : isNow ? "text-primary" : "",
                 )}
               >
                 <span className="leading-none">{name}</span>

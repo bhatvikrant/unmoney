@@ -66,7 +66,7 @@ function Fact({ icon: Icon, children, tone }: { icon: typeof Clock; children: Re
 export function CanClose({ starting }: { starting?: boolean }) {
   return (
     <Fact icon={Cloud} tone="good">
-      <span className="text-foreground">You can close UnMoney{starting ? " once it starts" : ""}.</span> It reads on UnMoney's servers, so it keeps going with the app closed or your phone locked. Entries it finds wait in From Gmail; nothing is added before you review it.
+      <span className="text-foreground">You can close UnMoney{starting ? " once it starts" : ""}.</span> It reads on UnMoney’s servers, so it keeps going with the app closed or your phone locked. Entries it finds wait in From Gmail; nothing is added before you review it.
     </Fact>
   );
 }
@@ -108,13 +108,13 @@ export function BackfillEstimate({ year, busy, onStart }: { year: number | null;
       {!e && !mine?.failed ? (
         <div className="flex items-center gap-2 text-xs text-muted-foreground"><RefreshCw className="size-3.5 animate-spin" />Counting your money mail since then…</div>
       ) : null}
-      {mine?.failed ? <Fact icon={Clock}>Couldn't count the mail just now. You can still start; progress and time left show once it's going.</Fact> : null}
+      {mine?.failed ? <Fact icon={Clock}>Couldn’t count the mail just now. You can still start; progress and time left show once it’s going.</Fact> : null}
       {e ? (
         <>
           <Fact icon={History}>
             {e.count === 0
               ? "No unread money mail in that time: everything there was already read. Starting finishes in moments."
-              : <><span className="text-foreground">{e.capped ? `Over ${count(e.count)}` : `About ${count(e.count)}`} money {e.count === 1 ? "email" : "emails"}</span> UnMoney hasn't read yet.</>}
+              : <><span className="text-foreground">{e.capped ? `Over ${count(e.count)}` : `About ${count(e.count)}`} money {e.count === 1 ? "email" : "emails"}</span> UnMoney hasn’t read yet.</>}
           </Fact>
           {e.count ? <Fact icon={Clock}>Takes <span className="text-foreground">{formatDuration(e.ms)}{e.capped ? " or more" : ""}</span>{ai ? ", depending on how much needs AI to read" : ""}.</Fact> : null}
           {e.aiShort && ai ? (
@@ -148,7 +148,7 @@ export function BackfillProgress({ b, paused, onStop, onReview, stopping }: { b:
           : <RefreshCw className="mt-0.5 size-4 shrink-0 animate-spin text-muted-foreground" />}
         <div className="min-w-0 flex-1">
           <div className="text-sm font-medium">
-            {paused ? "Reading old mail is paused" : waitingAi ? "Waiting for next month's AI reads" : `Reading your mail back to ${longDay(b.from)}`}
+            {paused ? "Reading old mail is paused" : waitingAi ? "Waiting for next month’s AI reads" : `Reading your mail back to ${longDay(b.from)}`}
           </div>
           <Progress value={counting && !paused && !waitingAi ? 4 : pct} className={cn("mt-2 h-1.5", counting && !paused && !waitingAi && "animate-pulse")} aria-label="Progress reading old mail" />
           <div className="mt-1.5 flex flex-wrap items-baseline justify-between gap-x-3 text-xs text-muted-foreground tabular">
@@ -160,7 +160,7 @@ export function BackfillProgress({ b, paused, onStop, onReview, stopping }: { b:
           <div className="mt-2 space-y-1.5">
             {paused ? <Fact icon={Pause}>Paused along with Gmail checks. Resume below to carry on from {monthYear(b.cursor)}.</Fact> : null}
             {waitingAi ? (
-              <Fact icon={Sparkles} tone="warn">This month's AI reads for old mail are used up (some are kept for your new mail). It carries on by itself on {longDay(b.aiResumesAt)}, from {monthYear(b.cursor)}.</Fact>
+              <Fact icon={Sparkles} tone="warn">This month’s AI reads for old mail are used up (some are kept for your new mail). It carries on by itself on {longDay(b.aiResumesAt)}, from {monthYear(b.cursor)}.</Fact>
             ) : null}
             {!paused && !waitingAi && !counting ? <Fact icon={History}>Now at {monthYear(b.cursor)}, working back to {monthYear(b.from)}.</Fact> : null}
             {!paused ? <CanClose /> : null}
@@ -182,7 +182,7 @@ export function BackfillPreview({ year }: { year: number | null }) {
   return (
     <div className="mt-3 space-y-2 rounded-lg border bg-muted/30 p-3">
       <div className="text-sm"><span className="font-medium">{longDay(yearStart(year))}</span> to today · {years} {years === 1 ? "year" : "years"} of mail</div>
-      <Fact icon={Clock}>Usually a few minutes for every few hundred money emails ({formatDuration(estimateMs(500))} for 500). Right after you connect you'll see how many there are, how long is left, and a progress bar.</Fact>
+      <Fact icon={Clock}>Usually a few minutes for every few hundred money emails ({formatDuration(estimateMs(500))} for 500). Right after you connect you’ll see how many there are, how long is left, and a progress bar.</Fact>
       <CanClose starting />
     </div>
   );

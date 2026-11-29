@@ -33,7 +33,7 @@ export function BudgetBar({ item, label, elapsed, pace, onClick, due = 0, index 
           <div className="font-medium tabular">{fmt(item.limit)} <span className="text-xs font-normal text-muted-foreground">budget</span></div>
         </div>
         <div className="text-right text-xs">
-          <div className={cn("font-medium", over ? "text-expense" : warn ? "text-expense" : "text-income")}>{Math.round(ratio * 100)}%</div>
+          <div className={cn("font-medium tabular", over ? "text-expense" : warn ? "text-expense" : "text-income")}>{Math.round(ratio * 100)}%</div>
         </div>
       </div>
       <div className="relative h-5 rounded bg-muted overflow-hidden" role="progressbar" aria-label={`${label} budget used`}

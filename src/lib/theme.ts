@@ -73,11 +73,9 @@ export function applyTheme(theme: "system" | "light" | "dark", accent: string, c
   if (accent === "neutral") {
     root.style.removeProperty("--primary");
     root.style.removeProperty("--primary-foreground");
-    root.style.removeProperty("--ring");
   } else {
     root.style.setProperty("--primary", a.primary);
     root.style.setProperty("--primary-foreground", a.fg);
-    root.style.setProperty("--ring", a.primary);
   }
   // every theme-color tag, including the light/dark ones in index.html, so a chosen theme wins over the system one
   const stock = dark ? "#0a0a0a" : "#ffffff";

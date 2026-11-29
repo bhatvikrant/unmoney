@@ -40,7 +40,7 @@ export default function BookmarksPage() {
       await navigator.clipboard.writeText(url);
       toast.success("Link copied. Open it from a Shortcut to add this in one tap.");
     } catch {
-      toast(url, { description: "Copy this link into a Shortcut's Open URLs action", duration: 15000 });
+      toast(url, { description: "Copy this link into a Shortcut’s Open URLs action", duration: 15000 });
     }
   };
   const remove = (id: string) => {
@@ -92,7 +92,7 @@ export default function BookmarksPage() {
             );
           })}
         </div>
-        {list?.length ? <p className="px-4 py-3 text-xs text-muted-foreground">Tap + to add one for today. Hold the + in the ledger for your top four. In edit mode, copy a bookmark's link for an iPhone Shortcut or Back Tap.</p> : null}
+        {list?.length ? <p className="px-4 py-3 text-xs text-muted-foreground">Tap + to add one for today. Hold the + in the ledger for your top four. In edit mode, copy a bookmark’s link for an iPhone Shortcut or Back Tap.</p> : null}
       </Page>
     </>
   );

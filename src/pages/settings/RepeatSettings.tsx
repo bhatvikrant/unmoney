@@ -93,7 +93,7 @@ export default function RepeatSettings() {
     <>
       <PageHeader back="/settings" title="Repeat settings" />
       <Page className="pb-8">
-        {list && !list.length ? <EmptyState title="No schedules" hint="Set a repeat or installment from the Repeat button on an entry's date." /> : null}
+        {list && !list.length ? <EmptyState title="No schedules" hint="Set a repeat or installment from the Repeat button on an entry’s date." /> : null}
         <div className="bg-card border-y">
           {list?.map((r) => {
             const t = r.template;
@@ -146,7 +146,7 @@ export default function RepeatSettings() {
               </div>
               <label className="flex items-center justify-between text-sm"><span>Active</span><Switch checked={edit.active} onCheckedChange={(v) => setEdit({ ...edit, active: v })} /></label>
             </div>
-          ) : edit ? <p className="text-sm text-muted-foreground">All {edit.r.installmentCount} entries were created when the plan was set. Edit or delete them from the ledger (use "This and future" to change the rest).</p> : null}
+          ) : edit ? <p className="text-sm text-muted-foreground">All {edit.r.installmentCount} entries were created when the plan was set. Edit or delete them from the ledger (use “This and future” to change the rest).</p> : null}
           {error ? <p className="text-sm text-destructive" role="alert">{error}</p> : null}
           <DialogFooter>
             <Button variant="destructive" onClick={async () => { if (await del(edit!.r._id)) setEdit(null); }}>Delete schedule</Button>

@@ -80,7 +80,7 @@ export default function AppShell() {
             onClick={(e) => leaveTo(t.to, e)}
             className={cn(
               "flex items-center gap-3 rounded-md px-3 py-2 text-sm transition-colors",
-              isActive(pathname, t.to) ? "bg-sidebar-accent text-sidebar-accent-foreground font-medium" : "text-muted-foreground hover:bg-sidebar-accent/60",
+              isActive(pathname, t.to) ? "bg-sidebar-accent text-sidebar-accent-foreground" : "text-muted-foreground hover:bg-sidebar-accent/60",
             )}
           >
             <span className="relative"><t.icon className="size-4" />{t.to === "/stats" && budgetOver ? <OverDot /> : null}</span>
@@ -91,7 +91,7 @@ export default function AppShell() {
         <div className="mt-4 px-3 pb-1 text-xs uppercase tracking-wide text-muted-foreground">Shortcuts</div>
         {shortcuts.map((t) => (
           <NavLink key={t.to} to={t.to} onClick={(e) => leaveTo(t.to, e)}
-            className={cn("flex items-center gap-3 rounded-md px-3 py-1.5 text-sm transition-colors", under(pathname, [t.to]) ? "text-foreground font-medium" : "text-muted-foreground hover:bg-sidebar-accent/60")}>
+            className={cn("flex items-center gap-3 rounded-md px-3 py-1.5 text-sm transition-colors", under(pathname, [t.to]) ? "text-foreground" : "text-muted-foreground hover:bg-sidebar-accent/60")}>
             <t.icon className="size-4" />
             {t.label}
             {t.to === "/gmail" && toReview ? <span className="ml-auto text-xs tabular">{toReview}</span> : null}

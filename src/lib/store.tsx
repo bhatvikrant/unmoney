@@ -185,7 +185,7 @@ export function OfflineProvider({ children }: { children: ReactNode }) {
         local.runInMemory();
         if (!cancelled) {
           setReady(true);
-          toast.warning("This browser won't let UnMoney save data on this device, so it works online only for now.");
+          toast.warning("This browser won’t let UnMoney save data on this device, so it works online only for now.");
         }
         return;
       }
@@ -451,13 +451,13 @@ export function OfflineProvider({ children }: { children: ReactNode }) {
             setLastError(error);
             // the kind of change only: its arguments are ledger data
             reportError(new Error(`Sync dropped: ${error}`), { source: "sync", op: op.kind });
-            const what = `${opLabel(op.kind, op.args)} couldn't be synced and was undone`;
+            const what = `${opLabel(op.kind, op.args)} couldn’t be synced and was undone`;
             if (op.kind !== "files.upload") toast.error(`${what}: ${error}`);
             else {
               // A restore queues a photo per receipt: if the server turns them away, one toast that counts, not hundreds.
               const n = ++uploadFailures.current;
               const forget = () => { uploadFailures.current = 0; };
-              toast.error(`${n === 1 ? what : `${n} photo uploads couldn't be synced and were undone`}: ${error}`, { id: "upload-failed", onDismiss: forget, onAutoClose: forget });
+              toast.error(`${n === 1 ? what : `${n} photo uploads couldn’t be synced and were undone`}: ${error}`, { id: "upload-failed", onDismiss: forget, onAutoClose: forget });
             }
           }
         };
@@ -558,7 +558,7 @@ export function OfflineProvider({ children }: { children: ReactNode }) {
         if (errors.length) {
           setLastError(errors[0]);
           const what = firstFailed ? opLabel(firstFailed.kind, firstFailed.args) : "A change";
-          toast.error(errors.length === 1 ? `${what} couldn't be synced and was undone: ${errors[0]}` : `${errors.length} changes couldn't be synced and were undone. First: ${what}: ${errors[0]}`);
+          toast.error(errors.length === 1 ? `${what} couldn’t be synced and was undone: ${errors[0]}` : `${errors.length} changes couldn’t be synced and were undone. First: ${what}: ${errors[0]}`);
         } else {
           setLastError(null);
         }

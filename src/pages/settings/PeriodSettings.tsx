@@ -25,7 +25,7 @@ export default function PeriodSettings() {
           <Row label="Weekly start day" right={(id) => (
             <Select value={String(s.weekStartDay)} onValueChange={(v) => update({ patch: { weekStartDay: Number(v) } })}><SelectTrigger aria-labelledby={id} className="h-8 w-28"><SelectValue /></SelectTrigger><SelectContent>{["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"].map((d, i) => <SelectItem key={i} value={String(i)}>{d}</SelectItem>)}</SelectContent></Select>
           )} />
-          <Row label="Carry-over" hint="Add the previous balance to each month's total on the Transactions tab" right={(id) => <Switch aria-labelledby={id} checked={s.carryOver} onCheckedChange={(v) => update({ patch: { carryOver: v } })} />} />
+          <Row label="Carry-over" hint="Add the previous balance to each month’s total on the Transactions tab" right={(id) => <Switch aria-labelledby={id} checked={s.carryOver} onCheckedChange={(v) => update({ patch: { carryOver: v } })} />} />
         </Section>
       </Page>
     </>

@@ -224,7 +224,7 @@ function Recap({ month }: { month: string }) {
     return (
       <div className="flex min-h-dvh flex-col items-center justify-center bg-background">
         {year !== null
-          ? <EmptyState title={`${year} has fewer than ${RECAP_YEAR_MIN_MONTHS} months with a recap`} hint={`A year's recap needs ${RECAP_YEAR_MIN_MONTHS} months with at least ${RECAP_MIN_ENTRIES} expense entries each.`} action={<Button variant="outline" onClick={close}>Close</Button>} />
+          ? <EmptyState title={`${year} has fewer than ${RECAP_YEAR_MIN_MONTHS} months with a recap`} hint={`A year’s recap needs ${RECAP_YEAR_MIN_MONTHS} months with at least ${RECAP_MIN_ENTRIES} expense entries each.`} action={<Button variant="outline" onClick={close}>Close</Button>} />
           : <EmptyState title={entries ? `Only ${entries} ${entries === 1 ? "entry" : "entries"} in ${monthLabel(month)}` : `Nothing recorded in ${monthLabel(month)}`} hint={`A recap needs at least ${RECAP_MIN_ENTRIES} expense entries in the month.`} action={<Button variant="outline" onClick={close}>Close</Button>} />}
       </div>
     );

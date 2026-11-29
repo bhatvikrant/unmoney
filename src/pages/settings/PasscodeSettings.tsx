@@ -36,7 +36,7 @@ export default function PasscodeSettings() {
                 return;
               }
               if (stage === "enter") { setFirst(pin); setStage("confirm"); return; }
-              if (pin !== first) { fail("Those didn't match. Choose it again."); setStage("enter"); return; }
+              if (pin !== first) { fail("Those didn’t match. Choose it again."); setStage("enter"); return; }
               const salt = newSalt();
               await setPasscode({ hash: await hashPin(pin, salt), salt });
               markUnlocked();
@@ -51,7 +51,7 @@ export default function PasscodeSettings() {
               {s.passcodeHash ? <Row label="Change passcode" onClick={() => setStage({ verify: "change" })} /> : null}
               <Row label="Require again after" right={(id) => <Select value={s.lockAfter} onValueChange={(v) => update({ patch: { lockAfter: v as "always" | "5m" | "1h" } })}><SelectTrigger aria-labelledby={id} className="h-8 w-36"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="always">Every open</SelectItem><SelectItem value="5m">5 minutes</SelectItem><SelectItem value="1h">1 hour</SelectItem></SelectContent></Select>} />
             </Section>
-            <p className="px-4 py-3 text-xs text-muted-foreground">The passcode is a screen lock on top of your sign-in. It applies on every device you are signed in on. If you forget it, tap "Forgot it?" on the lock screen and sign in with Google again to remove it.</p>
+            <p className="px-4 py-3 text-xs text-muted-foreground">The passcode is a screen lock on top of your sign-in. It applies on every device you are signed in on. If you forget it, tap “Forgot it?” on the lock screen and sign in with Google again to remove it.</p>
           </>
         )}
       </Page>

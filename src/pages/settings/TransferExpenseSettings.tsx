@@ -36,7 +36,7 @@ export default function TransferExpenseSettings() {
             </div>
           </div>
         ))}
-        <p className="px-4 text-xs text-muted-foreground">"Transfer = expense" counts money moved into a savings, insurance, investment or loan payment method as spending on the Transactions and Stats tabs.</p>
+        <p className="px-4 text-xs text-muted-foreground">“Transfer = expense” counts money moved into a savings, insurance, investment or loan payment method as spending on the Transactions and Stats tabs.</p>
       </Page>
     </>
   );

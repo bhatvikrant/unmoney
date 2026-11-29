@@ -43,14 +43,14 @@ export default function CategoriesSettings() {
     if (!c) return;
     const subs = c.parentId ? 0 : subsOf(id).length;
     const what = subs ? `It and its ${subs} ${subs === 1 ? "subcategory" : "subcategories"} stop` : "It stops";
-    if (!asked && !(await confirm({ title: `Archive "${c.name}"?`, description: `${what} showing when you add entries; entries already on ${subs ? "them" : "it"} keep ${subs ? "them" : "it"}. You can unarchive it from Archived at any time.`, action: "Archive", destructive: false }))) return;
+    if (!asked && !(await confirm({ title: `Archive “${c.name}”?`, description: `${what} showing when you add entries; entries already on ${subs ? "them" : "it"} keep ${subs ? "them" : "it"}. You can unarchive it from Archived at any time.`, action: "Archive", destructive: false }))) return;
     await archive(id, true);
     setBottomTab("archived");
-    offerUndo(`Archived "${c.name}"`, () => setArchived({ ids: [id], archived: false }));
+    offerUndo(`Archived “${c.name}”`, () => setArchived({ ids: [id], archived: false }));
   };
   const unarchiveAsked = async (id: Id<"categories">, name: string) => {
     const subs = ofType.filter((x) => x.parentId === id).length;
-    if (!(await confirm({ title: `Unarchive "${name}"?`, description: `${subs ? `It and its ${subs} ${subs === 1 ? "subcategory" : "subcategories"} show` : "It shows"} again when you add entries.`, action: "Unarchive", destructive: false }))) return;
+    if (!(await confirm({ title: `Unarchive “${name}”?`, description: `${subs ? `It and its ${subs} ${subs === 1 ? "subcategory" : "subcategories"} show` : "It shows"} again when you add entries.`, action: "Unarchive", destructive: false }))) return;
     await archive(id, false);
   };
   const tidy = useTidyUndo();
@@ -76,13 +76,13 @@ export default function CategoriesSettings() {
   // Delete offers Archive as the gentler way out, and can be taken back from its toast for a moment
   const del = async (id: Id<"categories">, name: string) => {
     try {
-      const opts: ConfirmOptions = { title: `Delete "${name}"?`, description: "Existing entries keep it as a deleted category." };
+      const opts: ConfirmOptions = { title: `Delete “${name}”?`, description: "Existing entries keep it as a deleted category." };
       const archived = !!categories.find((c) => c._id === id)?.archivedAt;
       const choice = archived ? await confirm(opts) : await confirm({ ...opts, alternative: "Archive instead" });
       if (!choice) return;
       if (choice === "alternative") { await archiveAsked(id, true); return; }
       await remove({ id });
-      offerUndo(`Deleted "${name}"`, () => restore({ id }));
+      offerUndo(`Deleted “${name}”`, () => restore({ id }));
     } catch (e) { toast.error(e instanceof Error ? e.message : "Failed"); }
     finally { swipe.close(); }
   };
@@ -120,7 +120,7 @@ export default function CategoriesSettings() {
             </div>
           ))}
         </div>
-        <p className="px-4 py-3 text-xs text-muted-foreground">Subcategories need the Subcategories switch in Settings. Edit a subcategory and set its parent to "Main category" to promote it. Archive a category you no longer use (edit it): it stops showing when you add entries, and entries already on it keep it. Unarchive it from Archived to bring it back.</p>
+        <p className="px-4 py-3 text-xs text-muted-foreground">Subcategories need the Subcategories switch in Settings. Edit a subcategory and set its parent to “Main category” to promote it. Archive a category you no longer use (edit it): it stops showing when you add entries, and entries already on it keep it. Unarchive it from Archived to bring it back.</p>
         <UndoLastTidy tidy={tidy} />
         <ArchivedHistoryTabs scope="categories" open={bottomTab} onOpenChange={setBottomTab} className="mt-2" archivedCount={archived.length} archived={
           <div className="divide-y">

@@ -33,7 +33,7 @@ export function PinPad({ title, onComplete, error, subtitle, message, disabled }
   return (
     <div className="flex flex-col items-center">
       <div className="text-lg font-semibold">{title}</div>
-      {subtitle ? <div className="text-sm text-muted-foreground mt-1">{subtitle}</div> : null}
+      {subtitle ? <div className="text-sm text-muted-foreground mt-1 tabular">{subtitle}</div> : null}
       <div className={cn("flex gap-3 mt-6", error && "animate-[shake_0.3s]")}>
         {[0, 1, 2, 3].map((i) => (
           <div key={i} className={cn("size-3.5 rounded-full border-2 border-foreground", i < pin.length && "bg-foreground")} />

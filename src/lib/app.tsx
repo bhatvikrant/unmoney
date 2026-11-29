@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useRef, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, type ReactNode } from "react";
 import type { Doc, Id } from "../../convex/_generated/dataModel";
 import { type Ctx as LedgerCtx } from "../../shared/ledger";
 import { formatMoney } from "../../shared/money";
@@ -53,7 +53,8 @@ export function AppDataProvider({ settings, user, children }: { settings: Settin
   const currencies = useMemo(() => currenciesList(core), [core]);
   const ledger = useMemo(() => ledgerOf(core), [core]);
 
-  useEffect(() => {
+  // before the first paint: the first screen never shows in the stock accent, corners and pattern
+  useLayoutEffect(() => {
     const look = { tint: settings.tint, pattern: settings.pattern, corners: settings.corners, trueBlack: settings.trueBlack };
     applyTheme(settings.theme, settings.accent, settings.colorSet, look);
     if (settings.theme !== "system") return;
