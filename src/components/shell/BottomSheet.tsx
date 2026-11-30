@@ -14,7 +14,7 @@ export function BottomSheet({ open, onOpenChange, title, children, className, de
           <DrawerTitle className="text-sm">{title}</DrawerTitle>
           {description ? <DrawerDescription>{description}</DrawerDescription> : null}
         </DrawerHeader>
-        <div className="overflow-y-auto px-2 pb-4 safe-bottom max-h-[70vh]">{children}</div>
+        <div className="overflow-y-auto px-2 pb-[max(1rem,env(safe-area-inset-bottom))] max-h-[70vh]">{children}</div>
       </DrawerContent>
     </Drawer>
   );

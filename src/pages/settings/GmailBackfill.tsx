@@ -37,13 +37,13 @@ export function YearField({ value, onChange }: { value: string; onChange: (v: st
         <span className="text-sm">Read mail since 1 January</span>
         <Input value={value} onChange={(e) => onChange(e.target.value.replace(/\D/g, "").slice(0, 4))}
           inputMode="numeric" pattern="[0-9]*" autoComplete="off" placeholder={String(thisYear - 1)} aria-label="Year to read back to"
-          aria-invalid={!!problem} className="h-9 w-24 text-center text-sm tabular" />
+          aria-invalid={!!problem} className="h-9 w-24 text-center tabular" />
       </label>
       {problem ? <div className="mt-1.5 text-xs text-destructive" role="alert">{problem}</div> : null}
       <div className="mt-2 flex flex-wrap gap-1.5" aria-label="Recent years">
         {recent.map((y) => (
           <button key={y} type="button" onClick={() => onChange(String(y))} aria-pressed={value === String(y)}
-            className={cn("tap-target rounded-full border px-2.5 py-0.5 text-xs tabular transition-colors", value === String(y) ? "border-primary bg-accent/40 text-foreground" : "text-muted-foreground hover:bg-accent/40")}>
+            className={cn("tap-target rounded-full border px-2.5 py-0.5 text-xs tabular transition-colors", value === String(y) ? "border-primary bg-accent/40 text-foreground" : "text-muted-foreground hover:bg-accent/40 active:bg-accent")}>
             {y === thisYear ? "This year" : y}
           </button>
         ))}

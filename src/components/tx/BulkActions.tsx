@@ -189,11 +189,14 @@ export function BulkBar({ bulk, txs, drafts = [] }: { bulk: BulkSelect; txs: Tx[
             <DialogTitle>{edit === "delete" ? `Delete ${n} ${n === 1 ? "entry" : "entries"}?` : edit === "date" ? `Set a new date for ${n}` : `Set a new note for ${n}`}</DialogTitle>
             {edit === "delete" ? <DialogDescription>You can undo this for a few seconds afterwards.</DialogDescription> : null}
           </DialogHeader>
-          {edit === "date" ? <div className="space-y-1.5"><Label>Date</Label><Input type="date" value={val} onChange={(e) => setVal(e.target.value)} /></div> : null}
-          {edit === "note" ? <div className="space-y-1.5"><Label>Note</Label><Input value={val} onChange={(e) => setVal(e.target.value)} /></div> : null}
+          {/* `contents`: the form adds no box of its own, so the dialog lays the field out as before (and nothing at all for Delete) */}
+          <form id="bulk-form" className="contents" onSubmit={(e) => { e.preventDefault(); void applyDialog(); }}>
+            {edit === "date" ? <div className="space-y-1.5"><Label>Date</Label><Input type="date" value={val} onChange={(e) => setVal(e.target.value)} /></div> : null}
+            {edit === "note" ? <div className="space-y-1.5"><Label>Note</Label><Input value={val} onChange={(e) => setVal(e.target.value)} /></div> : null}
+          </form>
           <DialogFooter>
             <Button variant="outline" onClick={() => setEdit(null)}>Cancel</Button>
-            <Button variant={edit === "delete" ? "destructive" : "default"} onClick={applyDialog} disabled={busy || (edit === "date" && !val)}>{edit === "delete" ? "Delete" : "Apply"}</Button>
+            <Button type="submit" form="bulk-form" variant={edit === "delete" ? "destructive" : "default"} disabled={busy || (edit === "date" && !val)}>{edit === "delete" ? "Delete" : "Apply"}</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>

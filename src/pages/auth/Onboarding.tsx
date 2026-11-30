@@ -35,14 +35,14 @@ export default function Onboarding() {
         <h1 className="text-xl font-semibold">Pick your main currency</h1>
         <p className="text-sm text-muted-foreground mt-1">Every total is shown in it. You can add other currencies later and change this one from Settings.</p>
         <Input className="mt-4" placeholder="Search currencies" aria-label="Search currencies" value={q} onChange={(e) => setQ(e.target.value)} autoFocus />
-        <div className="mt-3 max-h-72 overflow-y-auto border rounded-lg divide-y">
+        <div className="mt-3 max-h-72 overflow-y-auto overscroll-contain border rounded-lg divide-y">
           {list.map((c) => (
             <button
               key={c.code}
               type="button"
               aria-pressed={code === c.code}
               onClick={() => setCode(c.code)}
-              className={cn("w-full flex items-center justify-between px-3 py-2.5 text-sm text-left hover:bg-accent pointer-coarse:min-h-11", code === c.code && "bg-accent")}
+              className={cn("w-full flex items-center justify-between px-3 py-2.5 text-sm text-left hover:bg-accent active:bg-accent pointer-coarse:min-h-11", code === c.code && "bg-accent")}
             >
               <span>{c.name}</span>
               <span className="text-muted-foreground tabular">{c.code} · {c.symbol}</span>

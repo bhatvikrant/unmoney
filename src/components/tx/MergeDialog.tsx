@@ -15,7 +15,7 @@ export type MergePair = { kind: "entries"; a: Tx; b: Tx } | { kind: "link"; tx: 
 function Choice({ label, tx, on, onPick }: { label: string; tx: Tx; on: boolean; onPick: () => void }) {
   return (
     <button type="button" role="radio" aria-checked={on} onClick={onPick}
-      className={cn("w-full overflow-hidden rounded-lg border text-left transition-colors", on ? "border-primary ring-2 ring-primary/30" : "hover:bg-accent/40")}>
+      className={cn("w-full overflow-hidden rounded-lg border text-left transition-colors", on ? "border-primary ring-2 ring-primary/30" : "hover:bg-accent/40 active:bg-accent")}>
       <div className={cn("px-4 pt-2 text-xs font-medium", on ? "text-primary" : "text-muted-foreground")}>{label}</div>
       <TransactionRow tx={tx} showDate className="pointer-events-none border-b-0" />
     </button>

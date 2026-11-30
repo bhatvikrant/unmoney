@@ -7,6 +7,7 @@ import type { Doc, Id } from "../../../convex/_generated/dataModel";
 import { CLEANUP_UNDO_MS } from "../../../shared/ops";
 import { lintCategories } from "../../../shared/categoryLint";
 import { useApp } from "@/lib/app";
+import { useOnce } from "@/lib/once";
 import { ArchivedHistoryTabs, type BottomTab } from "@/components/ArchivedHistoryTabs";
 import { PageHeader, Page } from "@/components/shell/PageHeader";
 import { SegmentedTabs } from "@/components/shell/misc";
@@ -63,8 +64,9 @@ export default function CategoriesSettings() {
     [ids[i], ids[j]] = [ids[j], ids[i]];
     reorder({ ids });
   };
+  const [saving, once] = useOnce();
   async function save() {
-    if (!dialog) return;
+    if (!dialog?.name.trim()) return;
     try {
       if (dialog.id) await update({ id: dialog.id, name: dialog.name, parentId: dialog.parentId === "main" ? null : (dialog.parentId as Id<"categories">) });
       else await create({ type, name: dialog.name, parentId: dialog.parentId === "main" ? undefined : (dialog.parentId as Id<"categories">) });
@@ -143,18 +145,18 @@ export default function CategoriesSettings() {
         <DialogContent>
           <DialogHeader><DialogTitle>{dialog?.id ? "Edit category" : "New category"}</DialogTitle></DialogHeader>
           {dialog ? (
-            <div className="space-y-3">
-              <div className="space-y-1.5"><Label>Name</Label><Input autoFocus value={dialog.name} onChange={(e) => setDialog({ ...dialog, name: e.target.value })} onKeyDown={(e) => e.key === "Enter" && save()} /></div>
+            <form id="category-form" className="space-y-3" onSubmit={(e) => { e.preventDefault(); void once(save); }}>
+              <div className="space-y-1.5"><Label>Name</Label><Input autoFocus value={dialog.name} onChange={(e) => setDialog({ ...dialog, name: e.target.value })} /></div>
               {!dialog.id || !subsOf(dialog.id).length ? (
                 <div className="space-y-1.5"><Label>Parent</Label>
                   <Select value={dialog.parentId} onValueChange={(v) => setDialog({ ...dialog, parentId: v })}><SelectTrigger className="w-full"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="main">Main category</SelectItem>{mains.filter((m) => m._id !== dialog.id).map((m) => <SelectItem key={m._id} value={m._id}>Under {m.name}</SelectItem>)}</SelectContent></Select>
                 </div>
               ) : null}
-            </div>
+            </form>
           ) : null}
           <DialogFooter className="sm:justify-between">
             {dialog?.id ? <Button variant="outline" onClick={() => archiveAsked(dialog.id!)}><Archive className="size-4" />Archive{!dialog.parentId || dialog.parentId === "main" ? (subsOf(dialog.id).length ? " with subcategories" : "") : ""}</Button> : <span />}
-            <Button onClick={save} disabled={!dialog?.name.trim()}>Save</Button>
+            <Button type="submit" form="category-form" disabled={!dialog?.name.trim() || saving}>Save</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>

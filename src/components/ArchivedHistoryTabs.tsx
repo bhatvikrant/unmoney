@@ -76,7 +76,7 @@ function HistoryList({ lines }: { lines: Doc<"history">[] }) {
         <p className="px-4 py-3 text-sm text-muted-foreground">No changes yet. Adding, editing, archiving, merging or moving shows up here.</p>
       )}
       {lines.length > shown ? (
-        <button type="button" onClick={() => setShown(shown + PAGE)} className="w-full border-t px-4 py-2.5 text-sm text-primary hover:bg-accent/40">Show {Math.min(PAGE, lines.length - shown)} more</button>
+        <button type="button" onClick={() => setShown(shown + PAGE)} className="w-full border-t px-4 py-2.5 text-sm text-primary hover:bg-accent/40 active:bg-accent">Show {Math.min(PAGE, lines.length - shown)} more</button>
       ) : null}
     </>
   );

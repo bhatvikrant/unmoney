@@ -338,10 +338,10 @@ function IosSteps() {
               {copied ? <Check className="size-4" /> : <Copy className="size-4" />}{status ? "Copy a new link" : "Copy import link"}
             </Button>
             {status ? (
-              <Button size="sm" variant="ghost" onClick={async () => { if (!(await confirm({ title: "Turn off the import link?", description: "The shortcut stops working until you copy a new link into it.", action: "Turn off" }))) return; await revoke({}); setLink(null); setCopied(false); }}>Turn off link</Button>
+              <Button size="sm" variant="ghost" onClick={async () => { if (!(await confirm({ title: "Turn off the import link?", description: "The shortcut stops working until you copy a new link into it.", action: "Turn off" }))) return; try { await revoke({}); } catch (e) { toast.error(e instanceof Error ? e.message : "Could not turn it off. Check your connection."); return; } setLink(null); setCopied(false); }}>Turn off link</Button>
             ) : null}
           </div>
-          {link ? <Input readOnly value={link} onFocus={(e) => e.currentTarget.select()} className="h-8 text-xs" aria-label="Import link" /> : null}
+          {link ? <Input readOnly value={link} onFocus={(e) => e.currentTarget.select()} className="h-8 text-base pointer-fine:text-xs" aria-label="Import link" /> : null}
           {status && !link ? (
             <div className="text-xs text-muted-foreground">
               A link is set up (made {new Date(status.createdAt).toLocaleDateString()}). A new link turns the old one off, so set up the shortcut again with it.
@@ -578,7 +578,7 @@ function Review({ loaded, answers, onBack, onCancel, onDone }: { loaded: Loaded;
             {skipped ? (
               <details className="text-muted-foreground">
                 <summary className="cursor-pointer text-destructive">{skipped} {skipped === 1 ? "row" : "rows"} will be skipped</summary>
-                <div className="mt-1 max-h-40 overflow-y-auto text-xs space-y-0.5">
+                <div className="mt-1 max-h-40 overflow-y-auto overscroll-contain text-xs space-y-0.5">
                   {dry.errors.slice(0, 100).map((e) => <div key={e.row}>Row {e.row}: {e.reason}</div>)}
                 </div>
               </details>
@@ -629,7 +629,7 @@ function Review({ loaded, answers, onBack, onCancel, onDone }: { loaded: Loaded;
         {hasSlashDates ? (
           <Row label="Dates are written" right={
             <Select value={format.dateOrder} onValueChange={(v) => setFormat((f) => ({ ...f, dateOrder: v as ImportFormat["dateOrder"] }))}>
-              <SelectTrigger className="h-8 w-40"><SelectValue /></SelectTrigger>
+              <SelectTrigger className="h-8 w-40" aria-label="Dates are written"><SelectValue /></SelectTrigger>
               <SelectContent><SelectItem value="dmy">Day first (31/12)</SelectItem><SelectItem value="mdy">Month first (12/31)</SelectItem></SelectContent>
             </Select>
           } />
@@ -637,7 +637,7 @@ function Review({ loaded, answers, onBack, onCancel, onDone }: { loaded: Loaded;
         {hasCommas ? (
           <Row label="Amounts are written" right={
             <Select value={format.decimal} onValueChange={(v) => setFormat((f) => ({ ...f, decimal: v as ImportFormat["decimal"] }))}>
-              <SelectTrigger className="h-8 w-40"><SelectValue /></SelectTrigger>
+              <SelectTrigger className="h-8 w-40" aria-label="Amounts are written"><SelectValue /></SelectTrigger>
               <SelectContent><SelectItem value=".">1,234.50</SelectItem><SelectItem value=",">1.234,50</SelectItem></SelectContent>
             </Select>
           } />
@@ -650,7 +650,7 @@ function Review({ loaded, answers, onBack, onCancel, onDone }: { loaded: Loaded;
           </label>
         ) : null}
         {/* On a phone a row is two lines (date, status, method, amount and type; then category and note), so the amount is never off to the side. From md up it is a table. */}
-        <div className="overflow-x-auto max-h-96">
+        <div className="overflow-x-auto overscroll-contain max-h-96">
           <table className="text-xs w-full max-md:block">
             <thead className="bg-muted sticky top-0 z-10 max-md:hidden">
               <tr>{["Date", "", "Payment method", "Category", "Note", "Amount", "Type"].map((h, k) => <th key={k} className="text-left px-2 py-1 font-medium">{h}</th>)}</tr>

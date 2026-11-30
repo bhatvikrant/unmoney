@@ -82,6 +82,22 @@ export default function AccountDetail() {
   const available = data.kind === "card" && row ? creditAvailable(row) : undefined;
   const used = available !== undefined && a.creditLimit ? Math.max(0, Math.min(1, (a.creditLimit - available) / a.creditLimit)) : 0;
   const nameOf = (key: string) => categoryById.get(key)?.name ?? (key === "none" ? "Uncategorised" : accountName(key));
+  // from the Pay dialog's form: its button, or Enter in a field
+  const recordPayment = async () => {
+    if (!pay?.from || !pay.amount || paying) return;
+    // the money's flight takes a second: a second tap in that time would record the payment twice
+    setPaying(true);
+    const amount = toMinor(pay.amount, settings.decimals, LOCALE_DECIMAL);
+    const payable = data.card?.payable ?? 0;
+    // bills drift from the paying account to the card; paying the whole bill rings the bell
+    play("flutter");
+    const flight = flyMoney(payFromRef.current, payToRef.current);
+    try {
+      await Promise.all([payCard({ id: a._id, amount, date: pay.date, fromAccountId: pay.from as Id<"accounts"> }), new Promise((r) => window.setTimeout(r, flight))]);
+      play(payable > 0 && amount >= payable ? "bell" : "ding");
+      setPay(null);
+    } catch (e) { toast.error(e instanceof Error ? e.message : "Failed"); } finally { setPaying(false); }
+  };
   return (
     <>
       <PageHeader back="/payment-methods" title={a.name} right={<><Button variant="ghost" size="icon" aria-label="Edit" onClick={() => nav(`/payment-methods/${a._id}/edit`)}><Pencil className="size-4" /></Button>
@@ -160,7 +176,7 @@ export default function AccountDetail() {
                 const on = cycle?.from === st.from;
                 return (
                   <button key={st.from} type="button" aria-pressed={on} onClick={() => setCycle(on ? null : { from: st.from, to: st.to })}
-                    className={cn("w-full flex items-center gap-3 px-4 py-2.5 border-b last:border-b-0 text-sm text-left hover:bg-accent/40", on && "bg-accent")}>
+                    className={cn("w-full flex items-center gap-3 px-4 py-2.5 border-b last:border-b-0 text-sm text-left hover:bg-accent/40 active:bg-accent", on && "bg-accent")}>
                     <span className="min-w-0 flex-1">
                       <span className="block truncate">{dateLabel(st.from)} – {dateLabel(st.to)}</span>
                       <span className="block truncate text-xs text-muted-foreground">{st.open ? "Open · so far" : st.due ? `Due ${dateLabel(st.due, { year: st.due.slice(0, 4) !== today.slice(0, 4) })}` : "Closed"}{st.payments ? <> · paid <Money amount={st.payments} muted /></> : null}</span>
@@ -174,7 +190,7 @@ export default function AccountDetail() {
         ) : null}
         <div className="mt-4 flex items-center justify-between px-4 py-1 text-xs text-muted-foreground">
           <span>{cycle ? `Transactions · ${dateLabel(cycle.from)} – ${dateLabel(cycle.to)}` : "Transactions"}</span>
-          {cycle ? <button type="button" className="underline underline-offset-4 hover:text-foreground" onClick={() => setCycle(null)}>Show the month</button> : null}
+          {cycle ? <button type="button" className="tap-target underline underline-offset-4 hover:text-foreground" onClick={() => setCycle(null)}>Show the month</button> : null}
         </div>
         <TransactionList txs={cycleTxs ?? data.transactions} emptyText={cycle ? "No transactions in this statement" : "No transactions in this period"} />
       </Page>
@@ -183,28 +199,15 @@ export default function AccountDetail() {
         <DialogContent>
           <DialogHeader><DialogTitle><span ref={payToRef}>Pay {a.name}</span></DialogTitle></DialogHeader>
           {pay ? (
-            <div className="space-y-3">
+            <form id="pay-card-form" className="space-y-3" onSubmit={(e) => { e.preventDefault(); void recordPayment(); }}>
               <div className="space-y-1.5"><Label>Amount ({settings.mainCurrency})</Label><Input inputMode="decimal" value={pay.amount} onChange={(e) => setPay({ ...pay, amount: e.target.value })} /></div>
               <div className="space-y-1.5"><Label>Date</Label><Input type="date" value={pay.date} onChange={(e) => setPay({ ...pay, date: e.target.value })} /></div>
               <div ref={payFromRef} className="space-y-1.5"><Label>Pay from</Label>
                 <Select value={pay.from} onValueChange={(v) => setPay({ ...pay, from: v })}><SelectTrigger className="w-full"><SelectValue placeholder="Pick" /></SelectTrigger><SelectContent>{accounts.filter((x) => x._id !== a._id && x.kind !== "card" && (!x.archivedAt || x._id === pay.from)).map((x) => <SelectItem key={x._id} value={x._id}>{x.name} · {fmt(x.balance)}</SelectItem>)}</SelectContent></Select>
               </div>
-            </div>
+            </form>
           ) : null}
-          <DialogFooter><Button disabled={!pay?.from || !pay?.amount || paying} onClick={async () => {
-            // the money's flight takes a second: a second tap in that time would record the payment twice
-            setPaying(true);
-            const amount = toMinor(pay!.amount, settings.decimals, LOCALE_DECIMAL);
-            const payable = data.card?.payable ?? 0;
-            // bills drift from the paying account to the card; paying the whole bill rings the bell
-            play("flutter");
-            const flight = flyMoney(payFromRef.current, payToRef.current);
-            try {
-              await Promise.all([payCard({ id: a._id, amount, date: pay!.date, fromAccountId: pay!.from as Id<"accounts"> }), new Promise((r) => window.setTimeout(r, flight))]);
-              play(payable > 0 && amount >= payable ? "bell" : "ding");
-              setPay(null);
-            } catch (e) { toast.error(e instanceof Error ? e.message : "Failed"); } finally { setPaying(false); }
-          }}>Record payment</Button></DialogFooter>
+          <DialogFooter><Button type="submit" form="pay-card-form" disabled={!pay?.from || !pay?.amount || paying}>Record payment</Button></DialogFooter>
         </DialogContent>
       </Dialog>
     </>

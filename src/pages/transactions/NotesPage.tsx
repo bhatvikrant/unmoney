@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "react-router";
+import { toast } from "sonner";
 import { useOp, useView } from "@/lib/store";
+import { useOnce } from "@/lib/once";
 import { useUndoableDelete } from "@/lib/undo";
 import { notesRange } from "../../../shared/views";
 import type { Id } from "../../../convex/_generated/dataModel";
@@ -30,6 +32,14 @@ export default function NotesPage() {
   const undoable = useUndoableDelete();
   const confirm = useConfirm();
   const [editing, setEditing] = useState<{ id?: Id<"notes">; date: string; text: string; color: string } | null>(null);
+  const [saving, once] = useOnce();
+  async function save() {
+    if (!editing?.text.trim()) return;
+    try {
+      await upsert({ id: editing.id, date: editing.date, text: editing.text.trim(), color: editing.color });
+      setEditing(null);
+    } catch (e) { toast.error(e instanceof Error ? e.message : "Couldn’t save"); }
+  }
   const swipe = useSwipedRow();
   // From a swiped row or the editor's Delete button: asks first, then Undo in the toast.
   const remove = (id: Id<"notes">) => {
@@ -55,11 +65,11 @@ export default function NotesPage() {
         <div className="bg-card border-y">
           {notes?.slice().sort((a, b) => b.date.localeCompare(a.date)).map((n) => (
             <SwipeToDelete key={n._id} className="border-b last:border-b-0" {...swipe.row(n._id)} onDelete={() => void remove(n._id)}>
-              <button type="button" onClick={() => setEditing({ id: n._id, date: n.date, text: n.text, color: n.color })} className="w-full flex items-start gap-3 px-4 py-3 text-left hover:bg-accent/40">
+              <button type="button" onClick={() => setEditing({ id: n._id, date: n.date, text: n.text, color: n.color })} className="w-full flex items-start gap-3 px-4 py-3 text-left hover:bg-accent/40 active:bg-accent">
                 <span className="mt-1.5 size-2.5 rounded-full shrink-0" style={{ background: n.color }} />
                 <div className="min-w-0">
                   <div className="text-xs text-muted-foreground">{dateLabel(n.date, { weekday: true })}</div>
-                  <div className="text-sm whitespace-pre-wrap">{n.text}</div>
+                  <div className="text-sm whitespace-pre-wrap wrap-anywhere">{n.text}</div>
                 </div>
               </button>
             </SwipeToDelete>
@@ -71,19 +81,21 @@ export default function NotesPage() {
         <DialogContent>
           <DialogHeader><DialogTitle>{editing?.id ? "Edit note" : "New note"}</DialogTitle></DialogHeader>
           {editing ? (
-            <div className="space-y-3">
+            <form id="note-form" className="space-y-3" onSubmit={(e) => { e.preventDefault(); void once(save); }}>
               <Input type="date" aria-label="Date" value={editing.date} onChange={(e) => setEditing({ ...editing, date: e.target.value })} />
-              <Textarea autoFocus aria-label="Note" value={editing.text} onChange={(e) => setEditing({ ...editing, text: e.target.value })} placeholder="What happened today?" className="min-h-24" />
+              <Textarea autoFocus aria-label="Note" value={editing.text} onChange={(e) => setEditing({ ...editing, text: e.target.value })} placeholder="What happened today?" className="min-h-24"
+                // Enter is a new line in a note; with Cmd or Ctrl it saves
+                onKeyDown={(e) => { if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) { e.preventDefault(); e.currentTarget.form?.requestSubmit(); } }} />
               <div className="flex gap-2">
                 {NOTE_COLORS.map((c) => (
-                  <button key={c} type="button" aria-label={`Colour ${c}`} aria-pressed={editing.color === c} onClick={() => setEditing({ ...editing, color: c })} className={cn("size-7 rounded-full border-2", editing.color === c ? "border-foreground" : "border-transparent")} style={{ background: c }} />
+                  <button key={c} type="button" aria-label={`Colour ${c}`} aria-pressed={editing.color === c} onClick={() => setEditing({ ...editing, color: c })} className={cn("tap-target size-7 rounded-full border-2", editing.color === c ? "border-foreground" : "border-transparent")} style={{ background: c }} />
                 ))}
               </div>
-            </div>
+            </form>
           ) : null}
           <DialogFooter>
             {editing?.id ? <Button variant="destructive" onClick={async () => { if (await remove(editing.id!)) setEditing(null); }}>Delete</Button> : null}
-            <Button disabled={!editing?.text.trim()} onClick={async () => { if (!editing) return; await upsert({ id: editing.id, date: editing.date, text: editing.text.trim(), color: editing.color }); setEditing(null); }}>Save</Button>
+            <Button type="submit" form="note-form" disabled={!editing?.text.trim() || saving}>Save</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>

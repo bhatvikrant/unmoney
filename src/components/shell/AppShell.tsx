@@ -70,7 +70,7 @@ export default function AppShell() {
   return (
     <div className="flex min-h-dvh bg-background page-pattern">
       <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:left-2 focus:top-2 focus:z-50 focus:rounded-md focus:bg-background focus:px-3 focus:py-2 focus:text-sm focus:ring-2 focus:ring-ring">Skip to content</a>
-      <aside className="hidden md:flex w-56 shrink-0 flex-col border-r bg-sidebar px-3 py-5 gap-1 sticky top-0 h-dvh self-start">
+      <aside className="hidden md:flex w-56 shrink-0 flex-col border-r bg-sidebar pr-3 pl-[max(0.75rem,env(safe-area-inset-left))] py-5 gap-1 sticky top-0 h-dvh self-start overflow-y-auto overscroll-contain">
         <div className="px-3 pb-4 text-lg font-semibold tracking-tight">UnMoney</div>
         <nav aria-label="Main" className="flex flex-col gap-1">
         {tabs.map((t) => (

@@ -195,7 +195,7 @@ export default function SipsPage() {
         {rows.length ? (
           <Section title="Your SIPs">
             {rows.map((r) => (
-              <button key={r.sip.id} type="button" onClick={() => setOpenId(r.sip.id)} className="flex w-full items-start gap-3 border-b px-4 py-2.5 text-left text-sm last:border-b-0 hover:bg-accent/40">
+              <button key={r.sip.id} type="button" onClick={() => setOpenId(r.sip.id)} className="flex w-full items-start gap-3 border-b px-4 py-2.5 text-left text-sm last:border-b-0 hover:bg-accent/40 active:bg-accent">
                 <DayBlock rhythm={r.sip.rhythm ?? "monthly"} day={r.sip.day ?? (r.entries.length ? usualDay(r.entries.map((t) => parts(t.date).d)) : undefined)} dim={r.status !== "running"} />
                 <div className="min-w-0 flex-1">
                   <div className="flex items-baseline gap-2">
@@ -224,7 +224,7 @@ export default function SipsPage() {
 
 /** How each status reads: as usual, amber when late, red when most likely stopped. */
 const TONE: Record<SipStatus, string> = {
-  running: "text-muted-foreground", late: "text-amber-600 dark:text-amber-400", stale: "text-destructive", cancelled: "text-muted-foreground",
+  running: "text-muted-foreground", late: "text-amber-700 dark:text-amber-400", stale: "text-destructive", cancelled: "text-muted-foreground",
 };
 
 function StatusBadge({ status }: { status: SipStatus }) {

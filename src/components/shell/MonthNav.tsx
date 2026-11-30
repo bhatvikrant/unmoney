@@ -25,7 +25,7 @@ type Props = {
 };
 
 export function MonthNav({ label, onPrev, onNext, onClick, month, onPick, withData, spent }: Props) {
-  const labelCls = "tap-target text-sm font-medium px-3 py-1 rounded-md hover:bg-accent";
+  const labelCls = "tap-target text-sm font-medium px-3 py-1 rounded-md hover:bg-accent active:bg-accent";
   return (
     <div className="flex items-center justify-between px-2 py-1">
       <Button variant="ghost" size="icon" aria-label="Previous" disabled={!onPrev} onClick={onPrev}><ChevronLeft className="size-5" /></Button>
@@ -87,10 +87,10 @@ export function MonthPicker({ month, onPick, withData, spent, children }: { mont
                 title={empty ? "Nothing this month" : undefined}
                 onClick={() => pick(key)}
                 className={cn(
-                  "flex flex-col items-center justify-center gap-0.5 rounded-md text-sm transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:text-muted-foreground/40",
+                  "flex flex-col items-center justify-center gap-0.5 rounded-md text-sm transition-colors hover:bg-accent active:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:text-muted-foreground/40",
                   spent ? "h-14" : "h-11",
                   isNow && "font-medium",
-                  selected ? "bg-primary text-primary-foreground hover:bg-primary/90" : isNow ? "text-primary" : "",
+                  selected ? "bg-primary text-primary-foreground hover:bg-primary/90 active:bg-primary/90" : isNow ? "text-primary" : "",
                 )}
               >
                 <span className="leading-none">{name}</span>

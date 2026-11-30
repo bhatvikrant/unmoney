@@ -26,7 +26,7 @@ export function BudgetBar({ item, label, elapsed, pace, onClick, due = 0, index 
   const warn = !over && ratio > mark + 0.0001;
   const Wrapper = onClick ? "button" : "div";
   return (
-    <Wrapper type={onClick ? "button" : undefined} onClick={onClick} className={cn("w-full text-left px-4 py-3 border-b last:border-b-0", onClick && "hover:bg-accent/40")}>
+    <Wrapper type={onClick ? "button" : undefined} onClick={onClick} className={cn("w-full text-left px-4 py-3 border-b last:border-b-0", onClick && "hover:bg-accent/40 active:bg-accent")}>
       <div className="flex items-end justify-between text-sm mb-1">
         <div>
           <div className="text-xs text-muted-foreground">{label}{item.isOverride ? " · this period" : ""}{item.carry ? <> · <Money amount={item.carry} sign muted /> carried over</> : null}</div>
@@ -39,10 +39,12 @@ export function BudgetBar({ item, label, elapsed, pace, onClick, due = 0, index 
       <div className="relative h-5 rounded bg-muted overflow-hidden" role="progressbar" aria-label={`${label} budget used`}
         aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(ratio * 100)}
         aria-valuetext={`${Math.round(ratio * 100)}% used, ${Math.round(elapsed * 100)}% of the period gone${over ? ", over budget" : warn ? ", ahead of pace" : ""}`}>
-        <div className="flex h-full">
-          <div className={cn("bar-grow-x h-full rounded transition-[width]", over ? "bg-expense" : warn ? "bg-expense/70" : "bg-income")} style={{ width: `${Math.min(100, ratio * 100)}%`, "--i": index } as CSSProperties} />
-          {due > 0 && ratio < 1 ? <div className={cn("h-full", item.spent + due > item.limit ? "bg-expense/35" : "bg-foreground/25")} style={{ width: `${Math.min(100 - ratio * 100, (due / Math.max(1, item.limit)) * 100)}%` }} title="Bills still due" /> : null}
+        {/* The fill is as wide as the track and slid left until only its share shows, so a change of period moves it
+            with a transform: a width would be laid out again on every frame. The wrapper grows it in from the left once. */}
+        <div className="bar-grow-x h-full" style={{ "--i": index } as CSSProperties}>
+          <div className={cn("h-full rounded transition-transform motion-reduce:transition-none", over ? "bg-expense" : warn ? "bg-expense/70" : "bg-income")} style={{ transform: `translateX(${Math.min(100, ratio * 100) - 100}%)` }} />
         </div>
+        {due > 0 && ratio < 1 ? <div className={cn("absolute inset-y-0", item.spent + due > item.limit ? "bg-expense/35" : "bg-foreground/25")} style={{ left: `${ratio * 100}%`, width: `${Math.min(100 - ratio * 100, (due / Math.max(1, item.limit)) * 100)}%` }} title="Bills still due" /> : null}
         <div className="absolute top-0 bottom-0 w-0.5 bg-foreground/70" style={{ left: `${Math.min(100, mark * 100)}%` }} title={pace ? "Usual by today" : "Today"} />
       </div>
       <div className="flex justify-between text-xs mt-1">

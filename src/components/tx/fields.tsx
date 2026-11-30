@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
+import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { useQuery } from "convex/react";
 import { Camera, X } from "lucide-react";
 import { api } from "../../../convex/_generated/api";
@@ -85,7 +85,7 @@ export function PhotoField({ photoIds, onChange, onAmountRead, onPhotos, reading
         </div>
       ))}
       {photoIds.length < 3 ? (
-        <button type="button" disabled={busy} onClick={() => inputRef.current?.click()} className={cn("size-20 rounded-md border border-dashed flex items-center justify-center text-muted-foreground hover:bg-accent", busy && "opacity-50")} aria-label="Add photo">
+        <button type="button" disabled={busy} onClick={() => inputRef.current?.click()} className={cn("size-20 rounded-md border border-dashed flex items-center justify-center text-muted-foreground hover:bg-accent active:bg-accent", busy && "opacity-50")} aria-label="Add photo">
           <Camera className="size-5" />
         </button>
       ) : null}
@@ -103,26 +103,38 @@ export function PhotoField({ photoIds, onChange, onAmountRead, onPhotos, reading
 
 export function TagInput({ tags, onChange, suggestions }: { tags: string[]; onChange: (t: string[]) => void; suggestions?: string[] }) {
   const [draft, setDraft] = useState("");
+  // which suggestion the arrow keys are on; -1 is none
+  const [at, setAt] = useState(-1);
+  const listId = useId();
   const add = (t: string) => {
     const clean = t.trim().replace(/^#/, "");
     if (clean && !tags.includes(clean)) onChange([...tags, clean]);
     setDraft("");
+    setAt(-1);
   };
+  const sug = draft ? (suggestions ?? []).filter((s) => !tags.includes(s) && s.toLowerCase().includes(draft.toLowerCase())).slice(0, 6) : [];
   const onKey = (e: KeyboardEvent<HTMLInputElement>) => {
+    if (e.nativeEvent.isComposing) return;
+    // the suggestions, from the keyboard: the arrows move through them and Enter takes the one they are on
+    if (sug.length && (e.key === "ArrowDown" || e.key === "ArrowUp")) { e.preventDefault(); setAt((i) => (e.key === "ArrowDown" ? (i + 1) % sug.length : (i <= 0 ? sug.length : i) - 1)); return; }
+    if (e.key === "Enter" && sug[at]) { e.preventDefault(); add(sug[at]); return; }
     if (e.key === "Enter" || e.key === "," || e.key === " ") { e.preventDefault(); add(draft); }
     if (e.key === "Backspace" && !draft && tags.length) onChange(tags.slice(0, -1));
   };
-  const sug = (suggestions ?? []).filter((s) => !tags.includes(s) && (!draft || s.toLowerCase().includes(draft.toLowerCase()))).slice(0, 6);
   return (
     <div>
       <div className="flex flex-wrap gap-1 items-center">
         {tags.map((t) => (
           <span key={t} className="inline-flex items-center gap-1 rounded-full bg-muted px-2 py-0.5 text-xs">#{t}<button type="button" aria-label={`Remove ${t}`} className="relative after:absolute after:-inset-2 after:content-['']" onClick={() => onChange(tags.filter((x) => x !== t))}><X className="size-3" /></button></span>
         ))}
-        <input value={draft} onChange={(e) => setDraft(e.target.value)} onKeyDown={onKey} onBlur={() => draft && add(draft)} placeholder={tags.length ? "" : "Add tags"} aria-label="Tags" className="flex-1 min-w-24 rounded-sm bg-transparent outline-none focus-visible:ring-2 focus-visible:ring-ring text-base pointer-fine:text-sm py-1 pointer-coarse:py-2.5" />
+        <input
+          value={draft} onChange={(e) => { setDraft(e.target.value); setAt(-1); }} onKeyDown={onKey} onBlur={() => draft && add(draft)} placeholder={tags.length ? "" : "Add tags"} aria-label="Tags"
+          role="combobox" aria-autocomplete="list" aria-controls={listId} aria-expanded={!!sug.length} aria-activedescendant={sug[at] ? `${listId}-${at}` : undefined}
+          className="flex-1 min-w-24 rounded-sm bg-transparent outline-none focus-visible:ring-2 focus-visible:ring-ring text-base pointer-fine:text-sm py-1 pointer-coarse:py-2.5"
+        />
       </div>
-      {draft && sug.length ? (
-        <div className="flex gap-1 flex-wrap mt-1">{sug.map((s) => <button key={s} type="button" className="text-xs rounded-full border px-2 py-0.5 hover:bg-accent" onMouseDown={(e) => e.preventDefault() /* keep focus, so blur does not add the half-typed draft first */} onClick={() => add(s)}>#{s}</button>)}</div>
+      {sug.length ? (
+        <div id={listId} role="listbox" aria-label="Tags used before" className="flex gap-1 flex-wrap mt-1">{sug.map((s, i) => <button key={s} type="button" id={`${listId}-${i}`} role="option" aria-selected={i === at} tabIndex={-1} className="tap-target text-xs rounded-full border px-2 py-0.5 hover:bg-accent active:bg-accent aria-selected:border-foreground aria-selected:bg-accent" onMouseDown={(e) => e.preventDefault() /* keep focus, so blur does not add the half-typed draft first */} onClick={() => add(s)}>#{s}</button>)}</div>
       ) : null}
     </div>
   );

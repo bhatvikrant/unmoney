@@ -52,6 +52,8 @@
 }
 
 :root {
+    /* what the browser draws itself (scrollbars, date and time pickers) follows the app's theme, not the system's */
+    color-scheme: light;
     --background: oklch(1 0 0);
     --foreground: oklch(0.145 0 0);
     --card: oklch(1 0 0);
@@ -95,6 +97,7 @@
 }
 
 .dark {
+    color-scheme: dark;
     --background: oklch(0.145 0 0);
     --foreground: oklch(0.985 0 0);
     --card: oklch(0.205 0 0);
@@ -317,6 +320,12 @@ body { -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
 /* no link previews or text selection on long-press of app chrome, as in a native app */
 nav, button, [role="button"], a { -webkit-touch-callout: none; }
 nav { user-select: none; }
+/* touch screens: holding a row or a button never starts a text selection (a mouse can still select a row's text to copy it) */
+@media (pointer: coarse) { button, [role="button"] { -webkit-user-select: none; user-select: none; } }
+/* a row inside a swipe-to-delete wrapper fills it edge to edge, and the wrapper clips: draw its focus ring inside */
+[data-swipe-row] :focus-visible { outline-offset: -2px; }
+/* a theme change lands in one step: without this, buttons and switches fade for 150 ms while the page has already changed (lib/theme.ts) */
+.no-transitions, .no-transitions * { transition: none !important; }
 /* the phone tab bar: 3.5rem of tabs + its top border + the home-indicator area of an installed iPhone app */
 :root { --tabbar-h: calc(3.5rem + 1px + env(safe-area-inset-bottom)); }
 @utility safe-bottom { padding-bottom: env(safe-area-inset-bottom); }
@@ -335,6 +344,9 @@ nav { user-select: none; }
 }
 @media (pointer: coarse) {
   [data-sonner-toast] [data-close-button]::after { content: ""; position: absolute; inset: -12px; }
+  /* a toast's action (Undo): 24px tall, answering taps out to 44px */
+  [data-sonner-toast] [data-button] { position: relative; }
+  [data-sonner-toast] [data-button]::after { content: ""; position: absolute; inset: -10px 0; }
 }
 /*
   A row that scrolls sideways fades out at the edge it has more past (tabs, chips), so a cut-off
@@ -360,6 +372,9 @@ nav { user-select: none; }
     --tw-enter-scale: 1; --tw-enter-translate-x: 0; --tw-enter-translate-y: 0; --tw-enter-blur: 0;
     --tw-exit-scale: 1; --tw-exit-translate-x: 0; --tw-exit-translate-y: 0; --tw-exit-blur: 0;
   }
+  /* bottom sheets (vaul) fade instead of sliding up; fadeIn and fadeOut are vaul's own keyframes, and its rules are added after ours */
+  [data-vaul-drawer][data-vaul-snap-points="false"][data-state="open"] { animation-name: fadeIn !important; }
+  [data-vaul-drawer][data-vaul-snap-points="false"][data-state="closed"] { animation-name: fadeOut !important; }
 }
 /* the bar along the top while a screen's code downloads (ScreenLoadingBar in App.tsx) */
 @keyframes screen-loading {
@@ -474,7 +489,8 @@ nav { user-select: none; }
 /* under a mouse: the finished parts lift in the story's order and settle; nothing is taken away */
 .bento-tile[data-wave] [data-part]:not([data-part="draw"], [data-part="ghost"]) { animation: features-lift 0.65s cubic-bezier(0.3, 0, 0.3, 1) calc(var(--at, 0) * 0.3s); }
 @keyframes features-lift { 40% { transform: translate3d(0, -3px, 0); } }
-@media (prefers-reduced-motion: reduce) {
+/* on paper too: a printed page has every part, not only the tiles that were scrolled to */
+@media (prefers-reduced-motion: reduce), print {
   .bento-tile [data-part], .bento-tile [data-typed] { opacity: 1; transform: none; clip-path: none; transition: none; }
   .bento-tile [data-part="ghost"] { opacity: 0; }
   .bento-tile [data-part], .bento-tile [data-caret], .bento-tile [data-press] { animation: none !important; }

@@ -50,6 +50,14 @@ function hexOf(color: string, fallback: string) {
   return "#" + [...c.getImageData(0, 0, 1, 1).data.slice(0, 3)].map((n) => n.toString(16).padStart(2, "0")).join("");
 }
 
+/** The mode last applied on this device, which index.html painted with: for the public pages, shown before the app has its settings. */
+export function savedTheme(): "system" | "light" | "dark" {
+  try {
+    const t = localStorage.getItem("unmoney:theme");
+    return t === "dark" || t === "light" ? t : "system";
+  } catch { return "system"; }
+}
+
 export function applyTheme(theme: "system" | "light" | "dark", accent: string, colorSet: "A" | "B", look: { tint?: string; pattern?: string; corners?: string; trueBlack?: boolean } = {}) {
   const root = document.documentElement;
   const hue = TINTS[look.tint ?? ""]?.hue;
@@ -64,7 +72,13 @@ export function applyTheme(theme: "system" | "light" | "dark", accent: string, c
   if (look.trueBlack) root.dataset.black = "";
   else delete root.dataset.black;
   const dark = theme === "dark" || (theme === "system" && window.matchMedia("(prefers-color-scheme: dark)").matches);
-  root.classList.toggle("dark", dark);
+  if (dark !== root.classList.contains("dark")) {
+    // every colour at once: styles are worked out with transitions off, then transitions come back (.no-transitions in index.css)
+    root.classList.add("no-transitions");
+    root.classList.toggle("dark", dark);
+    void getComputedStyle(root).color;
+    root.classList.remove("no-transitions");
+  }
   // for index.html's first paint, before the app has its settings
   try { localStorage.setItem("unmoney:theme", theme); } catch { /* storage unavailable: the first paint follows the system */ }
   root.dataset.colorset = colorSet;

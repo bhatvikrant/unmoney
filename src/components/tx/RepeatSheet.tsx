@@ -58,7 +58,7 @@ export function RepeatSheet({ open, onOpenChange, value, onChange }: { open: boo
           <div className="space-y-3">
             <div className="space-y-1.5">
               <Label>Number of months</Label>
-              <Input type="number" min={2} max={60} value={count} onChange={(e) => setCount(Number(e.target.value))} />
+              <Input type="number" inputMode="numeric" min={2} max={60} value={count} onChange={(e) => setCount(Number(e.target.value))} />
             </div>
             <p className="text-xs text-muted-foreground">The amount is split evenly across the months, one entry per month starting on this date.</p>
           </div>

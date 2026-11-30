@@ -257,7 +257,7 @@ export default function GmailReviewPage() {
               {(["all", "credit", "debit", "transfer"] as const).filter((k) => k !== "transfer" || counts.transfer).map((k) => (
                 <button key={k} type="button" role="radio" aria-checked={show === k} disabled={k !== "all" && !counts[k]} onClick={() => setShow(k)}
                   className={cn("tap-target flex h-8 shrink-0 items-center gap-1.5 rounded-md border px-3 text-sm transition-colors disabled:opacity-50",
-                    show === k ? "border-primary bg-accent/40 text-foreground" : "text-muted-foreground hover:bg-accent/40")}>
+                    show === k ? "border-primary bg-accent/40 text-foreground" : "text-muted-foreground hover:bg-accent/40 active:bg-accent")}>
                   {SHOW_LABEL[k]}<span className={cn("tabular text-xs", k === "credit" ? "text-income" : k === "debit" ? "text-expense" : "text-muted-foreground")}>{counts[k]}</span>
                 </button>
               ))}
@@ -364,7 +364,7 @@ function ReviewRow({ item, on, focused, onToggle, onOpen, onFocus, onDismiss, on
   return (
     <div className={cn("flex items-start gap-3 border-b px-4 py-2.5 text-sm last:border-b-0", focused && "bg-accent/40")} onMouseEnter={onFocus}>
       <Checkbox className="mt-1" checked={on} disabled={!ready} onCheckedChange={onToggle} aria-label={`Import ${p.note || label}`} />
-      <div role="button" tabIndex={0} className="flex min-w-0 flex-1 cursor-pointer items-start gap-3 pointer-coarse:min-h-11" onClick={onOpen} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); onOpen(); } }}>
+      <div role="button" tabIndex={0} className="flex min-w-0 flex-1 cursor-pointer items-start gap-3 pointer-coarse:min-h-11" onClick={onOpen} onKeyDown={(e) => { if (e.target === e.currentTarget && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); onOpen(); } }}>
         <div className="w-16 shrink-0 text-xs leading-tight text-muted-foreground">
           {/* an unticked row is in the secondary grey throughout (date, note, amount): faded to 60% its small text was under 4.5:1 */}
           <div className={on ? "text-foreground" : undefined}>{dateLabel(p.date)}</div>
