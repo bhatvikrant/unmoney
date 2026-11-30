@@ -395,8 +395,13 @@ function ScrollToTop() {
   useLayoutEffect(() => {
     keyRef.current = key;
     const section = splitSectionOf(prev.current);
+    const moved = prev.current !== pathname;
     prev.current = pathname;
     if (wide.current && section && section === splitSectionOf(pathname)) return;
+    // The keyboard and a screen reader go to the new page too (the link that was pressed is gone, or is in the
+    // menu), unless something on the page already took focus, such as Search's box.
+    const main = document.getElementById("main");
+    if (moved && main && !main.contains(document.activeElement)) main.focus({ preventScroll: true });
     const target = navType === "POP" ? scrolls.current[key] ?? 0 : 0;
     window.scrollTo(0, target);
     if (!target) return;

@@ -6,7 +6,7 @@ import { useOnce } from "@/lib/once";
 import type { Doc, Id } from "../../../convex/_generated/dataModel";
 import { useOp, useStore, useView } from "@/lib/store";
 import { bookmarksList, draftGet, draftMatches, draftsOpen, noteSuggestions, recentCategories, txGet, txTags, type TxDetail } from "../../../shared/views";
-import { useAction, useMutation, useQuery } from "convex/react";
+import { useAction, useQuery } from "convex/react";
 import { ConvexError } from "convex/values";
 import { api } from "../../../convex/_generated/api";
 import { senderAddress } from "../../../shared/gmail/mail";
@@ -20,7 +20,6 @@ import { RECEIPT_MAX_BYTES, RECEIPT_MAX_EDGE, isReceiptMediaType } from "../../.
 import { QUICK_MAX_SENTENCE } from "../../../shared/quickAi";
 import { compressImage } from "@/lib/image";
 import { useDictation } from "@/lib/dictation";
-import { setTraceSender, trace } from "@/lib/voiceTrace";
 import { PageHeader, Page } from "@/components/shell/PageHeader";
 import { clearLeaveGuard, setLeaveGuard, useCloseEntry, useLeaveTo, useOpenEntry } from "@/lib/nav";
 import { useColumn } from "@/components/shell/SplitLayout";
@@ -276,6 +275,8 @@ function Editor({ initial, id, existing, draft, panel }: { initial: Form; id?: I
   const [sheet, setSheet] = useState<null | "account" | "to" | "category" | "keypad" | "feeKeypad" | "repeat" | "currency" | "split">(null);
   const [noteFocus, setNoteFocus] = useState(false);
   const [notePicked, setNotePicked] = useState(false);
+  // which suggestion under the note the arrow keys are on; -1 is none
+  const [noteAt, setNoteAt] = useState(-1);
   const [busy, setBusy] = useState(false);
   const [confirm, setConfirm] = useState<null | "delete" | "copy" | "scope">(null);
   // What the user picked in this form; a note suggestion fills in the rest (the default method, no category yet).
@@ -427,21 +428,12 @@ function Editor({ initial, id, existing, draft, panel }: { initial: Form; id?: I
   const [filling, setFilling] = useState(false);
   // What "Fill in" does is spelled out in full until it has been used once on this device; after that, one line says where the sentence goes.
   const [quickUsed] = useState(() => { try { return !!localStorage.getItem(QUICK_USED_KEY); } catch { return false; } });
-  // temporary: the steps of a voice entry go to the server's log (lib/voiceTrace.ts)
-  const voiceTrace = useMutation(api.usage.voiceTrace);
-  useEffect(() => {
-    setTraceSender((trail) => void voiceTrace({ trail }).catch(() => {}));
-    trace("form-shown");
-    return () => trace("form-gone");
-  }, [voiceTrace]);
   async function fillFromSentence(text = sentence) {
-    trace(`fill:${filling ? "busy" : !text.trim() ? "empty" : !navigator.onLine ? "offline" : "send"}:${text.length}`);
     if (filling || !text.trim()) return;
     if (!navigator.onLine) { toast.error("You’re offline. Fill in the entry yourself."); return; }
     setFilling(true);
     try {
       const r = await quickEntry({ sentence: text, today: todayISO() });
-      trace("fill:answered");
       const p = latest.current;
       const patch: Partial<Form> = {};
       const type = r.type ?? p.type;
@@ -471,7 +463,6 @@ function Editor({ initial, id, existing, draft, panel }: { initial: Form; id?: I
       if (r.time && settings.timeInputEnabled) patch.time = r.time;
       if (r.note) patch.note = r.note;
       if (r.description) patch.description = r.description;
-      trace(`fill:fields:${Object.keys(patch).join(",")}`);
       if (!Object.keys(patch).length) { toast.error("Couldn’t make an entry out of that. Fill it in yourself."); return; }
       // a note that was just filled in is not being typed: no list of suggestions under it
       setNotePicked(true);
@@ -482,7 +473,6 @@ function Editor({ initial, id, existing, draft, panel }: { initial: Form; id?: I
       else toast.success("Filled in, apart from the amount", { description: "Add the amount, then check it" });
       try { localStorage.setItem(QUICK_USED_KEY, "1"); } catch { /* no storage: the full text stays */ }
     } catch (e) {
-      trace(`fill:failed:${e instanceof ConvexError ? "told" : String((e as Error)?.message ?? e).slice(0, 80)}`);
       // a sentence meant for the person (the month's limit, not set up), or a dropped connection
       toast.error(e instanceof ConvexError ? String(e.data) : "Couldn’t fill that in. Enter it yourself this time.");
     } finally {
@@ -813,13 +803,30 @@ function Editor({ initial, id, existing, draft, panel }: { initial: Form; id?: I
 
           <Field label="Note">
             <div className="flex-1 relative">
-              <Input aria-label="Note" value={f.note} onChange={(e) => { setNotePicked(false); set("note", e.target.value); }} onFocus={() => { setNotePicked(false); setNoteFocus(true); }} onBlur={() => setTimeout(() => setNoteFocus(false), 150)} placeholder={f.type === "transfer" ? "Optional" : "Store, payee, item…"} className="h-8" />
+              <Input
+                aria-label="Note" value={f.note} placeholder={f.type === "transfer" ? "Optional" : "Store, payee, item…"} className="h-8"
+                role="combobox" aria-autocomplete="list" aria-controls="note-suggestions" aria-expanded={noteFocus && !!suggestions?.length}
+                aria-activedescendant={noteFocus && suggestions?.[noteAt] ? `note-suggestion-${noteAt}` : undefined}
+                onChange={(e) => { setNotePicked(false); setNoteAt(-1); set("note", e.target.value); }}
+                onFocus={() => { setNotePicked(false); setNoteAt(-1); setNoteFocus(true); }}
+                onBlur={() => setTimeout(() => setNoteFocus(false), 150)}
+                onKeyDown={(e) => {
+                  // the list under the note, from the keyboard: the arrows move through it, Enter takes one, Escape puts it away
+                  const n = noteFocus ? suggestions?.length ?? 0 : 0;
+                  if (!n || e.nativeEvent.isComposing) return;
+                  if (e.key === "ArrowDown" || e.key === "ArrowUp") { e.preventDefault(); setNoteAt((i) => (e.key === "ArrowDown" ? (i + 1) % n : (i <= 0 ? n : i) - 1)); }
+                  else if (e.key === "Enter" && suggestions?.[noteAt]) { e.preventDefault(); document.getElementById(`note-suggestion-${noteAt}`)?.click(); }
+                  else if (e.key === "Escape") { e.preventDefault(); setNotePicked(true); }
+                }}
+              />
               {noteFocus && suggestions?.length ? (
-                <div className="absolute z-20 left-0 right-0 top-9 rounded-md border bg-popover shadow-md max-h-56 overflow-y-auto overscroll-contain">
-                  {suggestions.map((s) => (
+                <div id="note-suggestions" role="listbox" aria-label="Notes used before" className="absolute z-20 left-0 right-0 top-9 rounded-md border bg-popover shadow-md max-h-56 overflow-y-auto overscroll-contain">
+                  {suggestions.map((s, i) => (
                     <button
                       key={s.note}
                       type="button"
+                      id={`note-suggestion-${i}`} role="option" aria-selected={i === noteAt} tabIndex={-1}
+                      ref={i === noteAt ? (el) => { el?.scrollIntoView({ block: "nearest" }); } : undefined}
                       onMouseDown={(e) => e.preventDefault()}
                       onClick={() => {
                         setNotePicked(true);
@@ -835,7 +842,7 @@ function Editor({ initial, id, existing, draft, panel }: { initial: Form; id?: I
                           accountId: useAccount ? s.accountId : p.accountId,
                         }));
                       }}
-                      className="w-full text-left px-3 py-2 text-sm hover:bg-accent active:bg-accent flex justify-between gap-2"
+                      className="w-full text-left px-3 py-2 text-sm hover:bg-accent active:bg-accent aria-selected:bg-accent flex justify-between gap-2"
                     >
                       <span className="truncate">{s.note}</span>
                       <span className="text-xs text-muted-foreground truncate">{categoryLabel(s)} · {fmt(s.amount)}</span>
