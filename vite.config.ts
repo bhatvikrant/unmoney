@@ -57,7 +57,7 @@ export default defineConfig({
       // from jsDelivr then anyway, so precaching it would only cost every device a download it may never use.
       // The superadmin dashboard (src/pages/admin, lazy in App.tsx) is fetched when it is opened, never precached onto
       // everyone's device. What only it uses lands in its own chunk, named after the page.
-      injectManifest: { globPatterns: ["**/*.{js,css,html,svg,png,ico,woff2}"], globIgnores: ["**/AdminPage-*.js", "**/ocr-*.js"] },
+      injectManifest: { globPatterns: ["**/*.{js,css,html,svg,png,ico,woff2}"], globIgnores: ["**/AdminPage-*.js", "**/ocr-*.js", "og.png"] },
       includeAssets: ["icon.svg", "favicon.ico", "apple-touch-icon-180x180.png"],
       manifest: {
         id: "/",

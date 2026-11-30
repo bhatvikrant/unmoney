@@ -97,6 +97,8 @@ export default function SearchPage() {
   async function ask() {
     const question = q.trim();
     const plain = (why: string) => setAiNote(`${why.replace(/\.?$/, ".")} Showing matches for the typed text.`);
+    // what it says back, and the filters it sets, are at the top of the page
+    window.scrollTo(0, 0);
     if (!navigator.onLine) return plain("You’re offline");
     setAsking(true);
     asked.current = question;
@@ -138,29 +140,34 @@ export default function SearchPage() {
           <div className="flex gap-2">
             <Input autoFocus enterKeyHint="search" aria-label="Search notes, tags, categories, payment methods" placeholder="Search notes, tags, categories, payment methods" value={q} onChange={(e) => setQ(e.target.value)} />
             {user?.ai ? <Button variant="outline" className="shrink-0 pointer-coarse:h-11" disabled={!q.trim() || asking} onClick={ask}>{asking ? <Loader2 className="size-4 animate-spin" /> : <Sparkles className="size-4" />}Ask AI</Button> : null}
-            <Button variant={showFilters ? "secondary" : "outline"} size="icon" className="pointer-coarse:size-11" aria-label="Filters" onClick={() => setShowFilters(!showFilters)}><SlidersHorizontal className="size-4" /></Button>
+            <Button variant={showFilters ? "secondary" : "outline"} size="icon" className="pointer-coarse:size-11" aria-label="Filters" aria-expanded={showFilters} onClick={() => { setShowFilters(!showFilters); window.scrollTo(0, 0); }}><SlidersHorizontal className="size-4" /></Button>
           </div>
-          {user?.ai ? (
-            <p role="status" className="text-xs text-muted-foreground">
-              {aiNote || <>Ask AI turns a question into filters. It sends what you typed and the names of your categories, payment methods and tags to Anthropic’s Claude. <AiHow feature="search" /></>}
-            </p>
-          ) : null}
-          {showFilters ? (
-            <div className="grid grid-cols-2 gap-2 text-sm">
-              <Input type="date" value={from} onChange={(e) => setFrom(e.target.value)} aria-label="From" />
-              <Input type="date" value={to} onChange={(e) => setTo(e.target.value)} aria-label="To" />
-              <Select value={type} onValueChange={(v) => setType(v as typeof type)}><SelectTrigger aria-label="Type"><SelectValue placeholder="Type" /></SelectTrigger><SelectContent><SelectItem value="any">Any type</SelectItem><SelectItem value="income">Income</SelectItem><SelectItem value="expense">Expense</SelectItem><SelectItem value="transfer">Transfer</SelectItem></SelectContent></Select>
-              <Select value={account} onValueChange={setAccount}><SelectTrigger aria-label="Payment method"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="any">Any payment method</SelectItem>{several(account, "payment methods")}{accounts.map((a) => <SelectItem key={a._id} value={a._id}>{a.name}</SelectItem>)}</SelectContent></Select>
-              <Select value={category} onValueChange={setCategory}><SelectTrigger aria-label="Category"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="any">Any category</SelectItem>{several(category, "categories")}{categories.filter((c) => !c.deletedAt).map((c) => <SelectItem key={c._id} value={c._id}>{c.parentId ? "  ↳ " : ""}{c.name}{c.parentId ? "" : ` (${c.type})`}</SelectItem>)}</SelectContent></Select>
-              <Select value={tag} onValueChange={setTag}><SelectTrigger aria-label="Tag"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="any">Any tag</SelectItem>{tags.map((t) => <SelectItem key={t.tag} value={t.tag}>#{t.tag} ({t.count})</SelectItem>)}</SelectContent></Select>
-              <Input type="number" inputMode="decimal" min="0" step="any" placeholder="Amount from" value={min} onChange={(e) => setMin(e.target.value)} aria-label="Smallest amount" />
-              <Input type="number" inputMode="decimal" min="0" step="any" placeholder="Amount to" value={max} onChange={(e) => setMax(e.target.value)} aria-label="Largest amount" />
-            </div>
-          ) : null}
           {results ? <div className="text-xs text-muted-foreground flex gap-3"><span>{results.length} {results.length === 1 ? "result" : "results"}</span><Money amount={totals.income} kind="income" /><Money amount={totals.expense} kind="expense" /></div> : null}
         </div>
       } />
       <Page className={cn(bulk.active && "pb-40")}>
+        {/* under the header, not in it: stuck to the top they left a small phone no room for results once the keyboard was up */}
+        {user?.ai || showFilters ? (
+          <div className="space-y-2 px-3 py-2">
+            {user?.ai ? (
+              <p role="status" className="text-xs text-muted-foreground">
+                {aiNote || <>Ask AI turns a question into filters. It sends what you typed and the names of your categories, payment methods and tags to Anthropic’s Claude. <AiHow feature="search" /></>}
+              </p>
+            ) : null}
+            {showFilters ? (
+              <div className="grid grid-cols-2 gap-2 text-sm">
+                <Input type="date" value={from} onChange={(e) => setFrom(e.target.value)} aria-label="From" />
+                <Input type="date" value={to} onChange={(e) => setTo(e.target.value)} aria-label="To" />
+                <Select value={type} onValueChange={(v) => setType(v as typeof type)}><SelectTrigger aria-label="Type"><SelectValue placeholder="Type" /></SelectTrigger><SelectContent><SelectItem value="any">Any type</SelectItem><SelectItem value="income">Income</SelectItem><SelectItem value="expense">Expense</SelectItem><SelectItem value="transfer">Transfer</SelectItem></SelectContent></Select>
+                <Select value={account} onValueChange={setAccount}><SelectTrigger aria-label="Payment method"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="any">Any payment method</SelectItem>{several(account, "payment methods")}{accounts.map((a) => <SelectItem key={a._id} value={a._id}>{a.name}</SelectItem>)}</SelectContent></Select>
+                <Select value={category} onValueChange={setCategory}><SelectTrigger aria-label="Category"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="any">Any category</SelectItem>{several(category, "categories")}{categories.filter((c) => !c.deletedAt).map((c) => <SelectItem key={c._id} value={c._id}>{c.parentId ? "  ↳ " : ""}{c.name}{c.parentId ? "" : ` (${c.type})`}</SelectItem>)}</SelectContent></Select>
+                <Select value={tag} onValueChange={setTag}><SelectTrigger aria-label="Tag"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="any">Any tag</SelectItem>{tags.map((t) => <SelectItem key={t.tag} value={t.tag}>#{t.tag} ({t.count})</SelectItem>)}</SelectContent></Select>
+                <Input type="number" inputMode="decimal" min="0" step="any" placeholder="Amount from" value={min} onChange={(e) => setMin(e.target.value)} aria-label="Smallest amount" />
+                <Input type="number" inputMode="decimal" min="0" step="any" placeholder="Amount to" value={max} onChange={(e) => setMax(e.target.value)} aria-label="Largest amount" />
+              </div>
+            ) : null}
+          </div>
+        ) : null}
         {!active ? <div className="p-10 text-center text-sm text-muted-foreground">Type to search, or open the filters.{user?.ai ? ` Or type a question, like “food over 500 last month”, and tap Ask AI.` : ""}</div> : null}
         {active && results === undefined ? <div className="p-8 text-center text-sm text-muted-foreground">Searching…</div> : null}
         {answered ? (
