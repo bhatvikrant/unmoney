@@ -1,14 +1,14 @@
 /**
- * The Unfuel link: how a fuel fill-up logged in Unfuel (github.com/bhatvikrant/unfuel) becomes an
+ * The UnFuel link: how a fuel fill-up logged in UnFuel (github.com/bhatvikrant/unfuel) becomes an
  * expense here without anyone typing it twice. The two apps share nothing but the user's Google
- * account, so the user makes a link in More › Unfuel and pastes it into Unfuel, whose server then
+ * account, so the user makes a link in More › UnFuel and pastes it into UnFuel, whose server then
  * posts each fill-up to POST /unfuel/<token> on the Convex site. Only the hash of the token is kept;
  * one link per user, and making a new one turns the old one off.
  *
  * The link says where the entries go (a payment method and an expense category, picked when it is
  * made), because a post carries an amount and a date and nothing about this ledger. Each fill-up is
  * added through the same reducer the app uses (lib/snapshot.ts runOps), so every device sees it like
- * any other entry. Unfuel sends each fill-up's id as `ref`; a `ref` seen before adds nothing, so a
+ * any other entry. UnFuel sends each fill-up's id as `ref`; a `ref` seen before adds nothing, so a
  * retry on its side cannot make a second entry. A leaked link can only add expenses to that one
  * payment method and category; it reads nothing.
  */
@@ -51,7 +51,7 @@ async function checkTarget(ctx: QueryCtx | MutationCtx, userId: Id<"users">, t: 
   }
 }
 
-/** Makes a fresh Unfuel link for the signed-in user and returns it. The token is shown only now. */
+/** Makes a fresh UnFuel link for the signed-in user and returns it. The token is shown only now. */
 export const createLink = action({
   args: target,
   handler: async (ctx, args): Promise<{ url: string; createdAt: number }> => {
@@ -88,7 +88,7 @@ export const linkStatus = query({
   },
 });
 
-/** Change where the link's entries go, without making a new link (Unfuel keeps the one it has). */
+/** Change where the link's entries go, without making a new link (UnFuel keeps the one it has). */
 export const setTarget = mutation({
   args: target,
   handler: async (ctx, where) => {
@@ -120,7 +120,7 @@ export const linkForToken = internalQuery({
 type Added = { ok: true; again: boolean } | { ok: false; status: number; error: string };
 
 /**
- * One fill-up from Unfuel, added as an expense. Idempotent by `ref`: the op's id is made from it and
+ * One fill-up from UnFuel, added as an expense. Idempotent by `ref`: the op's id is made from it and
  * recorded in syncOps like any op a device sends, so the same fill-up posted again adds nothing.
  * A refusal is not recorded: once the user has fixed what was wrong (a deleted payment method), the
  * same fill-up can go through.
@@ -153,8 +153,8 @@ export const addEntry = internalMutation({
         amount, note: a.note, description: a.description, tags: [], photoIds: [],
       },
     }]);
-    // the payment method or category the link names is gone: said in words, for Unfuel to show
-    if (outcome.status === "rejected") return { ok: false, status: 422, error: `UnMoney could not add it: ${outcome.error}. Check where Unfuel's entries go, under More › Unfuel.` };
+    // the payment method or category the link names is gone: said in words, for UnFuel to show
+    if (outcome.status === "rejected") return { ok: false, status: 422, error: `UnMoney could not add it: ${outcome.error}. Check where UnFuel's entries go, under More › UnFuel.` };
     await ctx.db.insert("syncOps", { userId, opId, kind: "transactions.create", status: "applied", idMap: outcome.idMap });
     await ctx.db.patch(link._id, { received: link.received + 1, lastReceivedAt: Date.now() });
     return { ok: true, again: false };
@@ -171,15 +171,15 @@ function isRealDate(d: string): boolean {
 }
 
 /**
- * POST /unfuel/<token>, from Unfuel's server. The body is JSON:
+ * POST /unfuel/<token>, from UnFuel's server. The body is JSON:
  * `{ v: 1, source: "unfuel", ref, amount: "1000.00", currency: "INR", date: "YYYY-MM-DD", time: "HH:mm" | null, note, description }`.
- * The reply is plain text, one sentence Unfuel can show: 200 added (or already there), 400 a body that
+ * The reply is plain text, one sentence UnFuel can show: 200 added (or already there), 400 a body that
  * is not a fill-up, 401 a link that no longer works, 422 a fill-up this ledger cannot take.
  */
 export const receive = httpAction(async (ctx, req) => {
   const token = new URL(req.url).pathname.split("/").filter(Boolean)[1] ?? "";
   const linkId = token ? await ctx.runQuery(internal.unfuel.linkForToken, { tokenHash: await sha256(token) }) : null;
-  if (!linkId) return text("This UnMoney link no longer works. In UnMoney, open More › Unfuel and copy a new link.", 401);
+  if (!linkId) return text("This UnMoney link no longer works. In UnMoney, open More › UnFuel and copy a new link.", 401);
 
   if (Number(req.headers.get("content-length") ?? 0) > MAX_BYTES) return text("That is too much for one fill-up.", 413);
   let body: Record<string, unknown>;

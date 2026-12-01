@@ -1,7 +1,7 @@
 # Recon map: Money Manager by Realbyte (iOS / Android, rebuilt for web)
 
 Scope: the whole personal-finance core: transactions (income / expense / transfer), accounts by group with card billing cycles, categories with subcategories, budgets, stats, calendar, notes, bookmarks, repeat and installment schedules, search and filter, sub-currencies, photo attachments, passcode, settings, backup/export/import. Everything the paid tier gates (no account limit, PC Manager style desktop editing, data sync) ships free.
-For: the user's own product ("unmoney"), a web + PWA money manager with no paywall.
+For: the user's own product ("UnMoney"), a web + PWA money manager with no paywall.
 Date: 2026-10-15
 
 ## Sources
