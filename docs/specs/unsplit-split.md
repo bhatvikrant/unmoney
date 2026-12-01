@@ -15,7 +15,7 @@ Both payloads are base64url JSON in the URL **fragment**, which the browser neve
 
 ## 2. What goes over
 
-`src/lib/unsplit.ts` builds the handoff from the chosen entries:
+`src/lib/unSplit.ts` builds the handoff from the chosen entries:
 
 - **Only expenses.** Income and transfers have no one to share them with; the dialog says how many were left out.
 - **One entry** goes as it is: its note becomes the description, its description the notes, its amount and date as they are.

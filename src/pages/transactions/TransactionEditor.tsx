@@ -39,7 +39,7 @@ import { Switch } from "@/components/ui/switch";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { DeleteSeriesEntryDialog } from "@/components/tx/DeleteSeriesEntryDialog";
 import { SplitDialog } from "@/components/tx/SplitDialog";
-import { expenseUrl } from "@/lib/unsplit";
+import { expenseUrl } from "@/lib/unSplit";
 import { cn } from "@/lib/utils";
 import { flyMoney } from "@/lib/moneyFlight";
 import { play } from "@/lib/sound";

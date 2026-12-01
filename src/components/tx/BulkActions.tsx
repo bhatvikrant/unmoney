@@ -13,7 +13,7 @@ import type { Draft, Tx } from "@/components/tx/TransactionList";
 import type { BulkSelect } from "@/components/tx/useBulkSelect";
 import { SplitDialog } from "@/components/tx/SplitDialog";
 import { MergeDialog, type MergePair } from "@/components/tx/MergeDialog";
-import { canSplit } from "@/lib/unsplit";
+import { canSplit } from "@/lib/unSplit";
 import { MarkSipSheet, pickOf } from "@/components/tx/MarkSipSheet";
 import { fromGmail } from "../../../shared/sips";
 import { Button } from "@/components/ui/button";

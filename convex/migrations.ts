@@ -37,3 +37,25 @@ export const accountKinds = internalMutation({
     return updated;
   },
 });
+
+/**
+ * The unfuelLinks table was renamed unFuelLinks. Copies each link to the new table and deletes the
+ * old row, a batch at a time, rescheduling itself until the old table is empty. Until it has run, a
+ * link made before the rename shows as off here and answers UnFuel "no longer works"; UnFuel keeps
+ * the fill-up and its button to send it again. A user who made a new link in between keeps that
+ * one: one link per user, and the newer turned the older off.
+ */
+export const unFuelLinks = internalMutation({
+  args: { moved: v.optional(v.number()) },
+  handler: async (ctx, { moved = 0 }): Promise<number> => {
+    const old = await ctx.db.query("unfuelLinks").take(BATCH);
+    for (const { _id, _creationTime, ...link } of old) {
+      const newer = await ctx.db.query("unFuelLinks").withIndex("by_user", (q) => q.eq("userId", link.userId)).first();
+      if (!newer) { await ctx.db.insert("unFuelLinks", link); moved++; }
+      await ctx.db.delete(_id);
+    }
+    if (old.length === BATCH) await ctx.scheduler.runAfter(0, internal.migrations.unFuelLinks, { moved });
+    else console.log(`migrations:unFuelLinks done, ${moved} links moved`);
+    return moved;
+  },
+});

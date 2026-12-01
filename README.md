@@ -45,7 +45,7 @@ Expenses can be handed to [UnSplit](https://github.com/bhatvikrant/unsplit) to s
 
 ## Fill-ups from UnFuel
 
-[UnFuel](https://github.com/bhatvikrant/unfuel) is the fuel log: mileage and cost per kilometre from a photo of the bill and the odometer. More › UnFuel makes a link (and asks which payment method and category fill-ups go to); pasted into UnFuel (More › UnMoney), each fill-up sent from there is added here as an expense, on a button or for every one. UnFuel's server posts to `POST /unfuel/<token>` on the Convex site (`convex/unfuel.ts`), and the expense is added through the same reducer the app uses, once per fill-up. See [docs/specs/unfuel-link.md](docs/specs/unfuel-link.md). Set `VITE_UNFUEL_URL` to point the page's link at a local UnFuel.
+[UnFuel](https://github.com/bhatvikrant/unfuel) is the fuel log: mileage and cost per kilometre from a photo of the bill and the odometer. More › UnFuel makes a link (and asks which payment method and category fill-ups go to); pasted into UnFuel (More › UnMoney), each fill-up sent from there is added here as an expense, on a button or for every one. UnFuel's server posts to `POST /unfuel/<token>` on the Convex site (`convex/unFuel.ts`), and the expense is added through the same reducer the app uses, once per fill-up. See [docs/specs/unfuel-link.md](docs/specs/unfuel-link.md). Set `VITE_UNFUEL_URL` to point the page's link at a local UnFuel.
 
 ## Deploy
 

@@ -31,7 +31,7 @@ import type * as recapAi from "../recapAi.js";
 import type * as repeats from "../repeats.js";
 import type * as seed from "../seed.js";
 import type * as sync from "../sync.js";
-import type * as unfuel from "../unfuel.js";
+import type * as unFuel from "../unFuel.js";
 import type * as usage from "../usage.js";
 
 import type {
@@ -64,7 +64,7 @@ declare const fullApi: ApiFromModules<{
   repeats: typeof repeats;
   seed: typeof seed;
   sync: typeof sync;
-  unfuel: typeof unfuel;
+  unFuel: typeof unFuel;
   usage: typeof usage;
 }>;
 

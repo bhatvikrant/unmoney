@@ -13,7 +13,7 @@ The two apps share nothing but the user's Google account: separate Convex deploy
 More › UnFuel (`src/pages/settings/UnFuelSettings.tsx`, `/settings/unfuel`):
 
 - The user picks **where fill-ups go**: a payment method and an expense category (with a subcategory if they like). A post carries an amount and a date and nothing about this ledger, so this is asked once, here.
-- **Copy UnFuel link** makes `https://<deployment>.convex.site/unfuel/<token>` and shows it once. Only the SHA-256 of the token is stored (`unfuelLinks`). One link per user; a new one turns the old one off; **Turn off link** deletes it.
+- **Copy UnFuel link** makes `https://<deployment>.convex.site/unfuel/<token>` and shows it once. Only the SHA-256 of the token is stored (`unFuelLinks`). One link per user; a new one turns the old one off; **Turn off link** deletes it.
 - Where fill-ups go can be changed later without a new link (`unfuel.setTarget`).
 - The page shows when the link was made, how many fill-ups have come through and when the last did.
 
@@ -21,7 +21,7 @@ A leaked link can add expenses to that one payment method and category. It reads
 
 ## 3. The post
 
-`POST /unfuel/<token>` (`convex/unfuel.ts` `receive`), JSON:
+`POST /unfuel/<token>` (`convex/unFuel.ts` `receive`), JSON:
 
 ```json
 { "v": 1, "source": "unfuel", "ref": "<UnFuel's fill-up id>", "amount": "1000.00", "currency": "INR",
@@ -60,5 +60,5 @@ The reply is one plain sentence UnFuel shows to the rider:
 
 ## 6. Checked
 
-- `convex/unfuel.test.ts` here posts what UnFuel's `convex/app.test.ts` asserts it sends.
+- `convex/unFuel.test.ts` here posts what UnFuel's `convex/app.test.ts` asserts it sends.
 - By hand on 2026-11-27, both apps on local backends: a link made on this page and pasted into UnFuel; a fill-up sent with UnFuel's button and another sent on its own with "Send every fill-up" on both arrived as expenses with the right date, amount, note and description; a repeated post added nothing; with the link turned off, UnFuel showed this app's sentence and a Try again button.

@@ -12,7 +12,7 @@ import { compressImage } from "@/lib/image";
 import { isTmpId } from "../../../shared/ops";
 import { RECEIPT_MAX_BYTES, RECEIPT_MAX_EDGE, isReceiptMediaType } from "../../../shared/receiptAi";
 import { itemLabel, sharesText, splitShares, type Bill } from "../../../shared/billSplit";
-import { buildHandoff, canSplit, handoffUrl, withBill } from "@/lib/unsplit";
+import { buildHandoff, canSplit, handoffUrl, withBill } from "@/lib/unSplit";
 import type { Tx } from "@/components/tx/TransactionList";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -24,7 +24,7 @@ const ME = "Me";
 
 /**
  * What happens next, before leaving for UnSplit: the chosen entries go there as one expense (a line
- * each when there are several), and the browser comes back here once it is saved (src/lib/unsplit.ts).
+ * each when there are several), and the browser comes back here once it is saved (src/lib/unSplit.ts).
  * One entry with a photo can first have its bill read by Claude and split by who had what
  * (shared/billSplit.ts); without that, or when the read fails, the entry goes over whole as before.
  */
