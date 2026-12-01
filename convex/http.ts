@@ -2,7 +2,7 @@ import { httpRouter } from "convex/server";
 import { httpAction } from "./_generated/server";
 import { auth } from "./auth";
 import { receive } from "./imports";
-import { receive as receiveFillUp } from "./unfuel";
+import { receive as receiveFillUp } from "./unFuel";
 import { callback as gmailCallback } from "./gmail";
 
 const http = httpRouter();
@@ -12,7 +12,7 @@ auth.addHttpRoutes(http);
 // The iPhone "Send to UnMoney" shortcut posts Money Manager exports here (see imports.ts).
 http.route({ pathPrefix: "/import/", method: "POST", handler: receive });
 
-// UnFuel's server posts each fuel fill-up here, to become an expense (see unfuel.ts).
+// UnFuel's server posts each fuel fill-up here, to become an expense (see unFuel.ts).
 http.route({ pathPrefix: "/unfuel/", method: "POST", handler: receiveFillUp });
 
 // Google sends the user back here after the Gmail consent screen (see gmail.ts).

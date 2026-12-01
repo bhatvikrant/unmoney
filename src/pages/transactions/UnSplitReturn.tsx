@@ -3,11 +3,11 @@ import { useLocation, useNavigate } from "react-router";
 import { toast } from "sonner";
 import type { Id } from "../../../convex/_generated/dataModel";
 import { useOp, useView } from "@/lib/store";
-import { expenseUrl, parseReturn } from "@/lib/unsplit";
+import { expenseUrl, parseReturn } from "@/lib/unSplit";
 
 /**
  * Where UnSplit sends the browser back once the expense made from UnMoney's entries is saved
- * (src/lib/unsplit.ts): the entries get their link to it, and the first of them opens.
+ * (src/lib/unSplit.ts): the entries get their link to it, and the first of them opens.
  */
 export default function UnSplitReturn() {
   const { hash } = useLocation();

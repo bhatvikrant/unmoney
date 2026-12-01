@@ -59,7 +59,7 @@ export const createLink = action({
     if (!userId) throw new Error("Not signed in");
     const token = newToken();
     const createdAt = Date.now();
-    await ctx.runMutation(internal.unfuel.storeLink, { userId, tokenHash: await sha256(token), createdAt, ...args });
+    await ctx.runMutation(internal.unFuel.storeLink, { userId, tokenHash: await sha256(token), createdAt, ...args });
     return { url: `${process.env.CONVEX_SITE_URL}/unfuel/${token}`, createdAt };
   },
 });
@@ -70,9 +70,9 @@ export const storeLink = internalMutation({
     // an action's token outlives a deleted account: no link for one that is gone
     if (!(await ctx.db.get(userId))) throw new Error("Not signed in");
     await checkTarget(ctx, userId, where);
-    const old = await ctx.db.query("unfuelLinks").withIndex("by_user", (q) => q.eq("userId", userId)).collect();
+    const old = await ctx.db.query("unFuelLinks").withIndex("by_user", (q) => q.eq("userId", userId)).collect();
     for (const o of old) await ctx.db.delete(o._id);
-    await ctx.db.insert("unfuelLinks", { userId, tokenHash, createdAt, ...where, received: 0 });
+    await ctx.db.insert("unFuelLinks", { userId, tokenHash, createdAt, ...where, received: 0 });
   },
 });
 
@@ -82,7 +82,7 @@ export const linkStatus = query({
   handler: async (ctx) => {
     const userId = await getAuthUserId(ctx);
     if (!userId) return null;
-    const link = await ctx.db.query("unfuelLinks").withIndex("by_user", (q) => q.eq("userId", userId)).first();
+    const link = await ctx.db.query("unFuelLinks").withIndex("by_user", (q) => q.eq("userId", userId)).first();
     if (!link) return null;
     return { createdAt: link.createdAt, accountId: link.accountId, categoryId: link.categoryId, subcategoryId: link.subcategoryId, received: link.received, lastReceivedAt: link.lastReceivedAt };
   },
@@ -93,7 +93,7 @@ export const setTarget = mutation({
   args: target,
   handler: async (ctx, where) => {
     const userId = await requireUser(ctx);
-    const link = await ctx.db.query("unfuelLinks").withIndex("by_user", (q) => q.eq("userId", userId)).first();
+    const link = await ctx.db.query("unFuelLinks").withIndex("by_user", (q) => q.eq("userId", userId)).first();
     if (!link) throw new Error("Make a link first");
     await checkTarget(ctx, userId, where);
     await ctx.db.patch(link._id, { accountId: where.accountId, categoryId: where.categoryId, subcategoryId: where.subcategoryId });
@@ -104,7 +104,7 @@ export const revokeLink = mutation({
   args: {},
   handler: async (ctx) => {
     const userId = await requireUser(ctx);
-    const links = await ctx.db.query("unfuelLinks").withIndex("by_user", (q) => q.eq("userId", userId)).collect();
+    const links = await ctx.db.query("unFuelLinks").withIndex("by_user", (q) => q.eq("userId", userId)).collect();
     for (const l of links) await ctx.db.delete(l._id);
   },
 });
@@ -112,7 +112,7 @@ export const revokeLink = mutation({
 export const linkForToken = internalQuery({
   args: { tokenHash: v.string() },
   handler: async (ctx, { tokenHash }) => {
-    const link = await ctx.db.query("unfuelLinks").withIndex("by_hash", (q) => q.eq("tokenHash", tokenHash)).unique();
+    const link = await ctx.db.query("unFuelLinks").withIndex("by_hash", (q) => q.eq("tokenHash", tokenHash)).unique();
     return link?._id ?? null;
   },
 });
@@ -127,7 +127,7 @@ type Added = { ok: true; again: boolean } | { ok: false; status: number; error: 
  */
 export const addEntry = internalMutation({
   args: {
-    linkId: v.id("unfuelLinks"), ref: v.string(), amount: v.string(), currency: v.string(), date: v.string(), time: v.optional(v.string()),
+    linkId: v.id("unFuelLinks"), ref: v.string(), amount: v.string(), currency: v.string(), date: v.string(), time: v.optional(v.string()),
     note: v.string(), description: v.optional(v.string()),
   },
   handler: async (ctx, a): Promise<Added> => {
@@ -178,7 +178,7 @@ function isRealDate(d: string): boolean {
  */
 export const receive = httpAction(async (ctx, req) => {
   const token = new URL(req.url).pathname.split("/").filter(Boolean)[1] ?? "";
-  const linkId = token ? await ctx.runQuery(internal.unfuel.linkForToken, { tokenHash: await sha256(token) }) : null;
+  const linkId = token ? await ctx.runQuery(internal.unFuel.linkForToken, { tokenHash: await sha256(token) }) : null;
   if (!linkId) return text("This UnMoney link no longer works. In UnMoney, open More › UnFuel and copy a new link.", 401);
 
   if (Number(req.headers.get("content-length") ?? 0) > MAX_BYTES) return text("That is too much for one fill-up.", 413);
@@ -199,7 +199,7 @@ export const receive = httpAction(async (ctx, req) => {
   const time = typeof body.time === "string" && /^([01]\d|2[0-3]):[0-5]\d$/.test(body.time) ? body.time : undefined;
   if (body.v !== 1 || body.source !== "unfuel" || !ref || !amount || !currency || !date) return text("That is not a fill-up.", 400);
 
-  const added: Added = await ctx.runMutation(internal.unfuel.addEntry, {
+  const added: Added = await ctx.runMutation(internal.unFuel.addEntry, {
     linkId, ref, amount, currency, date, time, note: cut(body.note, MAX_NOTE) || "Fuel", description: cut(body.description, MAX_DESCRIPTION) || undefined,
   });
   if (!added.ok) return text(added.error, added.status);

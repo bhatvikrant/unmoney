@@ -1,5 +1,5 @@
 /**
- * More › UnFuel: the link UnFuel posts fuel fill-ups to (convex/unfuel.ts), and where they go. The
+ * More › UnFuel: the link UnFuel posts fuel fill-ups to (convex/unFuel.ts), and where they go. The
  * link is made here, shown once, and pasted into UnFuel (More › UnMoney). From then on a fill-up
  * sent from UnFuel becomes an expense in the payment method and category picked here.
  */
@@ -23,10 +23,10 @@ type Target = { accountId?: Id<"accounts">; categoryId?: Id<"categories">; subca
 
 export default function UnFuelSettings() {
   const { accountById, categoryById } = useApp();
-  const status = useQuery(api.unfuel.linkStatus);
-  const createLink = useAction(api.unfuel.createLink);
-  const setTarget = useMutation(api.unfuel.setTarget);
-  const revoke = useMutation(api.unfuel.revokeLink);
+  const status = useQuery(api.unFuel.linkStatus);
+  const createLink = useAction(api.unFuel.createLink);
+  const setTarget = useMutation(api.unFuel.setTarget);
+  const revoke = useMutation(api.unFuel.revokeLink);
   const confirm = useConfirm();
   // what is picked before there is a link; once there is one, the link's own target is the truth
   const [draft, setDraft] = useState<Target>({});

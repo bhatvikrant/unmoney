@@ -1,7 +1,7 @@
 import { expect, test } from "vitest";
 import type { Id } from "../../convex/_generated/dataModel";
 import { applyOp, emptySnapshot, type Snapshot } from "../../shared/ops";
-import { buildHandoff, decodePayload, encodePayload, expenseUrl, handoffUrl, parseReturn, withBill } from "./unsplit";
+import { buildHandoff, decodePayload, encodePayload, expenseUrl, handoffUrl, parseReturn, withBill } from "./unSplit";
 
 const ctx = { userId: "u" as Id<"users"> };
 let n = 0;
