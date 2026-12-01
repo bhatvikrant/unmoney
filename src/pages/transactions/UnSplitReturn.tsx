@@ -9,7 +9,7 @@ import { expenseUrl, parseReturn } from "@/lib/unsplit";
  * Where UnSplit sends the browser back once the expense made from UnMoney's entries is saved
  * (src/lib/unsplit.ts): the entries get their link to it, and the first of them opens.
  */
-export default function UnsplitReturn() {
+export default function UnSplitReturn() {
   const { hash } = useLocation();
   const nav = useNavigate();
   const view = useView();

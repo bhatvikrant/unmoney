@@ -1,7 +1,7 @@
 /**
- * More › Unfuel: the link Unfuel posts fuel fill-ups to (convex/unfuel.ts), and where they go. The
- * link is made here, shown once, and pasted into Unfuel (More › UnMoney). From then on a fill-up
- * sent from Unfuel becomes an expense in the payment method and category picked here.
+ * More › UnFuel: the link UnFuel posts fuel fill-ups to (convex/unfuel.ts), and where they go. The
+ * link is made here, shown once, and pasted into UnFuel (More › UnMoney). From then on a fill-up
+ * sent from UnFuel becomes an expense in the payment method and category picked here.
  */
 import { useState } from "react";
 import { useAction, useMutation, useQuery } from "convex/react";
@@ -21,7 +21,7 @@ const UNFUEL_URL = ((import.meta.env.VITE_UNFUEL_URL as string | undefined) || "
 
 type Target = { accountId?: Id<"accounts">; categoryId?: Id<"categories">; subcategoryId?: Id<"categories"> };
 
-export default function UnfuelSettings() {
+export default function UnFuelSettings() {
   const { accountById, categoryById } = useApp();
   const status = useQuery(api.unfuel.linkStatus);
   const createLink = useAction(api.unfuel.createLink);
@@ -55,7 +55,7 @@ export default function UnfuelSettings() {
 
   async function copyNewLink() {
     if (!where.accountId || !where.categoryId) return;
-    if (status && !(await confirm({ title: "Make a new link?", description: "The link Unfuel has now stops working until you paste the new one there.", action: "Make a new link", destructive: false }))) return;
+    if (status && !(await confirm({ title: "Make a new link?", description: "The link UnFuel has now stops working until you paste the new one there.", action: "Make a new link", destructive: false }))) return;
     setBusy(true);
     const made = createLink({ accountId: where.accountId, categoryId: where.categoryId, subcategoryId: where.subcategoryId }).then((r) => r.url);
     try {
@@ -78,7 +78,7 @@ export default function UnfuelSettings() {
   }
 
   async function turnOff() {
-    if (!(await confirm({ title: "Turn off the Unfuel link?", description: "Fill-ups sent from Unfuel stop arriving. The entries already here stay.", action: "Turn off" }))) return;
+    if (!(await confirm({ title: "Turn off the UnFuel link?", description: "Fill-ups sent from UnFuel stop arriving. The entries already here stay.", action: "Turn off" }))) return;
     // what was picked stays picked, so turning the link back on is one tap
     if (status) setDraft({ accountId: status.accountId, categoryId: status.categoryId, subcategoryId: status.subcategoryId });
     try {
@@ -93,10 +93,10 @@ export default function UnfuelSettings() {
 
   return (
     <>
-      <PageHeader back="/settings" title="Unfuel" />
+      <PageHeader back="/settings" title="UnFuel" />
       <Page className="pb-10">
         <p className="px-4 pt-4 text-sm text-muted-foreground">
-          <a href={UNFUEL_URL} target="_blank" rel="noreferrer" className="underline underline-offset-4">Unfuel</a> keeps your fuel log: mileage and cost per kilometre from a photo of the bill and the odometer.
+          <a href={UNFUEL_URL} target="_blank" rel="noreferrer" className="underline underline-offset-4">UnFuel</a> keeps your fuel log: mileage and cost per kilometre from a photo of the bill and the odometer.
           With a link from here, each fill-up you send from it is added to UnMoney as an expense, so you never type it twice.
         </p>
 
@@ -104,21 +104,21 @@ export default function UnfuelSettings() {
           <Row label="Payment method" value={account && !account.deletedAt ? account.name : "Pick one"} onClick={() => setPicking("account")} />
           <Row label="Category" value={category && !category.deletedAt ? (sub ? `${category.name} › ${sub.name}` : category.name) : "Pick one"} onClick={() => setPicking("category")} />
         </Section>
-        {broken ? <p className="px-4 pt-2 text-xs text-expense">The payment method or category this link used is gone. Pick another, or fill-ups from Unfuel are refused.</p> : null}
+        {broken ? <p className="px-4 pt-2 text-xs text-expense">The payment method or category this link used is gone. Pick another, or fill-ups from UnFuel are refused.</p> : null}
 
         <Section title="The link">
           <div className="space-y-2 px-4 py-3 text-sm">
             <div className="flex flex-wrap items-center gap-2">
               {/* not while the link’s status is still loading (or offline): a new link then would turn off one that exists, without asking */}
               <Button size="sm" variant="outline" disabled={busy || !ready || status === undefined} onClick={() => void copyNewLink()}>
-                {copied ? <Check className="size-4" /> : <Copy className="size-4" />}{status ? "Copy a new link" : "Copy Unfuel link"}
+                {copied ? <Check className="size-4" /> : <Copy className="size-4" />}{status ? "Copy a new link" : "Copy UnFuel link"}
               </Button>
               {status ? <Button size="sm" variant="ghost" onClick={() => void turnOff()}>Turn off link</Button> : null}
             </div>
             {!ready ? <div className="text-xs text-muted-foreground">Pick a payment method and a category first.</div> : null}
             {link ? (
               <>
-                <Input readOnly value={link} onFocus={(e) => e.currentTarget.select()} className="h-8 text-base pointer-fine:text-xs" aria-label="Unfuel link" />
+                <Input readOnly value={link} onFocus={(e) => e.currentTarget.select()} className="h-8 text-base pointer-fine:text-xs" aria-label="UnFuel link" />
                 <div className="text-xs text-muted-foreground">This is the only time the link is shown. Anyone who has it can add expenses to this payment method, so keep it to yourself.</div>
               </>
             ) : null}
@@ -134,14 +134,14 @@ export default function UnfuelSettings() {
           </div>
         </Section>
 
-        <Section title="In Unfuel">
+        <Section title="In UnFuel">
           <ol className="list-decimal space-y-1.5 py-3 pr-4 pl-9 text-sm">
             <li>Open <b>More › UnMoney</b> and paste the link.</li>
             <li>Turn on <b>Send every fill-up</b> to have each one added here on its own, or leave it off and tap <b>Send to UnMoney</b> on the fill-ups you want.</li>
           </ol>
         </Section>
         <p className="px-4 pt-2 text-xs text-muted-foreground">
-          A fill-up is added once, in your main currency. Changing or deleting it in Unfuel afterwards does not change the entry here, and the other way round.
+          A fill-up is added once, in your main currency. Changing or deleting it in UnFuel afterwards does not change the entry here, and the other way round.
         </p>
       </Page>
 

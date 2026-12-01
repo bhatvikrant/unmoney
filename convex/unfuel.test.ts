@@ -26,7 +26,7 @@ async function setup(currency = "INR") {
   return { t, user, post };
 }
 
-/** What Unfuel's server sends (its convex/unmoney.ts). */
+/** What UnFuel's server sends (its convex/unmoney.ts). */
 const fillUp = (over: Record<string, unknown> = {}) => ({
   v: 1, source: "unfuel", ref: "k971t4mbtx298d31bnmzv6hcns8k17n5", amount: "1000.00", currency: "INR", date: "2026-11-27", time: "18:04",
   note: "Fuel", description: "9.72 L petrol · My vehicle · Indian Oil · Sri Sai Fuel Station", category: "Fuel", ...over,
@@ -49,7 +49,7 @@ test("a fill-up posted to the link becomes an expense where the link says, once"
   // the entry has a change number, so every device's copy picks it up like any other
   expect(entry.rev).toBeGreaterThan(0);
 
-  // Unfuel retries a post whose reply it never got: the same fill-up adds nothing
+  // UnFuel retries a post whose reply it never got: the same fill-up adds nothing
   const again = await post(url, fillUp({ amount: "1200.00" }));
   expect(again.status).toBe(200);
   expect(await again.text()).toBe("Already in UnMoney.");
@@ -159,7 +159,7 @@ test("a deleted payment method refuses the fill-up with what to do; once fixed, 
   await a.as.mutation(api.sync.apply, { ops: [{ id: "del", kind: "accounts.remove", args: { id: a.account._id }, at: 2 }] });
   const res = await post(url, fillUp());
   expect(res.status).toBe(422);
-  expect(await res.text()).toMatch(/could not add it: .*More › Unfuel/);
+  expect(await res.text()).toMatch(/could not add it: .*More › UnFuel/);
   expect(await a.entries()).toEqual([]);
 
   const next = ((await a.as.query(api.sync.table, { table: "accounts" })) as Doc<"accounts">[]).find((x) => !x.deletedAt && x._id !== a.account._id)!;

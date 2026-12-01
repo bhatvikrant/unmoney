@@ -333,7 +333,7 @@ export default defineSchema({
   }).index("by_user_date", ["userId", "date"]).index("by_user_rev", ["userId", "rev"]),
 
   /**
-   * The secret link the iPhone "Send to unmoney" shortcut posts files to. Only a SHA-256 of the
+   * The secret link the iPhone "Send to UnMoney" shortcut posts files to. Only a SHA-256 of the
    * token is kept; one link per user, and making a new one turns the old one off.
    */
   importLinks: defineTable({
@@ -345,7 +345,7 @@ export default defineSchema({
     .index("by_hash", ["tokenHash"]),
 
   /**
-   * The link Unfuel posts fuel fill-ups to (convex/unfuel.ts), and where they go: a fill-up carries an
+   * The link UnFuel posts fuel fill-ups to (convex/unfuel.ts), and where they go: a fill-up carries an
    * amount and a date and nothing about this ledger, so the payment method and category are picked
    * when the link is made. Only the hash of the token is kept; one link per user.
    */

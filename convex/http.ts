@@ -9,10 +9,10 @@ const http = httpRouter();
 
 auth.addHttpRoutes(http);
 
-// The iPhone "Send to unmoney" shortcut posts Money Manager exports here (see imports.ts).
+// The iPhone "Send to UnMoney" shortcut posts Money Manager exports here (see imports.ts).
 http.route({ pathPrefix: "/import/", method: "POST", handler: receive });
 
-// Unfuel's server posts each fuel fill-up here, to become an expense (see unfuel.ts).
+// UnFuel's server posts each fuel fill-up here, to become an expense (see unfuel.ts).
 http.route({ pathPrefix: "/unfuel/", method: "POST", handler: receiveFillUp });
 
 // Google sends the user back here after the Gmail consent screen (see gmail.ts).

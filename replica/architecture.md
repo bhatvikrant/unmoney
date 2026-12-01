@@ -1,4 +1,4 @@
-# Architecture: unmoney (web clone of Money Manager)
+# Architecture: UnMoney (web clone of Money Manager)
 
 Built from `replica/recon.md` and `replica/features.csv`. Date: 2026-10-15.
 

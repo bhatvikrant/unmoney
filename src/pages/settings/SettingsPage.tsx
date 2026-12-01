@@ -104,7 +104,7 @@ export default function SettingsPage() {
           {link(<HardDriveDownload />, "Backup & export", "/settings/backup")}
           {link(<FileInput />, "Import", "/import", { hint: "Money Manager or a bank statement" })}
           {/* with drafts waiting, the row goes straight to them; their page links to the settings */}
-          {link(<Fuel />, "Unfuel", "/settings/unfuel", { value: unfuel === undefined ? undefined : unfuel ? "On" : "Off", hint: "Fuel fill-ups become expenses" })}
+          {link(<Fuel />, "UnFuel", "/settings/unfuel", { value: unfuel === undefined ? undefined : unfuel ? "On" : "Off", hint: "Fuel fill-ups become expenses" })}
           {link(<Mail />, "Gmail", gmail?.connected && gmail.status !== "reauth" && waiting ? "/gmail" : "/settings/gmail", { value: gmailValue, hint: "Turn money mail into entries", under: ["/gmail", "/settings/gmail"] })}
         </Section>
         {isSuperadmin(user?.email) ? (

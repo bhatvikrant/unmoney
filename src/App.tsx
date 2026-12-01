@@ -82,7 +82,7 @@ const RecapsPage = screen(() => import("@/pages/recap/RecapsPage"));
 const SearchPage = screen(() => import("@/pages/transactions/SearchPage"));
 const BookmarksPage = screen(() => import("@/pages/transactions/BookmarksPage"));
 const NotesPage = screen(() => import("@/pages/transactions/NotesPage"));
-const UnsplitReturn = screen(() => import("@/pages/transactions/UnsplitReturn"));
+const UnSplitReturn = screen(() => import("@/pages/transactions/UnSplitReturn"));
 const StatsPage = screen(loadStats);
 const CategoryDetail = screen(() => import("@/pages/stats/CategoryDetail"));
 const BudgetPage = screen(() => import("@/pages/stats/BudgetPage"));
@@ -108,7 +108,7 @@ const TransferExpenseSettings = screen(() => import("@/pages/settings/TransferEx
 const PaymentMethodsSettings = screen(() => import("@/pages/settings/PaymentMethodsSettings"));
 const PreferencesSettings = screen(() => import("@/pages/settings/PreferencesSettings"));
 const GmailSettings = screen(() => import("@/pages/settings/GmailSettings"));
-const UnfuelSettings = screen(() => import("@/pages/settings/UnfuelSettings"));
+const UnFuelSettings = screen(() => import("@/pages/settings/UnFuelSettings"));
 const GmailReviewPage = screen(() => import("@/pages/transactions/GmailReviewPage"));
 const UpcomingPage = screen(() => import("@/pages/transactions/UpcomingPage"));
 const SipsPage = screen(() => import("@/pages/transactions/SipsPage"));
@@ -259,7 +259,7 @@ const SignedIn = memo(function SignedIn({ settings: s, user }: { settings: NonNu
             <Route path="t/:id" element={<TransactionEditor />} />
           </Route>
           {/* back from UnSplit with the expense it made from entries chosen here */}
-          <Route path="unsplit/return" element={<UnsplitReturn />} />
+          <Route path="unsplit/return" element={<UnSplitReturn />} />
           <Route path="recaps" element={<RecapsPage />} />
           <Route path="upcoming" element={<UpcomingPage />} />
           <Route path="sips" element={<SipsPage />} />
@@ -294,7 +294,7 @@ const SignedIn = memo(function SignedIn({ settings: s, user }: { settings: NonNu
             <Route path="payment-methods" element={<PaymentMethodsSettings />} />
             <Route path="preferences" element={<PreferencesSettings />} />
             <Route path="gmail" element={<GmailSettings />} />
-            <Route path="unfuel" element={<UnfuelSettings />} />
+            <Route path="unfuel" element={<UnFuelSettings />} />
           </Route>
           <Route path="import" element={<ImportPage />} />
           <Route path="*" element={<Navigate to="/" replace />} />
