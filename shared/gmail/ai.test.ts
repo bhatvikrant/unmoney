@@ -65,7 +65,7 @@ test("what stays the same between batches is its own block, marked for caching, 
 
 test("the prompt and the schema ask for what the checks read", () => {
   const fields = OUTPUT_SCHEMA.properties.results.items.properties;
-  expect(fields.clutter.enum).toEqual(["mandate", "declined", "emi", "statement"]);
+  expect(fields.clutter.enum).toEqual(["none", "mandate", "declined", "emi", "statement"]);
   expect(fields.summary.description).toContain(String(MAX_SUMMARY));
   expect(SYSTEM_PROMPT).toContain(`at most ${MAX_SUMMARY} characters`);
   for (const kind of fields.clutter.enum) expect(SYSTEM_PROMPT).toContain(`"${kind}"`);
@@ -73,6 +73,32 @@ test("the prompt and the schema ask for what the checks read", () => {
 });
 
 const tx = (id: string, extra: Record<string, unknown> = {}) => ({ id, isTransaction: true, kind: "debit", amount: 500, currency: "INR", date: "2026-10-18", merchant: "Blue Tokai", ...extra });
+
+test("the schema has no optional fields and no unions, or the API calls it too complex", () => {
+  // 15 optional fields made every Gmail read fail with "400 Schema is too complex" (26 Nov to 2 Dec 2026)
+  const items = OUTPUT_SCHEMA.properties.results.items;
+  expect([...items.required].sort()).toEqual(Object.keys(items.properties).sort());
+  for (const field of Object.values(items.properties) as { type: unknown; anyOf?: unknown }[]) {
+    expect(typeof field.type).toBe("string");
+    expect(field.anyOf).toBeUndefined();
+  }
+});
+
+test("an answer with every field filled, empty where nothing applies, reads like one that leaves them out", () => {
+  const mails = [mail("m-1"), mail("m-2")];
+  const { ids } = buildAiInput(mails, { categories, accounts, mainCurrency: "INR" });
+  const blank = { clutter: "none", kind: "none", amount: 0, currency: "", date: "", time: "", merchant: "", bankName: "", last4: "", channel: "none", methodRef: "", categoryRef: "", confidence: "low", summary: "", sameAs: "" };
+  const { reads, dropped, clutter } = validateAiResults([
+    { ...blank, ...tx("m1"), confidence: "high" },
+    { ...blank, id: "m2", isTransaction: false },
+  ], mails, ids, categories);
+  expect(dropped).toBe(0);
+  expect(clutter).toEqual({});
+  expect(reads).toHaveLength(1);
+  expect(reads[0]).toEqual({ mailId: "m-1", parsed: expect.objectContaining({ amount: 500, merchantRaw: "Blue Tokai" }), categoryId: undefined, accountId: undefined, confidence: "high" });
+  expect(reads[0].parsed).toMatchObject({ time: undefined, last4: undefined, bankName: undefined, channel: undefined });
+});
+
 
 test("clutter the model names is counted and never a draft; called a payment as well, it is dropped", () => {
   const mails = [mail("m-1"), mail("m-2"), mail("m-3"), mail("m-4"), mail("m-5")];

@@ -78,7 +78,7 @@ export function aiContent(input: AiInput, reuse: boolean): { type: "text"; text:
 
 export const SYSTEM_PROMPT = `You read a person's emails and pick out completed money movements so they can be added to their expense tracker. You get two JSON blocks: first their currency, categories and payment methods (with short ids), then a batch of emails (with short ids).
 
-For every email, answer with one object. Set isTransaction to false for anything that is not a completed movement of money belonging to this person: OTPs, promotions, statements, reminders, failed or declined payments, balance alerts, newsletters, or mail about someone else's money. Never invent an amount.
+For every email, answer with one object with every field filled in. A field that does not apply is "" for text, 0 for amount, and "none" for clutter, kind and channel. Set isTransaction to false for anything that is not a completed movement of money belonging to this person: OTPs, promotions, statements, reminders, failed or declined payments, balance alerts, newsletters, or mail about someone else's money. Never invent an amount.
 
 Some mail names an amount and is still not a payment. When it is one of these, set isTransaction to false and clutter to its kind:
 - "mandate": an autopay, mandate, standing instruction or subscription set up, changed or cancelled, with no money taken yet.
@@ -92,11 +92,38 @@ When it is a transaction:
 - date as YYYY-MM-DD, the date of the movement if the mail gives one, else the received date.
 - merchant: the shop, service or person on the other side, written the way a person would ("Swiggy", not "SWIGGY*ORDER 8812-BLR"). For a salary, the employer. Short.
 - bankName and last4 when the mail names the bank, card or account; channel if it is clear.
-- methodRef: the id of the payment method the money moved on, only when the mail's bank or last 4 digits match one. Otherwise leave it out.
-- categoryRef: the id of the category that fits best, only among the given ones of the right type (expense for debit and refund, income for credit). Leave it out if none fits.
+- methodRef: the id of the payment method the money moved on, only when the mail's bank or last 4 digits match one. Otherwise "".
+- categoryRef: the id of the category that fits best, only among the given ones of the right type (expense for debit and refund, income for credit). "" if none fits.
 - confidence: "high" when amount, date and merchant are explicit; "medium" when something was inferred; "low" when unsure.
 - summary: what happened, in plain words, on one line of at most ${MAX_SUMMARY} characters ("Card ending 1234 charged for a Zomato order").
-- sameAs: only when another email in this batch, from a different sender, is about the very same payment (a shop's order confirmation and the bank's alert for it): that email's id, on one of the two.`;
+- sameAs: only when another email in this batch, from a different sender, is about the very same payment (a shop's order confirmation and the bank's alert for it): that email's id, on one of the two. Otherwise "".`;
+
+/**
+ * Every field is required, with "", 0 or "none" for one that does not apply. The API compiles the
+ * schema into a grammar, and each optional field roughly doubles part of it: with 15 optional fields
+ * every call came back "400 Schema is too complex" (26 Nov to 2 Dec 2026). Required fields cost a
+ * few output tokens per mail and nothing at compile time. No ["string", "null"] unions either: those
+ * have a limit of their own. validateAiResults reads the empty values as absent.
+ */
+const ITEM_FIELDS = {
+  id: { type: "string" },
+  isTransaction: { type: "boolean" },
+  clutter: { type: "string", enum: ["none", "mandate", "declined", "emi", "statement"] },
+  kind: { type: "string", enum: ["none", "debit", "credit", "cardPayment", "refund"] },
+  amount: { type: "number" },
+  currency: { type: "string" },
+  date: { type: "string" },
+  time: { type: "string" },
+  merchant: { type: "string" },
+  bankName: { type: "string" },
+  last4: { type: "string" },
+  channel: { type: "string", enum: ["none", "upi", "card", "netbanking", "wallet"] },
+  methodRef: { type: "string" },
+  categoryRef: { type: "string" },
+  confidence: { type: "string", enum: ["high", "medium", "low"] },
+  summary: { type: "string", description: `One line, at most ${MAX_SUMMARY} characters.` },
+  sameAs: { type: "string" },
+} as const;
 
 export const OUTPUT_SCHEMA = {
   type: "object",
@@ -108,26 +135,8 @@ export const OUTPUT_SCHEMA = {
       items: {
         type: "object",
         additionalProperties: false,
-        required: ["id", "isTransaction"],
-        properties: {
-          id: { type: "string" },
-          isTransaction: { type: "boolean" },
-          clutter: { type: "string", enum: ["mandate", "declined", "emi", "statement"] },
-          kind: { type: "string", enum: ["debit", "credit", "cardPayment", "refund"] },
-          amount: { type: "number" },
-          currency: { type: "string" },
-          date: { type: "string" },
-          time: { type: "string" },
-          merchant: { type: "string" },
-          bankName: { type: "string" },
-          last4: { type: "string" },
-          channel: { type: "string", enum: ["upi", "card", "netbanking", "wallet"] },
-          methodRef: { type: "string" },
-          categoryRef: { type: "string" },
-          confidence: { type: "string", enum: ["high", "medium", "low"] },
-          summary: { type: "string", description: `One line, at most ${MAX_SUMMARY} characters.` },
-          sameAs: { type: "string" },
-        },
+        required: Object.keys(ITEM_FIELDS) as (keyof typeof ITEM_FIELDS)[],
+        properties: ITEM_FIELDS,
       },
     },
   },
@@ -191,8 +200,9 @@ export function validateAiResults(raw: unknown, mails: Mail[], ids: AiIds, categ
     if (!KINDS.has(kind) || !(amount > 0) || amount > MAX_AMOUNT || !/^[A-Z]{3}$/.test(currency) || !ISO.test(date) || !merchant) { dropped++; continue; }
     if (date < addDays(received, -3) || date > addDays(received, 3)) { dropped++; continue; }
     const type = kind === "debit" || kind === "refund" ? "expense" : kind === "cardPayment" ? undefined : "income";
-    const categoryId = typeof r.categoryRef === "string" ? ids.categories[r.categoryRef] : undefined;
-    const accountId = typeof r.methodRef === "string" ? ids.methods[r.methodRef] : undefined;
+    // "" when the model found none (every field is required: see ITEM_FIELDS)
+    const categoryId = typeof r.categoryRef === "string" && r.categoryRef ? ids.categories[r.categoryRef] : undefined;
+    const accountId = typeof r.methodRef === "string" && r.methodRef ? ids.methods[r.methodRef] : undefined;
     const last4 = typeof r.last4 === "string" && /^\d{4}$/.test(r.last4.trim()) ? r.last4.trim() : undefined;
     const channel = CHANNELS.has(r.channel as Channel) ? (r.channel as Channel) : undefined;
     const time = typeof r.time === "string" && HHMM.test(r.time.trim()) ? r.time.trim() : undefined;
@@ -210,7 +220,7 @@ export function validateAiResults(raw: unknown, mails: Mail[], ids: AiIds, categ
       ...(summary ? { summary } : {}),
     };
     reads.push(read);
-    if (typeof r.sameAs === "string") sameRefs.set(read, r.sameAs);
+    if (typeof r.sameAs === "string" && r.sameAs) sameRefs.set(read, r.sameAs);
   }
   const byMail = new Map(reads.map((r) => [r.mailId, r]));
   for (const [read, ref] of sameRefs) {

@@ -780,7 +780,8 @@ async function askClaude(ctx: ActionCtx, userId: Id<"users">, mails: Mail[], rea
   const client = new Anthropic({ timeout: 90_000, maxRetries: 1 });
   const res = await client.messages.create({
     model: AI_MODEL,
-    max_tokens: 4000,
+    // every field is filled for every mail (shared/gmail/ai.ts ITEM_FIELDS): a batch of 10 ran to ~2.5k tokens with thinking
+    max_tokens: 8000,
     output_config: { effort: AI_EFFORT, format: { type: "json_schema", schema: OUTPUT_SCHEMA as unknown as Record<string, unknown> } },
     system: SYSTEM_PROMPT,
     messages: [{ role: "user", content: aiContent(input, reuse) }],
