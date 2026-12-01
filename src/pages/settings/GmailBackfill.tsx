@@ -56,7 +56,7 @@ export function YearField({ value, onChange }: { value: string; onChange: (v: st
 function Fact({ icon: Icon, children, tone }: { icon: typeof Clock; children: React.ReactNode; tone?: "good" | "warn" }) {
   return (
     <div className="flex items-start gap-2 text-xs">
-      <Icon className={cn("mt-px size-3.5 shrink-0", tone === "good" ? "text-income" : tone === "warn" ? "text-amber-700 dark:text-amber-400" : "text-muted-foreground")} />
+      <Icon className={cn("mt-px size-3.5 shrink-0", tone === "good" ? "text-good" : tone === "warn" ? "text-amber-700 dark:text-amber-400" : "text-muted-foreground")} />
       <span className="text-muted-foreground">{children}</span>
     </div>
   );

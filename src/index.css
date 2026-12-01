@@ -185,6 +185,8 @@
   --color-transfer: var(--transfer);
   /* what a budget still has left: green in both colour sets (over stays the expense colour) */
   --color-budget-left: var(--budget-left); /* the poster image draws it from --chart-3 */
+  /* "this is fine" (a live connection, a finished step): the same green, never the income colour, which is red in colour set B */
+  --color-good: var(--budget-left);
   --shadow-card: var(--shadow-card);
   --shadow-pop: var(--shadow-pop);
 }

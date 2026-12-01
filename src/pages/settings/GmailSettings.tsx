@@ -332,7 +332,7 @@ export default function GmailSettings() {
                 <div className="min-w-0 flex-1">
                   <div className="text-sm">Connected to <span className="font-medium break-all">{s.email}</span></div>
                   <div className="mt-0.5 flex items-center gap-1.5 text-xs text-muted-foreground" aria-live="polite">
-                    <span aria-hidden className={cn("size-1.5 shrink-0 rounded-full", s.status === "ok" ? "bg-income" : s.status === "paused" ? "bg-muted-foreground" : "bg-amber-500")} />
+                    <span aria-hidden className={cn("size-1.5 shrink-0 rounded-full", s.status === "ok" ? "bg-good" : s.status === "paused" ? "bg-muted-foreground" : "bg-amber-500")} />
                     <span>
                       {s.status === "ok" ? "Checks every hour, once a day while you’re away" : s.status === "paused" ? "Paused" : "Needs reconnecting"}
                       {" · "}{s.syncing && !backfilling ? "checking now…" : s.lastSyncAt ? `last checked ${ago(s.lastSyncAt)}` : "not checked yet"}
