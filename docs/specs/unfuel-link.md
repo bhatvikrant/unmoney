@@ -10,7 +10,7 @@ The two apps share nothing but the user's Google account: separate Convex deploy
 
 ## 2. The link
 
-More › UnFuel (`src/pages/settings/UnfuelSettings.tsx`, `/settings/unfuel`):
+More › UnFuel (`src/pages/settings/UnFuelSettings.tsx`, `/settings/unfuel`):
 
 - The user picks **where fill-ups go**: a payment method and an expense category (with a subcategory if they like). A post carries an amount and a date and nothing about this ledger, so this is asked once, here.
 - **Copy UnFuel link** makes `https://<deployment>.convex.site/unfuel/<token>` and shows it once. Only the SHA-256 of the token is stored (`unfuelLinks`). One link per user; a new one turns the old one off; **Turn off link** deletes it.

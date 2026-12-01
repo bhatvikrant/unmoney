@@ -21,7 +21,7 @@ const UNFUEL_URL = ((import.meta.env.VITE_UNFUEL_URL as string | undefined) || "
 
 type Target = { accountId?: Id<"accounts">; categoryId?: Id<"categories">; subcategoryId?: Id<"categories"> };
 
-export default function UnfuelSettings() {
+export default function UnFuelSettings() {
   const { accountById, categoryById } = useApp();
   const status = useQuery(api.unfuel.linkStatus);
   const createLink = useAction(api.unfuel.createLink);
