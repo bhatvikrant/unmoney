@@ -13,8 +13,6 @@ type Props = {
   onPrev?: () => void;
   /** Right arrow. Leave it out when there is nothing later to show: the arrow is then disabled. */
   onNext?: () => void;
-  /** Tapping the label: either open the month picker (when `month` + `onPick` are given) or run this. */
-  onClick?: () => void;
   /** The month the label shows. With `onPick`, tapping the label opens a month picker. */
   month?: MonthKey;
   onPick?: (m: MonthKey) => void;
@@ -24,17 +22,16 @@ type Props = {
   spent?: Map<MonthKey, number>;
 };
 
-export function MonthNav({ label, onPrev, onNext, onClick, month, onPick, withData, spent }: Props) {
-  const labelCls = "tap-target text-sm font-medium px-3 py-1 rounded-md hover:bg-accent active:bg-accent";
+export function MonthNav({ label, onPrev, onNext, month, onPick, withData, spent }: Props) {
   return (
     <div className="flex items-center justify-between px-2 py-1">
       <Button variant="ghost" size="icon" aria-label="Previous" disabled={!onPrev} onClick={onPrev}><ChevronLeft className="size-5" /></Button>
       {month && onPick ? (
         <MonthPicker month={month} onPick={onPick} withData={withData} spent={spent}>
-          <button type="button" className={cn(labelCls, "data-[state=open]:bg-accent")} aria-label={`${label}. Pick a month`}>{label}</button>
+          <button type="button" className="tap-target text-sm font-medium px-3 py-1 rounded-md hover:bg-accent active:bg-accent data-[state=open]:bg-accent" aria-label={`${label}. Pick a month`}>{label}</button>
         </MonthPicker>
       ) : (
-        <button type="button" className={labelCls} onClick={onClick}>{label}</button>
+        <span className="px-3 py-1 text-sm font-medium">{label}</span>
       )}
       <Button variant="ghost" size="icon" aria-label="Next" disabled={!onNext} onClick={onNext}><ChevronRight className="size-5" /></Button>
     </div>

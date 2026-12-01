@@ -20,6 +20,15 @@ export function repeatLabel(r: RepeatChoice): string {
 }
 
 export function RepeatSheet({ open, onOpenChange, value, onChange }: { open: boolean; onOpenChange: (o: boolean) => void; value: RepeatChoice; onChange: (r: RepeatChoice) => void }) {
+  return (
+    <BottomSheet open={open} onOpenChange={onOpenChange} title="Repeat / Installment">
+      <RepeatForm value={value} onChange={(r) => { onChange(r); onOpenChange(false); }} />
+    </BottomSheet>
+  );
+}
+
+/** Mounted only while the sheet is open, so each opening starts from `value` and an unapplied edit is dropped. */
+function RepeatForm({ value, onChange }: { value: RepeatChoice; onChange: (r: RepeatChoice) => void }) {
   const [mode, setMode] = useState<RepeatChoice["kind"]>(value.kind);
   const [freq, setFreq] = useState<"daily" | "weekly" | "biweekly" | "monthly" | "yearly">(value.kind === "repeat" ? value.frequency : "monthly");
   const [end, setEnd] = useState(value.kind === "repeat" ? value.endDate ?? "" : "");
@@ -28,10 +37,8 @@ export function RepeatSheet({ open, onOpenChange, value, onChange }: { open: boo
     if (mode === "none") onChange({ kind: "none" });
     else if (mode === "repeat") onChange({ kind: "repeat", frequency: freq, endDate: end || undefined });
     else onChange({ kind: "installment", count: Math.min(60, Math.max(2, Math.floor(count))) });
-    onOpenChange(false);
   };
   return (
-    <BottomSheet open={open} onOpenChange={onOpenChange} title="Repeat / Installment">
       <div className="px-2 space-y-4">
         <div className="grid grid-cols-3 gap-1.5">
           {(["none", "repeat", "installment"] as const).map((m) => (
@@ -65,6 +72,5 @@ export function RepeatSheet({ open, onOpenChange, value, onChange }: { open: boo
         ) : null}
         <Button className="w-full" onClick={apply}>Apply</Button>
       </div>
-    </BottomSheet>
   );
 }

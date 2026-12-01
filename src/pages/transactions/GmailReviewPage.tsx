@@ -226,7 +226,7 @@ export default function GmailReviewPage() {
   }, !entryOpen);
 
   const row = (i: Item) => (
-    <ReviewRow key={i.draft._id} item={i} on={isOn(i)} focused={cursor === i.draft._id}
+    <ReviewRow key={i.draft._id} item={i} selected={isOn(i)} focused={cursor === i.draft._id}
       onToggle={() => toggle(i)} onOpen={() => openEntry("new", { draft: i.draft._id })} onFocus={() => setCursor(i.draft._id)}
       onDismiss={() => void dismissOne(i.draft)} onSame={i.matched ? () => void sameEntry(i.draft, i.matched!._id) : undefined}
       onMute={() => void mute(i.draft)} unknown={unknownSender(i.draft)} />
@@ -342,8 +342,8 @@ function StillReading({ gmail, onDetails }: { gmail: Status; onDetails: () => vo
   );
 }
 
-function ReviewRow({ item, on, focused, onToggle, onOpen, onFocus, onDismiss, onSame, onMute, unknown }: {
-  item: Item; on: boolean; focused: boolean; onToggle: () => void; onOpen: () => void; onFocus: () => void; onDismiss: () => void; onSame?: () => void;
+function ReviewRow({ item, selected, focused, onToggle, onOpen, onFocus, onDismiss, onSame, onMute, unknown }: {
+  item: Item; selected: boolean; focused: boolean; onToggle: () => void; onOpen: () => void; onFocus: () => void; onDismiss: () => void; onSame?: () => void;
   onMute: () => void;
   /** Read by the AI from a sender not on the allowlist: it starts unticked, and says why. */
   unknown?: boolean;
@@ -363,15 +363,15 @@ function ReviewRow({ item, on, focused, onToggle, onOpen, onFocus, onDismiss, on
   const guess = (what: "method" | "category") => filled.includes(what) && "text-amber-700 dark:text-amber-400";
   return (
     <div className={cn("flex items-start gap-3 border-b px-4 py-2.5 text-sm last:border-b-0", focused && "bg-accent/40")} onMouseEnter={onFocus}>
-      <Checkbox className="mt-1" checked={on} disabled={!ready} onCheckedChange={onToggle} aria-label={`Import ${p.note || label}`} />
+      <Checkbox className="mt-1" checked={selected} disabled={!ready} onCheckedChange={onToggle} aria-label={`Import ${p.note || label}`} />
       <div role="button" tabIndex={0} className="flex min-w-0 flex-1 cursor-pointer items-start gap-3 pointer-coarse:min-h-11" onClick={onOpen} onKeyDown={(e) => { if (e.target === e.currentTarget && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); onOpen(); } }}>
         <div className="w-16 shrink-0 text-xs leading-tight text-muted-foreground">
           {/* an unticked row is in the secondary grey throughout (date, note, amount): faded to 60% its small text was under 4.5:1 */}
-          <div className={on ? "text-foreground" : undefined}>{dateLabel(p.date)}</div>
+          <div className={selected ? "text-foreground" : undefined}>{dateLabel(p.date)}</div>
           <div className={cn("line-clamp-2", guess("category"))}>{label}</div>
         </div>
         <div className="min-w-0 flex-1">
-          <div className="flex items-center gap-1.5"><span className={cn("truncate", !on && "text-muted-foreground")}>{p.note || label}</span>{sip ? <Badge variant="secondary" className="shrink-0 px-1 py-0 text-[10px]" title={`Saves to ${sip.name}`}>SIP</Badge> : null}</div>
+          <div className="flex items-center gap-1.5"><span className={cn("truncate", !selected && "text-muted-foreground")}>{p.note || label}</span>{sip ? <Badge variant="secondary" className="shrink-0 px-1 py-0 text-[10px]" title={`Saves to ${sip.name}`}>SIP</Badge> : null}</div>
           <div className="truncate text-xs text-muted-foreground">
             {domain ? <span title={d.from}>{domain} · </span> : null}
             {method ? <span className={cn(guess("method"))}>{method}</span> : <span className="text-amber-700 dark:text-amber-400">Open it to pick both methods</span>}
@@ -383,7 +383,7 @@ function ReviewRow({ item, on, focused, onToggle, onOpen, onFocus, onDismiss, on
           {matched ? <div className="mt-0.5 truncate text-xs text-muted-foreground">Looks like: {matched.note || categoryLabel(matched) || "an entry"} · {fmt(matched.amount)} · {dateLabel(matched.date)}</div> : null}
         </div>
         <div className="shrink-0 text-right">
-          <EntryMoney type={p.type} amount={p.amount} className={on ? undefined : "text-muted-foreground"} />
+          <EntryMoney type={p.type} amount={p.amount} className={selected ? undefined : "text-muted-foreground"} />
           {d.confidence !== "high" ? <div className="text-[10px] uppercase tracking-wide text-muted-foreground">{d.confidence}</div> : null}
         </div>
       </div>

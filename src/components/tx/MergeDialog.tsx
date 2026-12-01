@@ -12,11 +12,11 @@ import { cn } from "@/lib/utils";
 export type MergePair = { kind: "entries"; a: Tx; b: Tx } | { kind: "link"; tx: Tx; draft: Draft };
 
 /** One way to join them: a card showing the entry as it will be, ticked when picked. */
-function Choice({ label, tx, on, onPick }: { label: string; tx: Tx; on: boolean; onPick: () => void }) {
+function Choice({ label, tx, checked, onPick }: { label: string; tx: Tx; checked: boolean; onPick: () => void }) {
   return (
-    <button type="button" role="radio" aria-checked={on} onClick={onPick}
-      className={cn("w-full overflow-hidden rounded-lg border text-left transition-colors", on ? "border-primary ring-2 ring-primary/30" : "hover:bg-accent/40 active:bg-accent")}>
-      <div className={cn("px-4 pt-2 text-xs font-medium", on ? "text-primary" : "text-muted-foreground")}>{label}</div>
+    <button type="button" role="radio" aria-checked={checked} onClick={onPick}
+      className={cn("w-full overflow-hidden rounded-lg border text-left transition-colors", checked ? "border-primary ring-2 ring-primary/30" : "hover:bg-accent/40 active:bg-accent")}>
+      <div className={cn("px-4 pt-2 text-xs font-medium", checked ? "text-primary" : "text-muted-foreground")}>{label}</div>
       <TransactionRow tx={tx} showDate className="pointer-events-none border-b-0" />
     </button>
   );
@@ -92,7 +92,7 @@ function MergeBody({ pair, onCancel, onDone }: { pair: MergePair; onCancel: () =
       </DialogHeader>
       {/* min-w-0: a long note would otherwise widen the dialog's grid column past its edge */}
       <div role="radiogroup" aria-label={title} className="min-w-0 space-y-2">
-        {choices.map((c) => <Choice key={c.key} label={c.label} tx={c.tx} on={pick === c.key} onPick={() => setPick(c.key)} />)}
+        {choices.map((c) => <Choice key={c.key} label={c.label} tx={c.tx} checked={pick === c.key} onPick={() => setPick(c.key)} />)}
       </div>
       {blocked ? <p className="text-sm text-destructive">{blocked}</p> : null}
       <DialogFooter>
