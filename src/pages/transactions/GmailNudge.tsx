@@ -28,20 +28,20 @@ export function GmailNudge({ from, to }: { from: string; to: string }) {
   }, [view, from, to]);
   const update = useMutation(api.gmail.updateSettings);
   if (status?.connected && status.status === "reauth") {
-    return <Strip warn label="Gmail needs reconnecting" action="Reconnect" onClick={() => nav("/settings/gmail")} />;
+    return <Strip tone="warn" label="Gmail needs reconnecting" action="Reconnect" onClick={() => nav("/settings/gmail")} />;
   }
   // stopped after failing several times in a row (a warning), or paused by the user (a quiet reminder)
   if (status?.connected && status.status === "paused") {
     const resume = () => update({ paused: false }).then(() => toast.success("Gmail checks resumed"), () => toast.error("Could not resume. Try again from Settings › Gmail."));
     return status.lastError
-      ? <Strip warn label={`Gmail checks stopped: ${status.lastError}`} action="Resume" onClick={() => void resume()} />
-      : <Strip muted label="Gmail checks paused" action="Resume" onClick={() => void resume()} />;
+      ? <Strip tone="warn" label={`Gmail checks stopped: ${status.lastError}`} action="Resume" onClick={() => void resume()} />
+      : <Strip tone="muted" label="Gmail checks paused" action="Resume" onClick={() => void resume()} />;
   }
   // reading back to a year, with nothing to review here yet: how far it has got
   const b = status?.backfill;
   if (!here && !matched && b?.state === "running" && status?.status === "ok") {
     const pct = b.total === null ? null : Math.min(99, Math.floor(progressOf(b) * 100));
-    return <Strip muted live label={`Reading Gmail back to ${b.year}${pct !== null ? ` · ${pct}%` : "…"}`} extra={b.found ? `${b.found} found` : undefined} action="Details" onClick={() => nav("/settings/gmail")} />;
+    return <Strip tone="muted" live label={`Reading Gmail back to ${b.year}${pct !== null ? ` · ${pct}%` : "…"}`} extra={b.found ? `${b.found} found` : undefined} action="Details" onClick={() => nav("/settings/gmail")} />;
   }
   if (!here && !matched) return null;
   const label = here ? `${here} ${here === 1 ? "entry" : "entries"} found in Gmail` : `Gmail found ${matched} you may already have`;
@@ -87,7 +87,8 @@ export function useGmailCheckOnFocus() {
  * target. Tinted amber like the other Gmail notices (red when it is a warning, grey when it only
  * reminds), whatever the accent, so it does not read as a day header.
  */
-function Strip({ label, extra, action, warn, muted, live, onClick }: { label: string; extra?: string; action: string; warn?: boolean; muted?: boolean; live?: boolean; onClick: () => void }) {
+function Strip({ label, extra, action, tone, live, onClick }: { label: string; extra?: string; action: string; tone?: "warn" | "muted"; live?: boolean; onClick: () => void }) {
+  const warn = tone === "warn", muted = tone === "muted";
   // the warning's red is mixed into the card colour, not laid over the page: over a tinted page its text fell under 4.5:1
   return (
     <button type="button" onClick={onClick} className={cn("flex w-full items-center gap-2 border-b px-4 py-2 text-left text-xs pointer-coarse:min-h-11", warn ? "bg-[color-mix(in_oklch,var(--destructive)_10%,var(--card))] text-destructive active:bg-destructive/20" : muted ? "bg-muted/40 text-muted-foreground active:bg-muted" : "bg-amber-50 active:bg-amber-100 dark:bg-amber-950/30 dark:active:bg-amber-950/50")}>

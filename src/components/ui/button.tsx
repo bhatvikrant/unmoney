@@ -57,6 +57,8 @@ function Button({
   return (
     <Comp
       data-slot="button"
+      // a bare button inside a form submits it; a Slot child (a link) takes no type
+      type={asChild ? undefined : "button"}
       data-variant={variant}
       data-size={size}
       className={cn(buttonVariants({ variant, size, className }))}

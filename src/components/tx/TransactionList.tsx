@@ -29,10 +29,10 @@ function useBookmarkedIds(): Set<string> {
   return useMemo(() => new Set(bookmarks.flatMap((b) => (b.transactionId ? [b.transactionId as string] : []))), [bookmarks]);
 }
 
-export function TransactionRow({ tx, onClick, onLongPress, selected, onSelect, showDate, bookmarked, open, className }: {
+export function TransactionRow({ tx, onClick, onLongPress, selected, onSelect, showDate, bookmarked, active, className }: {
   tx: Tx; onClick?: () => void; onLongPress?: () => void; selected?: boolean; onSelect?: (v: boolean) => void; showDate?: boolean; bookmarked?: boolean; className?: string;
   /** This entry is open in the panel beside the list. */
-  open?: boolean;
+  active?: boolean;
 }) {
   // Holding a row down starts selection; the click that follows the release must not also open the entry.
   const press = useRef<{ timer: number; fired: boolean }>({ timer: 0, fired: false });
@@ -52,8 +52,8 @@ export function TransactionRow({ tx, onClick, onLongPress, selected, onSelect, s
   const sub = isTransfer ? (tx.note ? route : "") : route;
   const amount = isTransfer ? tx.amount : tx.amount;
   return (
-    <div className={cn("flex items-center gap-3 px-4 py-2.5 border-b last:border-b-0 text-sm", onClick && "cursor-pointer hover:bg-accent/40 active:bg-accent", onLongPress && "select-none [-webkit-touch-callout:none]", selected && "bg-primary/8", open && "bg-accent", className)}
-      aria-current={open || undefined}
+    <div className={cn("flex items-center gap-3 px-4 py-2.5 border-b last:border-b-0 text-sm", onClick && "cursor-pointer hover:bg-accent/40 active:bg-accent", onLongPress && "select-none [-webkit-touch-callout:none]", selected && "bg-primary/8", active && "bg-accent", className)}
+      aria-current={active || undefined}
       role={onClick ? "button" : undefined} tabIndex={onClick ? 0 : undefined}
       onKeyDown={onClick ? (e) => { if (e.target === e.currentTarget && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); onClick(); } } : undefined}
       onClick={() => { if (press.current.fired) { press.current.fired = false; return; } onClick?.(); }} {...pressProps}>
@@ -230,7 +230,7 @@ export function TransactionList({ txs, drafts, upcoming, selectable, selected, o
                   <TransactionRow
                     tx={r.t}
                     onClick={selectable ? () => onToggle?.(r.t._id, !selected?.has(r.t._id)) : () => openEntry(r.t._id)}
-                    open={r.t._id === openId}
+                    active={r.t._id === openId}
                     onLongPress={!selectable && onLongPress ? () => onLongPress(r.t._id) : undefined}
                     selected={selected?.has(r.t._id)}
                     bookmarked={bookmarked.has(r.t._id)}
