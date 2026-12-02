@@ -33,6 +33,20 @@ npx convex env set AUTH_GOOGLE_ID <client id>
 npx convex env set AUTH_GOOGLE_SECRET <client secret>
 ```
 
+### Signing in without Google (local only)
+
+A test cannot drive Google's sign-in, so, as in UnFuel and UnSplit, a local deployment can take an email and a password instead. `convex/auth.ts` adds the provider only when the deployment has `E2E_AUTH=1` and runs on 127.0.0.1, so it cannot be switched on in the cloud, and the sign-in page exposes `window.__e2eSignIn` only in Vite dev builds and builds made with `VITE_E2E_AUTH=1`. [un-testers](https://github.com/bhatvikrant/un-testers) signs its AI testers in this way.
+
+```bash
+npx convex env set E2E_AUTH 1
+```
+
+then, in the browser console on the sign-in page:
+
+```js
+await __e2eSignIn({ email: "you@example.com", password: "any-8-chars", flow: "signUp", name: "You" })
+```
+
 ### Demo data (dev only)
 
 ```bash
