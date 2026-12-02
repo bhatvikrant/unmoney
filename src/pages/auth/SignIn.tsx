@@ -14,6 +14,13 @@ const points = [
   { icon: Lock, label: "Passcode lock" },
 ];
 
+declare global {
+  interface Window {
+    /** Test-only sign-in hook, set in dev and VITE_E2E_AUTH builds. */
+    __e2eSignIn?: (params: Record<string, string>) => Promise<void>;
+  }
+}
+
 /** One strong ease-out for every entrance, so the pieces settle together. */
 const ease: Transition = { duration: 0.6, ease: [0.23, 1, 0.32, 1] };
 
@@ -35,6 +42,14 @@ export default function SignIn() {
     mq.addEventListener("change", h);
     return () => mq.removeEventListener("change", h);
   }, []);
+
+  // Automated testers cannot drive Google's sign-in, so they call this instead; it reaches the
+  // Password provider in convex/auth.ts, which exists only on a local deployment with E2E_AUTH=1.
+  // Production builds compile this out.
+  useEffect(() => {
+    if (!import.meta.env.DEV && !import.meta.env.VITE_E2E_AUTH) return;
+    window.__e2eSignIn = (params) => signIn("password", params).then(() => undefined);
+  }, [signIn]);
 
   async function google() {
     setBusy(true);
