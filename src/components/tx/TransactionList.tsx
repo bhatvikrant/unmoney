@@ -7,6 +7,7 @@ import { useApp } from "@/lib/app";
 import { useView } from "@/lib/store";
 import { kindsOf, sumKinds } from "../../../shared/ledger";
 import { WEEKDAY_SHORT, parts, weekday } from "../../../shared/dates";
+import { happenedAt } from "../../../shared/views";
 import { EntryMoney, Money } from "@/components/shell/Money";
 import { Checkbox } from "@/components/ui/checkbox";
 import { cn } from "@/lib/utils";
@@ -201,8 +202,8 @@ export function TransactionList({ txs, drafts, upcoming, selectable, selected, o
       if (!g) { g = { txs: [], rows: [] }; map.set(date, g); }
       return g;
     };
-    for (const t of txs) { const g = day(t.date); g.txs.push(t); g.rows.push({ kind: "tx", t, at: t._creationTime }); }
-    for (const d of drafts ?? []) day(d.proposal.date).rows.push({ kind: "draft", d, at: d.receivedAt });
+    for (const t of txs) { const g = day(t.date); g.txs.push(t); g.rows.push({ kind: "tx", t, at: happenedAt(t.date, t.time, t._creationTime) }); }
+    for (const d of drafts ?? []) day(d.proposal.date).rows.push({ kind: "draft", d, at: happenedAt(d.proposal.date, d.proposal.time, d.receivedAt) });
     for (const g of map.values()) g.rows.sort((a, b) => b.at - a.at);
     for (const o of upcoming ?? []) day(o.date).rows.push({ kind: "upcoming", o, at: 0 });
     return [...map.entries()].sort((a, b) => b[0].localeCompare(a[0]));

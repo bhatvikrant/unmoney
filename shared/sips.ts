@@ -9,6 +9,7 @@ import type { Doc, Id } from "../convex/_generated/dataModel";
 import type { Snapshot } from "./ops";
 import { addDays, addMonths, clampDay, diffDays, make, parts } from "./dates";
 import { normNote } from "./categoryLint";
+import { byDateDesc } from "./views";
 
 /**
  * A note as SIPs match it: normalised, with every run of digits the same, so a bank's
@@ -616,7 +617,7 @@ export function sipsList(snap: Snapshot, from: string, to: string, today: string
     else by.set(t.sipId!, [t]);
   }
   return sipsOf(snap).map((sip): SipRow => {
-    const entries = (by.get(sip.id) ?? []).sort((a, b) => b.date.localeCompare(a.date) || b._creationTime - a._creationTime);
+    const entries = (by.get(sip.id) ?? []).sort(byDateDesc);
     const total = entries.reduce((s, t) => s + t.amount, 0);
     const inRange = entries.reduce((s, t) => s + (t.date >= from && t.date <= to ? t.amount : 0), 0);
     const rhythm = sip.rhythm ?? "monthly";
