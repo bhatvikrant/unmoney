@@ -111,12 +111,12 @@ const FEATURES: Record<AiFeature, Feature> = {
   recap: {
     lead: "What stood out.", rest: "What marked a month or a year, as cards in its recap, and budgets to try.",
     Picture: RecapPicture,
-    steps: ["Open a month’s or year’s recap", "Tap Get insights", "See the cards, try a budget"],
+    steps: ["Open a month’s or year’s recap", "AI writes what stood out", "See the cards, try a budget"],
     sent: ["Totals spent and received", "The five months before, or two years", "Your ten largest categories", "Budgets, and whether they held", "Your five most-logged notes", "What stood out, with the notes and amounts of the few largest entries behind it"],
     kept: { icon: Calculator, lead: "The figures are UnMoney’s own.", rest: "UnMoney finds what stands out and draws the charts; Claude picks and words it. No date, account or photo is sent." },
     stat: { lead: "Only your top", value: "10", label: "expense categories go out, by name and total" },
     where: "A month’s or year’s recap",
-    limit: `${num(RECAP_MONTHLY_CAP)} runs a month. An answer is kept with the recap, so opening it again sends nothing. After your first Get insights on a device, a recap that has just finished gets its insights when you open it there; Preferences turns that off.`,
+    limit: `${num(RECAP_MONTHLY_CAP)} runs a month. An answer is kept with the recap, so opening it again sends nothing. A recap gets its insights when you open it; Preferences turns that off on a device.`,
   },
   tidy: {
     lead: "Categories, tidied.", rest: "Look-alikes, vague names and categories that belong together.",

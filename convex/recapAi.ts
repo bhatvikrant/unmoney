@@ -1,6 +1,6 @@
 /**
- * AI insights on a recap (shared/recapAi.ts). The recap page asks, and only when the person taps
- * the button; the server builds the facts from the database (so the prompt can't be inflated), asks
+ * AI insights on a recap (shared/recapAi.ts). The recap page asks when a recap is opened, for
+ * an account with AI; the server builds the facts from the database (so the prompt can't be inflated), asks
  * Claude, checks the answer against those facts and stores it. One answer is kept per user per
  * recap: opening the recap again reads it for free, and Claude is asked again only when the facts
  * have changed, up to RECAP_MONTHLY_CAP runs a month. Nothing in the ledger is changed here: a

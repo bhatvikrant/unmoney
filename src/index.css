@@ -178,6 +178,23 @@
   from { transform: scaleX(0); }
   to { transform: scaleX(1); }
 }
+/* The recap's "AI insights" button (RecapPage): it eases in, a sheen crosses it once, then again each time new
+   insights land, and keeps crossing while they are being written, the wand twinkling with it. Transform and
+   opacity only. Reduced motion: no sheen and no movement, the wand only dims and brightens while writing. */
+.ai-insights { position: relative; overflow: hidden; animation: menu-grow 0.2s cubic-bezier(0.25, 0.46, 0.45, 0.94); }
+.ai-sheen {
+  position: absolute; inset: 0; pointer-events: none; transform: translateX(-100%);
+  background: linear-gradient(100deg, transparent 30%, color-mix(in oklab, currentColor 22%, transparent) 50%, transparent 70%);
+  animation: ai-sheen 1.1s cubic-bezier(0.645, 0.045, 0.355, 1) 0.35s 1;
+}
+.ai-insights[data-writing] .ai-sheen { animation: ai-sheen 1.5s cubic-bezier(0.645, 0.045, 0.355, 1) infinite; }
+.ai-insights[data-writing] svg { animation: ai-twinkle 1.5s ease-in-out infinite; }
+@keyframes ai-sheen { to { transform: translateX(100%); } }
+@keyframes ai-twinkle { 50% { transform: scale(0.82) rotate(-14deg); opacity: 0.55; } }
+@media (prefers-reduced-motion: reduce) {
+  .ai-insights, .ai-insights .ai-sheen { animation: none !important; }
+  @keyframes ai-twinkle { 50% { opacity: 0.4; } }
+}
 /* ---- UnMoney tokens ---- */
 @theme inline {
   --color-income: var(--income);
