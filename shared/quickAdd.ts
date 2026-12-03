@@ -70,6 +70,8 @@ export type LinkPrefill = {
   type?: TxType;
   amount?: number;
   date?: string;
+  /** "HH:mm"; used where the ledger keeps times. */
+  time?: string;
   accountId?: Id<"accounts">;
   toAccountId?: Id<"accounts">;
   categoryId?: Id<"categories">;
@@ -82,7 +84,7 @@ export type LinkPrefill = {
 };
 
 /** The link fields a new-entry URL may carry, besides the editor's own (date, type, bookmark). */
-export const LINK_PARAMS = ["amount", "account", "to", "category", "sub", "note", "tags", "unsplit", "save"];
+export const LINK_PARAMS = ["amount", "account", "to", "category", "sub", "note", "tags", "time", "unsplit", "save"];
 
 /** Does this URL ask for a prefilled entry? */
 export const isEntryLink = (sp: URLSearchParams) => ["amount", "account", "to", "category", "note"].some((k) => sp.has(k));
@@ -123,6 +125,8 @@ export function parseEntryLink(sp: URLSearchParams, snap: Snapshot): LinkPrefill
   }
   const date = get("date");
   if (date && /^\d{4}-\d{2}-\d{2}$/.test(date)) out.date = date;
+  const time = get("time");
+  if (time && /^([01]\d|2[0-3]):[0-5]\d$/.test(time)) out.time = time;
   for (const [key, field] of [["account", "accountId"], ["to", "toAccountId"]] as const) {
     const raw = get(key);
     if (!raw) continue;
@@ -171,7 +175,7 @@ export function linkEntry(p: LinkPrefill, fallbackAccount: Id<"accounts"> | unde
   if (type === "transfer" ? !p.toAccountId : !p.categoryId) return { missing: type === "transfer" ? "No account to transfer to" : "No category" };
   return {
     fields: {
-      type, date: p.date ?? today, accountId, toAccountId: type === "transfer" ? p.toAccountId : undefined, categoryId: type === "transfer" ? undefined : p.categoryId,
+      type, date: p.date ?? today, time: p.time, accountId, toAccountId: type === "transfer" ? p.toAccountId : undefined, categoryId: type === "transfer" ? undefined : p.categoryId,
       subcategoryId: type === "transfer" ? undefined : p.subcategoryId, amount: p.amount, note: p.note ?? "", tags: p.tags ?? [], photoIds: [],
     },
   };

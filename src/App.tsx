@@ -83,6 +83,7 @@ const SearchPage = screen(() => import("@/pages/transactions/SearchPage"));
 const BookmarksPage = screen(() => import("@/pages/transactions/BookmarksPage"));
 const NotesPage = screen(() => import("@/pages/transactions/NotesPage"));
 const UnSplitReturn = screen(() => import("@/pages/transactions/UnSplitReturn"));
+const UnSplitDeleted = screen(() => import("@/pages/transactions/UnSplitDeleted"));
 const StatsPage = screen(loadStats);
 const CategoryDetail = screen(() => import("@/pages/stats/CategoryDetail"));
 const BudgetPage = screen(() => import("@/pages/stats/BudgetPage"));
@@ -260,6 +261,8 @@ const SignedIn = memo(function SignedIn({ settings: s, user }: { settings: NonNu
           </Route>
           {/* back from UnSplit with the expense it made from entries chosen here */}
           <Route path="unsplit/return" element={<UnSplitReturn />} />
+          {/* from UnSplit after an expense added here was deleted there: its entry opens on the delete question */}
+          <Route path="unsplit/deleted" element={<UnSplitDeleted />} />
           <Route path="recaps" element={<RecapsPage />} />
           <Route path="upcoming" element={<UpcomingPage />} />
           <Route path="sips" element={<SipsPage />} />

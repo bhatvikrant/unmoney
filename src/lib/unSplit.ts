@@ -110,6 +110,9 @@ export function withBill(h: Handoff, bill: Bill, people: string[], who: string[]
 export const handoffUrl =(h: Handoff) => `${UNSPLIT_URL}/expenses/new#unmoney=${encodePayload(h)}`;
 export const expenseUrl = (expenseId: string) => `${UNSPLIT_URL}/expenses/${encodeURIComponent(expenseId)}`;
 
+/** The entry UnSplitDeleted is opening to be deleted; the editor takes it once and asks. */
+export const askDeleteOf = { entry: "" };
+
 /** The expense UnSplit made, from the hash it sent the browser back with. */
 export function parseReturn(hash: string): SplitReturn | null {
   const raw = new URLSearchParams(hash.replace(/^#/, "")).get("unsplit");
