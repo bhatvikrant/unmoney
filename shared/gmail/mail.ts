@@ -71,6 +71,15 @@ export function isoDateIn(ms: number, timeZone = "Asia/Kolkata"): string {
 }
 
 /**
+ * When a mail arrived, as the HH:MM of a payment dated `date`, for a mail that states no time of its own.
+ * Only when it arrived on that day: the clock time of another day says nothing about the payment.
+ */
+export function arrivalTime(date: string, receivedAt: number, timeZone = "Asia/Kolkata"): string | undefined {
+  if (date !== isoDateIn(receivedAt, timeZone)) return undefined;
+  return new Intl.DateTimeFormat("en-GB", { timeZone, hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(new Date(receivedAt));
+}
+
+/**
  * Whitespace collapsed to single spaces, so patterns can span the line breaks of HTML turned into
  * text; zero-width characters dropped, so "₹46,\u200c514.62" reads as one amount.
  */

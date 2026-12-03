@@ -7,6 +7,7 @@ import { internalMutation } from "./_generated/server";
 import { internal } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";
 import { patchSynced } from "./lib/changes";
+import { arrivalTime } from "../shared/gmail/mail";
 
 const BATCH = 200;
 
@@ -57,5 +58,33 @@ export const unFuelLinks = internalMutation({
     if (old.length === BATCH) await ctx.scheduler.runAfter(0, internal.migrations.unFuelLinks, { moved });
     else console.log(`migrations:unFuelLinks done, ${moved} links moved`);
     return moved;
+  },
+});
+
+/**
+ * Entries saved from Gmail drafts had a time only when the mail's text stated one. Gives the rest the
+ * time their mail arrived (shared/gmail/mail.ts arrivalTime), and the drafts still waiting too, a batch
+ * at a time, rescheduling itself until every draft is done. An entry of the user's own that a draft was
+ * linked to is left alone. Run before a saved draft is 90 days old: sync.pruneDrafts removes it then,
+ * and with it when the mail arrived.
+ */
+export const gmailTimes = internalMutation({
+  args: { cursor: v.optional(v.union(v.string(), v.null())), updated: v.optional(v.number()) },
+  handler: async (ctx, { cursor, updated = 0 }): Promise<number> => {
+    const page = await ctx.db.query("drafts").paginate({ cursor: cursor ?? null, numItems: BATCH });
+    for (const d of page.page) {
+      if (d.status === "open") {
+        const time = d.proposal.time ? undefined : arrivalTime(d.proposal.date, d.receivedAt);
+        if (time) { await patchSynced(ctx, d.userId, d._id, { proposal: { ...d.proposal, time } }); updated++; }
+        continue;
+      }
+      const t = d.transactionId ? await ctx.db.get(d.transactionId) : null;
+      if (!t || t.time || t.source?.messageId !== d.messageId || t.merged?.draftId === d._id) continue;
+      const time = arrivalTime(t.date, d.receivedAt);
+      if (time) { await patchSynced(ctx, t.userId, t._id, { time }); updated++; }
+    }
+    if (!page.isDone) await ctx.scheduler.runAfter(0, internal.migrations.gmailTimes, { cursor: page.continueCursor, updated });
+    else console.log(`migrations:gmailTimes done, ${updated} entries and drafts updated`);
+    return updated;
   },
 });
