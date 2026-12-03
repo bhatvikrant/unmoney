@@ -13,7 +13,7 @@ import { applyTheme, savedTheme } from "@/lib/theme";
 
 /** Also the support and developer contact on Google's consent screen (docs/google-verification.md). */
 const CONTACT_EMAIL = "vik.bhat223@gmail.com";
-const UPDATED = "25 November 2026";
+const UPDATED = "4 December 2026";
 const USER_DATA_POLICY = "https://developers.google.com/terms/api-services-user-data-policy";
 const LIMITED_USE = "https://developers.google.com/terms/api-services-user-data-policy#additional_requirements_for_specific_api_scopes";
 
@@ -163,15 +163,15 @@ export default function PrivacyPage() {
             not sent to Anthropic.
           </p>
           <p className="mt-3">
-            When you tap “Get insights” on a monthly or yearly recap, a summary of that period is sent to the same API: your
+            When you open a monthly or yearly recap, a summary of that period is sent to the same API: your
             currency, what you spent and received in the period and in up to five months (or two years) before it, the names
             of your ten largest expense categories with what went out under each, your budgets’ limits and whether they
             held, and the up to five notes you logged most often with how many times and what they came to. UnMoney also
             works out what stands out, in a month against the months before and in a year across its months (a category that
             jumped, a habit that grew), and sends those findings, which can include the notes and amounts of the few largest
             entries behind one and the name of the month one turns on. Dates,
-            payment methods, descriptions and photos are not sent. After that first tap on a device, the recap of a month or
-            year that has just finished gets its insights the same way when you open it there; Preferences turns this off.
+            payment methods, descriptions and photos are not sent. This happens without a further tap; Preferences turns it
+            off on a device, and a recap then gets insights only when you ask for them on it.
             The insights and suggested budgets that come back are kept with your account, so opening the recap again does
             not send anything, and are deleted with it. A suggested budget changes nothing until you tap “Set”.
           </p>

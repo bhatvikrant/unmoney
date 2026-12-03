@@ -1,13 +1,13 @@
 /**
- * AI insights for a recap, in a sheet over the story. Nothing is sent until the person taps "Get
- * insights" under the text that says what goes to Claude; the answer is stored on the server
- * (convex/recapAi.ts), so the sheet shows it again whenever the recap is reopened. That first tap
- * also turns on insights for the recaps that follow on this device, as the text says (lib/recap.ts
- * recapAiAuto; Preferences turns it off). The sheet has everything Claude wrote in one place: what
- * its cards in the story say, anything else worth knowing, and for a month the suggested budgets,
- * each set with one tap through the ordinary budget op, starting with the current month so past
- * months keep what they had. The page only offers the sheet once the server has answered: offline,
- * the recap is as it always was.
+ * AI insights for a recap, in a sheet over the story. The page asks for them when the recap is
+ * opened (RecapPage; Preferences turns that off per device, lib/recap.ts recapAiAuto) and the answer
+ * is stored on the server (convex/recapAi.ts), so the sheet shows it again whenever the recap is
+ * reopened. The sheet has everything Claude wrote in one place: what its cards in the story say,
+ * anything else worth knowing, and for a month the suggested budgets, each set with one tap through
+ * the ordinary budget op, starting with the current month so past months keep what they had. With
+ * nothing stored (switched off, or the run failed) it says what would be sent and has the button
+ * that asks. The page only offers the sheet once the server has answered: offline, the recap is as
+ * it always was.
  */
 import { useMemo, useState } from "react";
 import { useAction } from "convex/react";
@@ -21,14 +21,14 @@ import { useOp, useStore, useView } from "@/lib/store";
 import { useApp } from "@/lib/app";
 import { useToday } from "@/lib/today";
 import { monthLabel } from "@/lib/format";
-import { setRecapAiAuto } from "@/lib/recap";
 import { BottomSheet } from "@/components/shell/BottomSheet";
 import { AiHow } from "@/components/shell/misc";
 import { Button } from "@/components/ui/button";
 
-export function RecapInsights({ recapKey, stored, open, onOpenChange }: { recapKey: string; stored: StoredInsights | null; open: boolean; onOpenChange: (o: boolean) => void }) {
+/** `writing`: the page is already asking, unasked. */
+export function RecapInsights({ recapKey, stored, writing, open, onOpenChange }: { recapKey: string; stored: StoredInsights | null; writing: boolean; open: boolean; onOpenChange: (o: boolean) => void }) {
   const view = useView();
-  const { status: sync, userId } = useStore();
+  const { status: sync } = useStore();
   const { fmt, settings, categoryById } = useApp();
   const today = useToday();
   const ask = useAction(api.recapAi.ask);
@@ -53,8 +53,6 @@ export function RecapInsights({ recapKey, stored, open, onOpenChange }: { recapK
     setState({ kind: "running" });
     try {
       const res = await ask({ key: recapKey });
-      // asked for once: the recaps that follow get theirs when opened, as the text above the button says
-      if (!stored && userId) setRecapAiAuto(userId, true);
       if (stored && res.hash === stored.hash) setSame(true);
       setState({ kind: "idle" });
     } catch (e) {
@@ -62,7 +60,7 @@ export function RecapInsights({ recapKey, stored, open, onOpenChange }: { recapK
     }
   }
   const blocked = !sync.connected ? "Insights need a connection" : sync.pending ? "Syncing your changes… try again in a moment" : "";
-  const running = state.kind === "running";
+  const running = state.kind === "running" || writing;
   const askButton = (label: string) => (
     <Button className="flex-1" disabled={running || !!blocked} onClick={() => void run()}>
       {running ? <Loader2 className="animate-spin" /> : null}{running ? "Reading your recap…" : label}
@@ -108,17 +106,14 @@ export function RecapInsights({ recapKey, stored, open, onOpenChange }: { recapK
         ) : (
           <>
             <p className="text-muted-foreground">
-              To point out what stands out{year ? "" : " and suggest next month’s budgets"}, UnMoney sends Anthropic’s Claude a summary of this{" "}
+              {running ? "AI is writing this recap’s insights." : "This recap has no AI insights yet."} To point out what stands out{year ? "" : " and suggest next month’s budgets"}, UnMoney sends Anthropic’s Claude a summary of this{" "}
               {year ? "year and the two before it" : "month and the five before it"}: totals spent and received, your largest categories by name with
               what went out under each, your budgets and whether they held, and the notes you logged most often. For what stands out it also sends the notes and amounts of the few largest entries behind it.
               It does not send dates, accounts, descriptions or photos. Nothing changes until you set a budget yourself. <AiHow feature="recap" />
             </p>
-            <p className="text-xs text-muted-foreground">From then on, a recap that has just finished gets its insights when you open it on this device. Preferences turns that off.</p>
+            <p className="text-xs text-muted-foreground">Insights are written when you open a recap. Preferences turns that off on this device.</p>
             {blocked ? <p className="text-xs text-muted-foreground">{blocked}</p> : null}
-            <div className="flex gap-2 pt-1">
-              <Button variant="outline" className="flex-1" onClick={() => onOpenChange(false)}>Not now</Button>
-              {askButton(state.kind === "error" ? "Try again" : "Get insights")}
-            </div>
+            <div className="flex pt-1">{askButton(state.kind === "error" ? "Try again" : "Write insights")}</div>
           </>
         )}
         {state.kind === "error" ? <p className="text-xs text-destructive" role="alert">{state.text}</p> : null}

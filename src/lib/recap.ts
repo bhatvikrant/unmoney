@@ -10,13 +10,12 @@ const yearKey = (userId: string) => `unmoney.recapYear.${userId}`;
 const aiKey = (userId: string) => `unmoney.recapAi.${userId}`;
 
 /**
- * Whether a recap that has just finished gets its AI insights when it is opened, without asking
- * again. On from the first "Get insights" on this device (the sheet says so), off again in
- * Preferences. Per device like the markers below: each device asks once.
+ * Whether a recap gets its AI insights when it is opened, without being asked. On for an account
+ * with AI unless Preferences turned it off on this device (per device, like the markers below).
  */
 export function recapAiAuto(userId: string | null): boolean {
   try {
-    return !!userId && localStorage.getItem(aiKey(userId)) === "on";
+    return !!userId && localStorage.getItem(aiKey(userId)) !== "off";
   } catch {
     return false;
   }
@@ -26,7 +25,7 @@ export function setRecapAiAuto(userId: string, on: boolean) {
   try {
     localStorage.setItem(aiKey(userId), on ? "on" : "off");
   } catch {
-    // private mode: the recap asks again next time
+    // private mode: the switch is back on next time
   }
 }
 
