@@ -76,11 +76,13 @@ export type LinkPrefill = {
   subcategoryId?: Id<"categories">;
   note?: string;
   tags?: string[];
+  /** The UnSplit expense this entry is for (its "Add to UnMoney"): the saved entry is linked to it. */
+  unSplit?: string;
   unknown: string[];
 };
 
 /** The link fields a new-entry URL may carry, besides the editor's own (date, type, bookmark). */
-export const LINK_PARAMS = ["amount", "account", "to", "category", "sub", "note", "tags", "save"];
+export const LINK_PARAMS = ["amount", "account", "to", "category", "sub", "note", "tags", "unsplit", "save"];
 
 /** Does this URL ask for a prefilled entry? */
 export const isEntryLink = (sp: URLSearchParams) => ["amount", "account", "to", "category", "note"].some((k) => sp.has(k));
@@ -149,6 +151,8 @@ export function parseEntryLink(sp: URLSearchParams, snap: Snapshot): LinkPrefill
   }
   const note = get("note");
   if (note) out.note = cutText(note, 200);
+  const unSplit = get("unsplit");
+  if (unSplit && /^[A-Za-z0-9_-]{1,64}$/.test(unSplit)) out.unSplit = unSplit;
   const tags = get("tags");
   if (tags) out.tags = [...new Set(tags.split(",").map((x) => x.trim().replace(/^#/, "")).filter(Boolean))];
   return out;

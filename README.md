@@ -41,7 +41,7 @@ npx convex run seed:demo '{"email":"you@example.com"}'
 
 ## Split on UnSplit
 
-Expenses can be handed to [UnSplit](https://github.com/bhatvikrant/unsplit) to share with others: select entries and tap Split (or open one and tap "Split on UnSplit"). The apps share nothing but the user's Google account, so the handoff is a URL fragment each way: UnMoney opens UnSplit's `/expenses/new` with the entries, UnSplit comes back to `/unsplit/return` with the expense it made, and the entries get a link to it. See [docs/specs/unsplit-split.md](docs/specs/unsplit-split.md). Set `VITE_UNSPLIT_URL` to use a local UnSplit.
+Expenses can be handed to [UnSplit](https://github.com/bhatvikrant/unsplit) to share with others: select entries and tap Split (or open one and tap "Split on UnSplit"). The apps share nothing but the user's Google account, so the handoff is a URL fragment each way: UnMoney opens UnSplit's `/expenses/new` with the entries, UnSplit comes back to `/unsplit/return` with the expense it made, and the entries get a link to it. See [docs/specs/unsplit-split.md](docs/specs/unsplit-split.md). Set `VITE_UNSPLIT_URL` to use a local UnSplit. The other way, **Add to UnMoney** on an UnSplit expense opens `/t/new` here with what you paid, the day and the description, and `unsplit=<expense id>`: the saved entry gets the same link to the expense, and an expense that already has its entry opens that entry instead.
 
 ## Fill-ups from UnFuel
 
