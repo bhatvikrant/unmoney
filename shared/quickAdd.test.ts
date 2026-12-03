@@ -29,6 +29,10 @@ test("a link names things by name or id, with a subcategory as Food/Coffee or su
   // UnSplit's "Add to UnMoney" names its expense; anything that is not an id is left out
   expect(parseEntryLink(link("amount=120&unsplit=k57abc"), s).unSplit).toBe("k57abc");
   expect(parseEntryLink(link("amount=120&unsplit=a%20b"), s).unSplit).toBeUndefined();
+  // a time of day, as UnSplit sends it; anything else is left out and the form uses now
+  expect(parseEntryLink(link("amount=120&date=2026-10-12&time=21:30"), s)).toMatchObject({ date: "2026-10-12", time: "21:30" });
+  expect(parseEntryLink(link("amount=120&time=9pm"), s).time).toBeUndefined();
+  expect(parseEntryLink(link("amount=120&time=24:00"), s).time).toBeUndefined();
 });
 
 test("amounts: decimal comma from a phone's locale, thousands separators, and no sign", () => {
