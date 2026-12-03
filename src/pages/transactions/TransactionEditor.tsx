@@ -39,7 +39,7 @@ import { Switch } from "@/components/ui/switch";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { DeleteSeriesEntryDialog } from "@/components/tx/DeleteSeriesEntryDialog";
 import { SplitDialog } from "@/components/tx/SplitDialog";
-import { expenseUrl } from "@/lib/unSplit";
+import { askDeleteOf, expenseUrl } from "@/lib/unSplit";
 import { cn } from "@/lib/utils";
 import { flyMoney } from "@/lib/moneyFlight";
 import { play } from "@/lib/sound";
@@ -206,6 +206,8 @@ export default function TransactionEditor(props: { panel?: boolean }) {
         ...base,
         type: link.type ?? "expense",
         date: link.date ?? base.date,
+        // the time the link names (UnSplit sends when the expense was added), else now as for any new entry
+        time: link.time ?? base.time,
         accountId: link.accountId ?? base.accountId,
         toAccountId: link.toAccountId,
         categoryId: link.categoryId,
@@ -525,6 +527,18 @@ function Editor({ initial, id, existing, draft, panel }: { initial: Form; id?: I
   }, [dirty, ask]);
   /** Leaving on purpose (saved, deleted, copied): nothing to ask about. */
   const done = (go: () => void) => { setLeaveGuard(null); go(); };
+  /** Delete, asked about first (a series asks which entries). `gone`: its expense was just deleted on UnSplit. */
+  async function askDelete(gone = false) {
+    if (inSeries) return setConfirm("delete");
+    if (await ask({ title: "Delete this entry?", description: `${gone ? "Its expense was deleted on UnSplit. " : ""}You can undo this for a few seconds afterwards.` })) void undoable.entry(id!).then(() => done(closeEntry));
+  }
+  // sent on from UnSplit after the expense was deleted there (UnSplitDeleted): straight to the question, once
+  useEffect(() => {
+    if (!id || askDeleteOf.entry !== id) return;
+    askDeleteOf.entry = "";
+    void askDelete(true);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   // Accounts can arrive after the form is created on a fresh load: fill the default then.
   useEffect(() => {
@@ -918,7 +932,7 @@ function Editor({ initial, id, existing, draft, panel }: { initial: Form; id?: I
         <div className="mx-auto max-w-3xl space-y-2 p-3">
           {isEdit ? (
             <div className="grid grid-cols-3 gap-2">
-              <Button variant="outline" className="h-10 text-destructive hover:text-destructive" onClick={async () => { if (inSeries) return setConfirm("delete"); if (await ask({ title: "Delete this entry?", description: "You can undo this for a few seconds afterwards." })) void undoable.entry(id!).then(() => done(closeEntry)); }}><Trash2 className="size-4" />Delete</Button>
+              <Button variant="outline" className="h-10 text-destructive hover:text-destructive" onClick={() => void askDelete()}><Trash2 className="size-4" />Delete</Button>
               <Button variant="outline" className="h-10" onClick={() => setConfirm("copy")}><Copy className="size-4" />Copy</Button>
               <Button variant="outline" className={cn("h-10", bookmarked && "border-amber-400/60 text-amber-700 hover:text-amber-700 dark:text-amber-400 dark:hover:text-amber-400")} aria-pressed={!!bookmarked} onClick={() => void onceBookmark(toggleBookmark)}>
                 <Star key={bookmarked ? "on" : "off"} className={cn("size-4", bookmarked && "fill-current animate-in zoom-in-50 duration-300")} />
