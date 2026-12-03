@@ -34,7 +34,7 @@ import { buildQuery, DEFAULT_SENDERS, DEFAULT_SPAN_DAYS, LOOKBACKS, matchesSende
 import { aiShortfall, BACKFILL_AI_RESERVE, COUNT_MAX, estimateMs, isYearStart, MAX_SPAN_DAYS, nextMonthStart, nextSpanDays, START_SPAN_DAYS, yearProblem } from "../shared/gmail/backfill";
 import { applyMerchantMemory, learnMerchants, mergeMerchants, type MerchantMemory } from "../shared/gmail/learn";
 import { PAIRED_NOTE } from "../shared/gmail/dedup";
-import { senderAddress } from "../shared/gmail/mail";
+import { arrivalTime, senderAddress } from "../shared/gmail/mail";
 import { AI_BATCH, AI_EFFORT, AI_MODEL, AI_MONTHLY_CAP, aiContent, buildAiInput, CLUTTER_LABEL, lowerConfidence, OUTPUT_SCHEMA, SYSTEM_PROMPT, validateAiResults, type AiRead, type Clutter } from "../shared/gmail/ai";
 
 type Connection = Doc<"gmailConnections">;
@@ -754,7 +754,8 @@ function candidateOf(mail: Mail, resolved: ReturnType<typeof resolveParsed>, how
     receivedAt: mail.receivedAt,
     from: cutText(mail.from, 200),
     subject: cutText(mail.subject.replace(/\s+/g, " ").trim(), 120),
-    proposal: clean(resolved.proposal),
+    // a mail that states no time: when it arrived, as alerts come within moments of the payment
+    proposal: clean({ ...resolved.proposal, time: resolved.proposal.time ?? arrivalTime(resolved.proposal.date, mail.receivedAt) }),
     confidence: resolved.confidence,
     how,
   };

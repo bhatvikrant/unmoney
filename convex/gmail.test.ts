@@ -835,3 +835,25 @@ test("the estimate counts money mail since the year that no check has read, with
   expect(g.calls.filter((c) => /\/messages\/[^?]/.test(c))).toEqual([]);
   expect(g.calls.filter((c) => c.includes("/messages?")).length).toBe(3);
 });
+
+test("migrations.gmailTimes gives saved entries and waiting drafts the time their mail arrived, and leaves the rest", async () => {
+  const { t, userId, accounts, insert } = await setup();
+  const entry = (messageId: string, extra: Record<string, unknown> = {}) => t.run((ctx) => ctx.db.insert("transactions", {
+    userId, rev: 1, type: "expense", date: "2026-10-18", accountId: accounts[0]._id, amount: 48500, note: "Swiggy", tags: [], photoIds: [], source: { app: "gmail", messageId }, ...extra,
+  } as never));
+  const draft = (messageId: string, extra: Record<string, unknown> = {}) => t.run((ctx) => ctx.db.insert("drafts", { userId, ...insert(messageId), status: "open", ...extra } as never));
+  const [saved, timed, moved] = [await entry("saved"), await entry("timed", { time: "09:15" }), await entry("moved", { date: "2026-10-20" })];
+  for (const [m, transactionId] of [["saved", saved], ["timed", timed], ["moved", moved]] as const) await draft(m, { status: "accepted", transactionId });
+  // an entry of the user's own that a draft was linked to
+  const linkedDraft = await draft("linked", { status: "accepted" });
+  const linked = await entry("linked", { merged: { at: 1, kept: {}, draftId: linkedDraft } });
+  await t.run((ctx) => ctx.db.patch(linkedDraft, { transactionId: linked }));
+  const open = await draft("open");
+
+  expect(await t.mutation(internal.migrations.gmailTimes, {})).toBe(2);
+  const time = async (id: Id<"transactions">) => (await t.run((ctx) => ctx.db.get(id)))?.time;
+  // the fixture's mail arrived 10:00 UTC, 15:30 in India
+  expect([await time(saved), await time(timed), await time(moved), await time(linked)]).toEqual(["15:30", "09:15", undefined, undefined]);
+  expect((await t.run((ctx) => ctx.db.get(open)))?.proposal.time).toBe("15:30");
+  expect(await t.mutation(internal.migrations.gmailTimes, {})).toBe(0);
+});

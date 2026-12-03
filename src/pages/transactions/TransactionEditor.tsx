@@ -593,7 +593,8 @@ function Editor({ initial, id, existing, draft, panel }: { initial: Form; id?: I
     return {
       type: f.type,
       date: f.date,
-      time: settings.timeInputEnabled && f.time ? f.time : undefined,
+      // with the time field off, the time an entry came with (a Gmail draft's, an edited entry's) is kept, not wiped
+      time: f.time || undefined,
       accountId: f.accountId,
       toAccountId: f.type === "transfer" ? f.toAccountId : undefined,
       categoryId: f.type !== "transfer" ? f.categoryId : undefined,

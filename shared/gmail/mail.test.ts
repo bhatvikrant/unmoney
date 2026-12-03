@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { htmlToText, senderAddress, senderDomain } from "./mail";
+import { arrivalTime, htmlToText, senderAddress, senderDomain } from "./mail";
 
 test("an HTML mail becomes readable text with its amounts intact", () => {
   const html = `<html><head><style>.x{color:red}</style><title>Receipt</title></head><body>
@@ -25,4 +25,11 @@ test("the sender is the address in the brackets, never one written into the disp
   expect(senderAddress(spoof)).toBe("mallory@evil.example");
   expect(senderDomain("HDFC Bank <Alerts@HDFCBank.net>")).toBe("hdfcbank.net");
   expect(senderAddress("alerts@hdfcbank.net")).toBe("alerts@hdfcbank.net");
+});
+
+test("a payment takes the time its mail arrived, in Indian time, only when the mail arrived that day", () => {
+  expect(arrivalTime("2026-10-18", Date.parse("2026-10-18T10:00:00Z"))).toBe("15:30");
+  // past midnight in India: the next day there, though still the 18th in UTC
+  expect(arrivalTime("2026-10-19", Date.parse("2026-10-18T18:35:00Z"))).toBe("00:05");
+  expect(arrivalTime("2026-10-18", Date.parse("2026-10-18T18:35:00Z"))).toBeUndefined();
 });
