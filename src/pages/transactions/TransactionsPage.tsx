@@ -1,12 +1,13 @@
 import { useMemo, useState } from "react";
 import { useLocation, useNavigate, useSearchParams } from "react-router";
-import { Search, Star, SlidersHorizontal, StickyNote, Download, X, CheckSquare } from "lucide-react";
+import { Search, Star, SlidersHorizontal, StickyNote, Download, X, CheckSquare, ChevronDown } from "lucide-react";
 import { toast } from "sonner";
 import { useView } from "@/lib/store";
 import { budgetStatus, draftsRange, notesRange, txCarryBefore, txCsvRows, txListRange } from "../../../shared/views";
 import { upcomingOccurrences } from "../../../shared/upcoming";
 import { budgetPace } from "../../../shared/budgetPace";
 import { isSip, sipDrafts } from "../../../shared/sips";
+import { toggleCategory } from "../../../shared/catFilter";
 import { useToday } from "@/lib/today";
 import { useApp } from "@/lib/app";
 import { primeKeyboard } from "@/lib/keyboard";
@@ -383,19 +384,21 @@ function SummaryView({ txs, month, range }: { txs: Tx[]; month: string; range: {
 }
 
 function FilterSheet({ open, onOpenChange, txs }: { open: boolean; onOpenChange: (o: boolean) => void; txs: Tx[] }) {
-  const { accountGroups, archivedAccounts, categories, ledger } = useApp();
+  const { accountGroups, archivedAccounts, categories, ledger, settings } = useApp();
   // Archived methods can still be filtered on, to look back at their entries.
   const sections = archivedAccounts.length ? [...accountGroups, { id: "archived", name: "Archived", accounts: archivedAccounts }] : accountGroups;
   const [sp, setSp] = useSearchParams();
   const [tab, setTab] = useState<"income" | "expense" | "account">("expense");
   const [acc, setAcc] = useState<Set<string>>(() => new Set((sp.get("acc") ?? "").split(",").filter(Boolean)));
   const [cat, setCat] = useState<Set<string>>(() => new Set((sp.get("cat") ?? "").split(",").filter(Boolean)));
+  // a category with a subcategory ticked on its own opens showing it
+  const [expanded, setExpanded] = useState<Set<string>>(() => new Set(categories.flatMap((c) => (c.parentId && cat.has(c._id) ? [c.parentId] : []))));
   const totals = useMemo(() => {
     const byCat = new Map<string, number>();
     const byAcc = new Map<string, { income: number; expense: number }>();
     for (const t of txs) {
       const k = kindsOf(t, ledger);
-      if (t.categoryId) byCat.set(t.categoryId, (byCat.get(t.categoryId) ?? 0) + k.income + k.expense);
+      for (const id of [t.categoryId, t.subcategoryId]) if (id) byCat.set(id, (byCat.get(id) ?? 0) + k.income + k.expense);
       const a = byAcc.get(t.accountId) ?? { income: 0, expense: 0 };
       a.income += k.income; a.expense += k.expense; byAcc.set(t.accountId, a);
     }
@@ -412,10 +415,44 @@ function FilterSheet({ open, onOpenChange, txs }: { open: boolean; onOpenChange:
     setSp(n, { replace: true });
     onOpenChange(false);
   };
-  const cats = categories.filter((c) => c.type === tab && !c.parentId && !c.deletedAt);
+  const live = categories.filter((c) => !c.deletedAt);
+  const cats = live.filter((c) => c.type === tab && !c.parentId);
+  const subsOf = (id: string) => (settings.subcategoryEnabled ? live.filter((c) => c.parentId === id) : []);
+  const anySubs = cats.some((c) => subsOf(c._id).length);
+  const ticked = (type: "income" | "expense") => live.filter((c) => c.type === type && cat.has(c._id)).length;
+  const count = (n: number) => (n ? ` · ${n}` : "");
+  // Select all, for the tab in view: every payment method, or every category whole
+  const accIds = sections.flatMap((g) => g.accounts.map((a) => a._id as string));
+  const all = tab === "account" ? accIds.length > 0 && accIds.every((id) => acc.has(id)) : cats.length > 0 && cats.every((c) => cat.has(c._id));
+  const some = tab === "account" ? accIds.some((id) => acc.has(id)) : ticked(tab) > 0;
+  const setAll = () => {
+    if (tab === "account") return setAcc(new Set(all ? [] : accIds));
+    const n = new Set(cat);
+    for (const c of live) if (c.type === tab) n.delete(c._id);
+    if (!all) for (const c of cats) n.add(c._id);
+    setCat(n);
+  };
   return (
-    <BottomSheet open={open} onOpenChange={onOpenChange} title="Filter">
-      <SegmentedTabs value={tab} onChange={setTab} items={[{ value: "income", label: "Income" }, { value: "expense", label: "Expenses" }, { value: "account", label: "Payment method" }]} className="mb-2" />
+    <BottomSheet
+      open={open} onOpenChange={onOpenChange} title="Filter"
+      // one height on a wide screen, so the sheet does not jump between tabs or as a category opens
+      className="md:h-[min(80vh,42rem)]"
+      pinned={(
+        <>
+          <SegmentedTabs value={tab} onChange={setTab} items={[{ value: "income", label: `Income${count(ticked("income"))}` }, { value: "expense", label: `Expenses${count(ticked("expense"))}` }, { value: "account", label: `Payment method${count(acc.size)}` }]} />
+          <label className="flex items-center gap-3 border-b px-2 py-2 text-sm">
+            <Checkbox checked={all || (some && "indeterminate")} onCheckedChange={setAll} />
+            <span>Select all</span>
+          </label>
+        </>
+      )}
+      footer={(
+        <div className="flex gap-2">
+          <Button variant="outline" className="flex-1" onClick={() => { setAcc(new Set()); setCat(new Set()); }}>Reset</Button>
+          <Button className="flex-1" onClick={apply}>Filter</Button>
+        </div>
+      )}
+    >
       {tab === "account" ? (
         sections.map((g) => (
           <div key={g.id}>
@@ -430,18 +467,36 @@ function FilterSheet({ open, onOpenChange, txs }: { open: boolean; onOpenChange:
           </div>
         ))
       ) : (
-        cats.map((c) => (
-          <label key={c._id} className="flex items-center gap-3 px-2 py-2 text-sm">
-            <Checkbox checked={cat.has(c._id)} onCheckedChange={() => toggle(cat, setCat, c._id)} />
-            <span className="flex-1">{c.name}</span>
-            <Money amount={totals.byCat.get(c._id) ?? 0} kind={tab} className="text-xs" />
-          </label>
-        ))
+        cats.map((c) => {
+          const subs = subsOf(c._id);
+          const subIds = subs.map((s) => s._id as string);
+          const whole = cat.has(c._id);
+          const isOpen = expanded.has(c._id);
+          return (
+            <div key={c._id}>
+              <div className="flex items-center">
+                <label className="flex min-w-0 flex-1 items-center gap-3 px-2 py-2 text-sm">
+                  <Checkbox checked={whole || (subIds.some((id) => cat.has(id)) && "indeterminate")} onCheckedChange={() => setCat(toggleCategory(cat, c._id, subIds))} />
+                  <span className="min-w-0 flex-1 truncate">{c.name}</span>
+                  <Money amount={totals.byCat.get(c._id) ?? 0} kind={tab} className="text-xs" />
+                </label>
+                {subs.length ? (
+                  <Button variant="ghost" size="icon" className="size-8 pointer-coarse:size-9" aria-expanded={isOpen} aria-label={`${c.name} subcategories`} onClick={() => toggle(expanded, setExpanded, c._id)}>
+                    <ChevronDown className={cn("size-4 transition-transform", isOpen && "rotate-180")} />
+                  </Button>
+                ) : anySubs ? <span className="size-8 shrink-0 pointer-coarse:size-9" /> : null}
+              </div>
+              {isOpen ? subs.map((s) => (
+                <label key={s._id} className="mr-8 flex items-center gap-3 py-2 pl-9 pr-2 text-sm pointer-coarse:mr-9">
+                  <Checkbox checked={whole || cat.has(s._id)} onCheckedChange={() => setCat(toggleCategory(cat, s._id, subIds, c._id))} />
+                  <span className="min-w-0 flex-1 truncate">{s.name}</span>
+                  <Money amount={totals.byCat.get(s._id) ?? 0} kind={tab} className="text-xs" />
+                </label>
+              )) : null}
+            </div>
+          );
+        })
       )}
-      <div className="flex gap-2 px-2 pt-3">
-        <Button variant="outline" className="flex-1" onClick={() => { setAcc(new Set()); setCat(new Set()); }}>Reset</Button>
-        <Button className="flex-1" onClick={apply}>Filter</Button>
-      </div>
     </BottomSheet>
   );
 }
