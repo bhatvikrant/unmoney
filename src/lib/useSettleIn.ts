@@ -4,11 +4,16 @@ import { useLayoutEffect, type RefObject } from "react";
 const RISE_MS = 340;
 const SPREAD_MS = 300;
 
+// The key whose rows last finished rising: a list that comes back showing the same thing (the
+// page was left and returned to) just shows.
+// shortcut: one memory for every list, enough while only the transactions list passes a key; key it per list when a second one does
+let risen: unknown;
+
 /**
  * When `key` changes (a list first shows, or shows a new month), the rows of the list in `ref` that
  * are on screen rise into place, a beat apart: a phone gets its 10 or so, a desktop its 25 or 30,
  * and rows below the fold just show. The stagger shrinks with the count, so the whole rise takes
- * the same time on any screen.
+ * the same time on any screen. A list that mounts again with the key that last rose doesn't repeat it.
  *
  * It works on the DOM directly, before the first paint: one read of the rows' positions, then a
  * class and a delay on each, removed once they have landed. No React state, so no re-render of
@@ -21,7 +26,7 @@ export function useSettleIn(
 ) {
   useLayoutEffect(() => {
     const root = ref.current;
-    if (!root || key === undefined || key === false) return;
+    if (!root || key === undefined || key === false || key === risen) return;
     if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return;
     const bottom = window.innerHeight;
     const shown: HTMLElement[] = [];
@@ -42,7 +47,8 @@ export function useSettleIn(
         el.style.removeProperty("--settle-delay");
       }
     };
-    const t = window.setTimeout(land, RISE_MS + SPREAD_MS + 100);
+    // remembered once landed, not at the start: StrictMode runs this effect twice on mount
+    const t = window.setTimeout(() => { land(); risen = key; }, RISE_MS + SPREAD_MS + 100);
     return () => {
       window.clearTimeout(t);
       land();
