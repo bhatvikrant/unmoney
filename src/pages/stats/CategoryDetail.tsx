@@ -2,7 +2,7 @@ import { useMemo } from "react";
 import { useLocation, useNavigate, useParams, useSearchParams } from "react-router";
 import { ChevronRight } from "lucide-react";
 import { useView } from "@/lib/store";
-import { budgetStatus, statsByCategory, statsEntries, statsTrend } from "../../../shared/views";
+import { budgetStatus, byDateDesc, statsByCategory, statsEntries, statsTrend } from "../../../shared/views";
 import { useApp } from "@/lib/app";
 import { PageHeader, Page } from "@/components/shell/PageHeader";
 import { TrendBars } from "./charts";
@@ -35,7 +35,7 @@ export default function CategoryDetail() {
   // a subcategory opened from its main category's breakdown: its entries are in the main one's bucket
   const parentId = categoryById.get(id)?.parentId;
   const bucket = parentId ?? id;
-  const list = useMemo(() => statsEntries(view, p.range.from, p.range.to, type).filter((e) => e.bucket === bucket && (!parentId || e.t.subcategoryId === id)).map((e) => e.t).sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : b._creationTime - a._creationTime)), [view, id, bucket, parentId, p.range.from, p.range.to, type]);
+  const list = useMemo(() => statsEntries(view, p.range.from, p.range.to, type).filter((e) => e.bucket === bucket && (!parentId || e.t.subcategoryId === id)).map((e) => e.t).sort(byDateDesc), [view, id, bucket, parentId, p.range.from, p.range.to, type]);
   const main = breakdown?.items.find((i) => i.id === bucket);
   const item = parentId ? main?.children.find((c) => c.id === id) : main;
   const name = isTransfer ? `Transfer to ${accountName(id.slice(9))}` : parentId ? `${categoryById.get(parentId)?.name ?? ""} › ${categoryById.get(id)?.name ?? ""}` : categoryById.get(id)?.name ?? item?.name ?? "Category";

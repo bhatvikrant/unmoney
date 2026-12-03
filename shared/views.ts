@@ -24,11 +24,18 @@ export function ledgerOf(snap: Snapshot): LedgerCtx {
   return buildCtx(snap.accounts, snap.accountGroups, { cardExpenseDisplay: s?.cardExpenseDisplay ?? "atTime" });
 }
 
+/**
+ * When an entry happened, to order a day by: the time on it, read as local time, else when it was added.
+ * So an entry without a time sits where it was added in the day, not below every entry that has one.
+ */
+export function happenedAt(date: string, time: string | undefined, added: number): number {
+  return (time && Date.parse(`${date}T${time}`)) || added;
+}
+
+/** Newest first: by day, then by time within the day, then by when it was added. */
 export function byDateDesc(a: Tx, b: Tx): number {
   if (a.date !== b.date) return b.date.localeCompare(a.date);
-  // Within a day, the entry added last comes first. The optional time field is left out on purpose:
-  // entries without one sorted below every timed entry, so a fresh entry could land mid-list.
-  return b._creationTime - a._creationTime;
+  return happenedAt(b.date, b.time, b._creationTime) - happenedAt(a.date, a.time, a._creationTime) || b._creationTime - a._creationTime;
 }
 
 export function groupsList(snap: Snapshot, includeDeleted = false): Doc<"accountGroups">[] {
@@ -620,7 +627,7 @@ export function budgetEntries(snap: Snapshot, categoryId: string | undefined, fr
       if (t.date < from || t.date > to || !kindsOf(t, ledger).expense) return false;
       return !categoryId || (!!t.categoryId && (parentOf.get(t.categoryId) ?? t.categoryId) === categoryId);
     })
-    .sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : b._creationTime - a._creationTime));
+    .sort(byDateDesc);
 }
 
 /**

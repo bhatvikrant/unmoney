@@ -8,7 +8,7 @@ import type { Snapshot } from "./ops";
 import { addDays, diffDays, make, MONTH_LONG, weekday, type ISODate } from "./dates";
 import { budgetAmountAt } from "./budgetAmounts";
 import { monthKey, monthKeyForDate, monthRange, parseMonthKey, shiftMonthKey, yearRange, type MonthKey, type Range } from "./period";
-import { budgetStatus, ledgerOf, settingsOf, statsByCategory, statsEntries, type Tx } from "./views";
+import { budgetStatus, byDateDesc, ledgerOf, settingsOf, statsByCategory, statsEntries, type Tx } from "./views";
 import { kindsOf } from "./ledger";
 import { isSip, sipsInRange } from "./sips";
 
@@ -918,7 +918,7 @@ export function recapDrill(snap: Snapshot, range: Range, drill: RecapDrill): { t
   if (from > to) return { txs: [], amount: 0 };
   if (drill.kind === "sip") {
     const txs = snap.transactions.filter((t) => isSip(t) && t.date >= from && t.date <= to && (!drill.id || t.sipId === drill.id))
-      .sort((a, b) => b.date.localeCompare(a.date) || b._creationTime - a._creationTime);
+      .sort(byDateDesc);
     return { txs, amount: txs.reduce((s, t) => s + t.amount, 0) };
   }
   const all = statsEntries(snap, from, to, drill.kind === "income" ? "income" : "expense");
@@ -939,7 +939,7 @@ export function recapDrill(snap: Snapshot, range: Range, drill: RecapDrill): { t
   const seen = new Set<string>();
   const txs: Tx[] = [];
   for (const e of picked) if (!seen.has(e.t._id)) { seen.add(e.t._id); txs.push(e.t); }
-  txs.sort((a, b) => b.date.localeCompare(a.date) || b._creationTime - a._creationTime);
+  txs.sort(byDateDesc);
   return { txs, amount: picked.reduce((s, e) => s + e.amount, 0) };
 }
 
