@@ -16,18 +16,19 @@
  * shrinking and rounding its corners over a darkening backdrop, and goes on a long enough pull or
  * a flick; anything less springs back. A pull is never also a tap.
  *
- * "Insights" in the top bar opens what Claude makes of the period (RecapInsights). It is only there
- * once the server has answered whether an answer is stored, so offline the recap is unchanged. What
- * Claude wrote is also in the story (shared/recapAi.ts storyCards): its name for the period on the
- * cover, the findings it chose and the budgets to try as cards before the closing one. Once the
- * person has asked for insights on this device, a recap that has just finished gets them when it is
- * opened, and the cards join the story when the answer arrives.
+ * For an account with AI, a recap gets its insights when it is opened, unasked (Preferences turns
+ * that off per device), and the cards join the story when the answer arrives: Claude's name for the
+ * period on the cover, the findings it chose and the budgets to try before the closing card
+ * (shared/recapAi.ts storyCards). "AI insights" in the top bar opens all of it in one sheet
+ * (RecapInsights); a sheen crosses it while the insights are being written and once when they land
+ * (index.css .ai-insights). It is only there once the server has answered whether an answer is
+ * stored, so offline the recap is unchanged.
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Navigate, useParams, useSearchParams } from "react-router";
 import { useAction, useQuery } from "convex/react";
 import { animate, AnimatePresence, motion, useMotionValue, useReducedMotion, useTransform, type Transition } from "framer-motion";
-import { ChevronLeft, ChevronRight, Loader2, Pause, Play, WandSparkles, X } from "lucide-react";
+import { ChevronLeft, ChevronRight, Pause, Play, WandSparkles, X } from "lucide-react";
 import { api } from "../../../convex/_generated/api";
 import { useStore, useView } from "@/lib/store";
 import { useGoBack } from "@/lib/nav";
@@ -58,7 +59,7 @@ const HOLD_MS = 300;
 /** A pull down past this many px, or faster than PULL_FLICK px/ms, closes the story. */
 const PULL_CLOSE = 140;
 const PULL_FLICK = 0.6;
-/** Insights are written unasked only for a recap whose period ended this recently: looking back through old ones does not use up the month's runs. */
+/** Insights are written again unasked (the entries changed) only for a recap whose period ended this recently: an edit to an old entry does not use up the month's runs on every old recap opened. */
 const AUTO_DAYS = 31;
 const variants = {
   enter: (dir: number) => ({ opacity: 0, x: dir * SLIDE }),
@@ -130,19 +131,20 @@ function Recap({ month }: { month: string }) {
   const at = Math.min(asked, Math.max(0, n - 1));
   if (stored !== ai && (at < n - 1 || asked > at || n < 2)) setAi(stored);
 
-  // Insights unasked, for a recap that has just finished, once the person has asked for them on this device
-  // (the sheet says so): when none are stored, or the entries have changed since. A failure is silent; the button still asks.
-  const auto = !!recap && !!user?.ai && recapAiAuto(userId) && range.to >= addDays(today, -AUTO_DAYS);
+  // Insights unasked, for an account with AI: when none are stored, or (a recap that has just finished) the
+  // entries have changed since. A failure is silent; the sheet still asks.
+  const auto = !!recap && !!user?.ai && recapAiAuto(userId);
+  const recent = range.to >= addDays(today, -AUTO_DAYS);
   const tried = useRef("");
   const [writing, setWriting] = useState(false);
   useEffect(() => {
-    if (!auto || stored === undefined || !sync.connected || sync.pending) return;
+    if (!auto || stored === undefined || (stored && !recent) || !sync.connected || sync.pending) return;
     const hash = buildRecapFacts(view, month)?.hash;
     if (!hash || stored?.hash === hash || tried.current === hash) return;
     tried.current = hash;
     setWriting(true);
     void ask({ key: month }).catch(() => {}).finally(() => setWriting(false));
-  }, [auto, stored, view, month, sync.connected, sync.pending, ask]);
+  }, [auto, recent, stored, view, month, sync.connected, sync.pending, ask]);
 
   // Opening a recap counts as having seen it: the ledger card for that month goes away. The year's card carried December too.
   useEffect(() => {
@@ -275,7 +277,11 @@ function Recap({ month }: { month: string }) {
   const closeButton = (
     <>
       {stored !== undefined && user?.ai ? (
-        <Button variant="ghost" size="sm" className="h-8 gap-1 px-2" title={writing ? "Writing insights" : "AI insights"} onClick={() => setInsights(true)}>{writing ? <Loader2 className="size-4 animate-spin" /> : <WandSparkles className="size-4" />}Insights</Button>
+        <Button variant="ghost" size="sm" className="ai-insights h-8 gap-1 rounded-full bg-foreground/5 px-2.5" data-writing={writing || undefined} aria-busy={writing} title={writing ? "Writing AI insights" : undefined} onClick={() => setInsights(true)}>
+          <WandSparkles className="size-4" />AI insights
+          {/* keyed by the answer, so the sheen crosses once more when new insights land */}
+          <span key={stored?.at ?? 0} aria-hidden="true" className="ai-sheen" />
+        </Button>
       ) : null}
       {!last ? (
         <Button variant="ghost" size="icon" aria-label={stopped ? "Play" : "Pause"} aria-pressed={stopped} title={stopped ? "Play (Space)" : "Pause (Space)"} onClick={() => setStopped((v) => !v)}>
@@ -308,7 +314,7 @@ function Recap({ month }: { month: string }) {
   const drawer = (
     <>
       <RecapDrawer drill={drill} recapKey={month} range={recap.range} onDrill={openDrill} onClose={() => openDrill(null)} />
-      {stored !== undefined ? <RecapInsights recapKey={month} stored={stored} open={insights} onOpenChange={setInsights} /> : null}
+      {stored !== undefined ? <RecapInsights recapKey={month} stored={stored} writing={writing} open={insights} onOpenChange={setInsights} /> : null}
     </>
   );
   if (!wide) {
