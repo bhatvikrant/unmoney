@@ -26,6 +26,9 @@ test("a link names things by name or id, with a subcategory as Food/Coffee or su
   expect(parseEntryLink(link(`category=${food}&sub=Coffee`), s)).toMatchObject({ categoryId: food, subcategoryId: coffee, unknown: [] });
   // a unique start of a name is enough
   expect(parseEntryLink(link("account=Ba"), s).accountId).toBe(bank);
+  // UnSplit's "Add to UnMoney" names its expense; anything that is not an id is left out
+  expect(parseEntryLink(link("amount=120&unsplit=k57abc"), s).unSplit).toBe("k57abc");
+  expect(parseEntryLink(link("amount=120&unsplit=a%20b"), s).unSplit).toBeUndefined();
 });
 
 test("amounts: decimal comma from a phone's locale, thousands separators, and no sign", () => {

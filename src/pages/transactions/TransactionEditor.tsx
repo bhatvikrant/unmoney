@@ -91,6 +91,8 @@ type Form = {
   repeat: RepeatChoice;
   /** An expense that is money back (a negative amount): it comes off its category instead of counting as income. */
   refund: boolean;
+  /** The UnSplit expense whose "Add to UnMoney" opened this form: the saved entry is linked to it. */
+  unSplit?: string;
 };
 
 /** `panel`: shown beside a list on a wide screen (LedgerRoute, SplitLayout) rather than as its own screen. */
@@ -111,6 +113,16 @@ export default function TransactionEditor(props: { panel?: boolean }) {
   // a link from a Shortcut, Back Tap or a bookmark's copied link: /t/new?amount=…&category=…[&save=1]
   const link = useMemo(() => (!id && !draftId && isEntryLink(sp) ? parseEntryLink(sp, view) : null), [id, draftId, sp, view]);
   useSaveFromLink(link, bookmarks, !id && !draftId && sp.get("save") === "1", () => setSp((p) => { const n = new URLSearchParams(p); n.delete("save"); return n; }, { replace: true }));
+  // An UnSplit expense that already has its entry here: that entry opens, rather than a second one being made.
+  // Once, as the link opens: the entry this form saves must not send it there too.
+  const nav = useNavigate();
+  useEffect(() => {
+    const already = link?.unSplit ? view.transactions.find((t) => t.split?.expenseId === link.unSplit) : undefined;
+    if (!already) return;
+    toast("This UnSplit expense is already in UnMoney");
+    nav(`/t/${already._id}`, { replace: true });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const initial = useMemo<Form | null>(() => {
     const base: Form = {
@@ -201,6 +213,7 @@ export default function TransactionEditor(props: { panel?: boolean }) {
         amount: link.amount ? amountInput(link.amount, settings.decimals) : "",
         note: link.note ?? "",
         tags: link.tags ?? [],
+        unSplit: link.unSplit,
       };
     }
     return base;
@@ -602,15 +615,17 @@ function Editor({ initial, id, existing, draft, panel }: { initial: Form; id?: I
         const moving = args.type === "transfer";
         if (moving) play("flutter");
         const flight = moving ? flyMoney(fromRef.current, toRef.current) : 0;
-        await create({
+        const newId = await create({
           ...args,
           repeat: f.repeat.kind === "repeat" ? { frequency: f.repeat.frequency, endDate: f.repeat.endDate } : undefined,
           installment: f.repeat.kind === "installment" ? { count: f.repeat.count } : undefined,
         });
+        // opened from an expense on UnSplit: the entry gets the same link as one split from here
+        if (f.unSplit && args.type === "expense") await setSplit({ ids: [newId], split: { app: "unsplit", expenseId: f.unSplit } });
         // the bills fly on over whatever comes next (they are drawn above the page): saving does not wait for them
         if (moving) window.setTimeout(() => play("ding"), flight);
         if (mode === "continue") {
-          const next: Form = { ...f, amount: "", subAmount: "", note: "", description: "", tags: [], photoIds: [], fee: "", feeOn: false, repeat: { kind: "none" }, refund: false };
+          const next: Form = { ...f, amount: "", subAmount: "", note: "", description: "", tags: [], photoIds: [], fee: "", feeOn: false, repeat: { kind: "none" }, refund: false, unSplit: undefined };
           setF(next);
           setBaseline(next);
         } else {
@@ -670,6 +685,17 @@ function Editor({ initial, id, existing, draft, panel }: { initial: Form; id?: I
       <PageHeader back={!panel} title={title} right={panel ? <Button variant="ghost" size="icon" aria-label="Close" title="Close (Esc)" onClick={() => closeEntry()}><X className="size-4" /></Button> : undefined} />
       <Page className={panel ? "pb-4" : isEdit ? "pb-36" : "pb-24"}>
         {draft ? <GmailBanner from={draft.from} receivedAt={draft.receivedAt} subject={draft.subject} messageId={draft.messageId} /> : existing?.source ? <GmailBanner messageId={existing.source.messageId} /> : null}
+        {/* opened by "Add to UnMoney" on an UnSplit expense: said where the Gmail banner says it, and linked to the expense once saved */}
+        {!isEdit && f.unSplit && f.type === "expense" ? (
+          <div className="mx-4 mt-3 flex items-center gap-2 rounded-md border bg-muted/40 px-3 py-2 text-xs">
+            <Users className="size-3.5 shrink-0 text-muted-foreground" aria-hidden />
+            <div className="min-w-0 flex-1">
+              <div className="truncate">From <span className="font-medium">UnSplit</span></div>
+              <div className="truncate text-muted-foreground">Linked to the expense once saved</div>
+            </div>
+            <a href={expenseUrl(f.unSplit)} target="_blank" rel="noopener" className="flex shrink-0 items-center gap-1 hover:underline underline-offset-4">Open in UnSplit <ExternalLink className="size-3" /></a>
+          </div>
+        ) : null}
         {user?.ai && !isEdit && !draft ? (
           <div className="px-4 pt-4">
             <div className="flex gap-2">
