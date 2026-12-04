@@ -1,7 +1,8 @@
 import { useSyncExternalStore } from "react";
 
 /**
- * UI sounds, generated with the Web Audio API: no audio files to download or cache.
+ * UI sounds. The clicks (tick, pop, tock, thunk) are recordings played by the `button-sounds`
+ * package from /sounds; the longer cues (flutter, ding, bell) are generated with the Web Audio API.
  *
  * Rules: a sound only ever follows something the person just did (a tap, a swipe), never a page
  * load or a sync. Everything plays quietly, and ticks are rate-limited so a fast scrub stays a
@@ -29,6 +30,7 @@ let enabled = typeof window === "undefined" ? false : readEnabled();
 
 export function setSoundsEnabled(on: boolean) {
   enabled = on;
+  if (on) loadClicks();
   try {
     localStorage.setItem(KEY, on ? "on" : "off");
   } catch {
@@ -47,6 +49,43 @@ export function useSoundsEnabled(): boolean {
     () => enabled,
     () => false,
   );
+}
+
+// Recorded clicks: [file in /sounds, which half of the press/release pair, volume]. Each file holds
+// several takes and the package picks one at random, so a repeated click never sounds identical.
+const CLICKS = {
+  tick: ["sd-clicky", "press", 0.25],
+  tock: ["uhk-soft", "press", 0.4],
+  pop: ["uhk-soft", "release", 0.4],
+  thunk: ["low-thumps", "press", 0.5],
+} as const;
+type Click = keyof typeof CLICKS;
+
+type Lib = typeof import("button-sounds");
+let lib: Lib | undefined;
+let loading = false;
+
+/** Fetches the package, howler and the recordings, none of which are in the main bundle. */
+function loadClicks() {
+  if (loading) return;
+  loading = true;
+  import("button-sounds")
+    .then((m) => {
+      m.setPath("/sounds");
+      new Set(Object.values(CLICKS).map((c) => c[0])).forEach((f) => m.load(f));
+      lib = m;
+    })
+    .catch(() => {
+      loading = false; // offline or a stale deploy: try again on the next click
+    });
+}
+
+function click(name: Click, delay: number) {
+  if (!lib) return loadClicks(); // not here yet: skip this click rather than play it late
+  const [file, half, volume] = CLICKS[name];
+  const go = () => lib?.[half](file, { volume });
+  if (delay) window.setTimeout(go, delay * 1000);
+  else go();
 }
 
 let ctx: AudioContext | null = null;
@@ -148,17 +187,7 @@ function vibrate(ms: number) {
   }
 }
 
-const SOUNDS: Record<SoundName, (at: number) => void> = {
-  tick: (at) => noise(0.012, 0.35, 4200, 2, "bandpass", at),
-  pop: (at) => {
-    tone(480, 920, 0.08, 0.5, "sine", at);
-    noise(0.01, 0.2, 3000, 1, "bandpass", at);
-  },
-  tock: (at) => tone(950, 620, 0.05, 0.35, "triangle", at),
-  thunk: (at) => {
-    tone(210, 95, 0.12, 0.7, "sine", at);
-    noise(0.05, 0.25, 600, 1, "lowpass", at);
-  },
+const SOUNDS: Record<Exclude<SoundName, Click>, (at: number) => void> = {
   // paper bills, then a soft landing. The caller follows it with "ding" or "bell".
   flutter: (at) => {
     for (let i = 0; i < 7; i++)
@@ -205,11 +234,14 @@ export function play(name: SoundName, delay = 0) {
     lastTick = now;
   }
   try {
-    SOUNDS[name](delay);
+    if (name in CLICKS) click(name as Click, delay);
+    else {
+      SOUNDS[name as Exclude<SoundName, Click>](delay);
+      sleepSoon(delay);
+    }
   } catch {
     // an audio graph error must never break the action that triggered it
   }
-  sleepSoon(delay);
   const ms = HAPTIC[name];
   if (ms && delay === 0) vibrate(ms);
 }
@@ -245,4 +277,10 @@ if (typeof window !== "undefined") {
     capture: true,
     passive: true,
   });
+  // The recordings load once the page is idle, so they are decoded before the first tap.
+  const warm = () => {
+    if (enabled) loadClicks();
+  };
+  if (window.requestIdleCallback) window.requestIdleCallback(warm, { timeout: 4000 });
+  else window.setTimeout(warm, 1500); // Safari
 }
