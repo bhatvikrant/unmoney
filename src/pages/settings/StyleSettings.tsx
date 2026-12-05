@@ -50,7 +50,7 @@ export default function StyleSettings() {
           <div className="border-b px-4 py-3">
             <div className="text-sm"><span id={patternId}>Pattern</span></div>
             <div className="text-xs text-muted-foreground">{PATTERNS[pattern]}{pattern === "glow" ? ", in the accent colour" : ""}</div>
-            <div role="radiogroup" aria-labelledby={patternId} className="mt-2.5 grid grid-cols-6 gap-2">
+            <div role="radiogroup" aria-labelledby={patternId} className="mt-2.5 grid grid-cols-5 gap-2">
               {Object.entries(PATTERNS).map(([k, label]) => (
                 <button key={k} type="button" role="radio" aria-checked={pattern === k} aria-label={label} title={label} onClick={() => update({ patch: { pattern: k } })} data-pattern={k} className={cn("page-pattern h-12 rounded-md border bg-background", focus, pattern === k && chosen)} />
               ))}

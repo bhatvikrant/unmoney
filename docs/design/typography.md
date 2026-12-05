@@ -62,7 +62,7 @@ Three weights: `font-normal` (400), `font-medium` (500), `font-semibold` (600). 
 Any number that sits in a column or changes in place uses tabular digits, so digits don't shift sideways as values change.
 
 - Amounts: `Money` and `RollingNumber` already apply it.
-- Anything else numeric (a count, a year, a percentage in a list): add the `tabular` class (`src/index.css:342`).
+- Anything else numeric (a count, a year, a percentage in a list): add the `tabular` class (`src/index.css:379`).
 
 `tabular` and Tailwind's `tabular-nums` do the same thing. `tabular` is the app's class with 70 uses against 24; write `tabular` in new code.
 
