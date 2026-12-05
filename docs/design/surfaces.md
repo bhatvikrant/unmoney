@@ -70,7 +70,7 @@ Every tappable element answers taps over at least 44px on a touch screen, withou
 
 - `Button`, `Switch`, `Checkbox`: an unseen `::after` extends the hit area. Nothing to add.
 - `Input`: 44px tall under `pointer-coarse`, 32px otherwise.
-- A raw `<button>` smaller than 44px: add `tap-target` (`src/index.css:351`).
+- A raw `<button>` smaller than 44px: add `tap-target` (`src/index.css:369`).
 - A raw `<button>` that is a full tile or tab: add `pointer-coarse:min-h-11`.
 
 Size for touch with `pointer-coarse:` and `pointer-fine:`, never with `sm:` or `md:`. A narrow desktop window is not a touch screen and a tablet is not a mouse.

@@ -298,11 +298,29 @@
 }
 [data-pattern="dots"] {
   --pattern: radial-gradient(circle, color-mix(in oklch, var(--foreground) 16%, transparent) 1px, transparent 1.5px);
-  --pattern-size: 16px 16px;
+  --pattern-size: 12px 12px;
 }
 [data-pattern="grid"] {
   --pattern: linear-gradient(var(--pattern-ink) 1px, transparent 1px), linear-gradient(90deg, var(--pattern-ink) 1px, transparent 1px);
-  --pattern-size: 24px 24px;
+  --pattern-size: 20px 20px;
+}
+[data-pattern="ruled"] {
+  --pattern: linear-gradient(transparent 21px, var(--pattern-ink) 21px);
+  --pattern-size: 100% 22px;
+}
+/* a 1px line across the corner of a 12px tile: half the gradient's length is the tile's diagonal, so the lines meet */
+[data-pattern="hatch"] {
+  --pattern: repeating-linear-gradient(45deg, var(--pattern-ink) 0, var(--pattern-ink) 1px, transparent 0, transparent 50%);
+  --pattern-size: 12px 12px;
+}
+[data-pattern="hatchrev"] {
+  --pattern: repeating-linear-gradient(-45deg, var(--pattern-ink) 0, var(--pattern-ink) 1px, transparent 0, transparent 50%);
+  --pattern-size: 12px 12px;
+}
+/* two dot grids that do not line up, so it reads as texture and not as a grid */
+[data-pattern="grain"] {
+  --pattern: radial-gradient(circle, var(--pattern-ink) 1px, transparent 1px), radial-gradient(circle, var(--pattern-ink) 1px, transparent 1px);
+  --pattern-size: 3px 3px, 5px 5px;
 }
 /* drawn in mid grey, which reads on a light page and a dark one alike (an image cannot take a theme colour) */
 [data-pattern="waves"] {
