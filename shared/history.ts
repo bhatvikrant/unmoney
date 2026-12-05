@@ -6,7 +6,7 @@
  */
 import type { Doc } from "../convex/_generated/dataModel";
 import type { OpKind, Snapshot } from "./ops";
-import { kindLabel } from "./defaults";
+import { CARD_NETWORKS, kindLabel } from "./defaults";
 import { formatMoney } from "./money";
 import { resolveKind } from "./ledger";
 
@@ -65,6 +65,7 @@ function accountChanges(before: Snapshot, after: Snapshot, was: Doc<"accounts">,
   if (now.bankName !== was.bankName) out.push(now.bankName ? `bank ${now.bankName}` : "bank name removed");
   if (now.last4 !== was.last4) out.push(now.last4 ? `last 4 digits ${now.last4}` : "last 4 digits removed");
   if (now.color !== was.color) out.push("card colour changed");
+  if (now.network !== was.network) out.push(now.network ? `card network ${CARD_NETWORKS.find((n) => n.value === now.network)?.name ?? now.network}` : "card network removed");
   if (now.creditLimit !== was.creditLimit) out.push(now.creditLimit !== undefined ? `credit limit ${money(after, now.creditLimit)}` : "credit limit removed");
   if ((now.description ?? "") !== (was.description ?? "")) out.push(now.description ? "description changed" : "description removed");
   return out;

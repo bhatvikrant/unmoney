@@ -185,6 +185,8 @@ export default defineSchema({
     last4: v.optional(v.string()),
     /** Cards only: background of the card in the app, "#rrggbb". */
     color: v.optional(v.string()),
+    /** Cards only: the network whose logo the card shows, one of CARD_NETWORKS ("visa", "mastercard"…). */
+    network: v.optional(v.string()),
     /** Credit cards only: the most the card can owe, for "available credit" and how much of it is used. */
     creditLimit: v.optional(v.number()),
     /** Credit cards only: true when the user pays this card outside UnMoney, so no due date, "Overdue" or bill reminder is shown. */
