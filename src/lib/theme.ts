@@ -36,7 +36,7 @@ export const TINTS: Record<string, { label: string; hue?: number }> = {
   rose: { label: "Rose", hue: 10 },
 };
 /** What is drawn behind the cards; each key is a [data-pattern] rule in index.css. */
-export const PATTERNS: Record<string, string> = { none: "None", dots: "Dots", grid: "Grid", waves: "Waves", plus: "Crosses", glow: "Glow" };
+export const PATTERNS: Record<string, string> = { none: "None", dots: "Dot grid", grid: "Graph paper", ruled: "Ruled", hatch: "Hatch", hatchrev: "Hatch reverse", grain: "Grain", waves: "Waves", plus: "Crosses", glow: "Glow" };
 /** Corner roundness; each key but "soft" (the stock radius) is a [data-corners] rule in index.css. */
 export const CORNERS: Record<string, string> = { sharp: "Sharp", soft: "Soft", round: "Round" };
 
