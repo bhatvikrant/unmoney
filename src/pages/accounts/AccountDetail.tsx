@@ -114,7 +114,7 @@ export default function AccountDetail() {
         ) : null}
         {data.kind === "card" || data.kind === "debitCard" ? (
           <div className="px-4 pt-4 pb-1">
-            <CardFace kind={data.kind} name={a.name} bankName={a.bankName} last4={a.last4} color={cardColorOf({ kind: data.kind, color: a.color })} className="mx-auto sm:mx-0"
+            <CardFace kind={data.kind} name={a.name} bankName={a.bankName} last4={a.last4} color={cardColorOf({ kind: data.kind, color: a.color })} network={a.network} className="mx-auto sm:mx-0"
               footer={available !== undefined ? <><span className="block text-[10px] uppercase tracking-wider opacity-75">Available</span><span className="text-sm font-semibold tabular">{fmt(available)}</span></> : undefined} />
           </div>
         ) : null}

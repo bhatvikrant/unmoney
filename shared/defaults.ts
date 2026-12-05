@@ -37,6 +37,14 @@ export const CARD_COLORS: { name: string; value: string }[] = [
   { name: "Pearl", value: "#f1efe9" },
 ];
 
+/** The networks a card can name; its logo is drawn on the card (src/components/CardFace.tsx). */
+export const CARD_NETWORKS = [
+  { value: "visa", name: "Visa" },
+  { value: "mastercard", name: "Mastercard" },
+  { value: "rupay", name: "RuPay" },
+  { value: "amex", name: "Amex" },
+] as const;
+
 /** A card with no colour chosen: credit cards midnight, debit cards sapphire. */
 export function cardColorOf(a: { kind?: string; color?: string }): string {
   return a.color ?? (a.kind === "debitCard" ? "#1d4ed8" : "#1e293b");
