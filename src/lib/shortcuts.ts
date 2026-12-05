@@ -45,11 +45,18 @@ export function useShortcuts(keys: Record<string, () => void>, enabled = true) {
  * swipe on an open row closes it. A right swipe on a closed row still counts. `onRowTook` hears
  * about a left swipe that would have been "next" but went to a row.
  */
+function* ancestors(el: HTMLElement | null) {
+  for (; el && el !== document.body; el = el.parentElement) yield el;
+}
+
 export function useSwipe(onLeft: () => void, onRight: () => void, enabled = true, onRowTook?: () => void) {
   const start = useRef<{ x: number; y: number; row?: string } | null>(null);
   return {
     onTouchStart: (e: TouchEvent) => {
-      const row = (e.target as HTMLElement).closest?.("[data-swipe-row]")?.getAttribute("data-swipe-row") ?? undefined;
+      const target = e.target as HTMLElement;
+      // a swipe that starts in something that scrolls sideways (the tab strip, a wide table) is that thing's
+      const sideways = [...ancestors(target)].some((el) => el.scrollWidth > el.clientWidth && /auto|scroll/.test(getComputedStyle(el).overflowX));
+      const row = sideways ? "open" : target.closest?.("[data-swipe-row]")?.getAttribute("data-swipe-row") ?? undefined;
       start.current = enabled && e.touches.length === 1 ? { x: e.touches[0].clientX, y: e.touches[0].clientY, row } : null;
     },
     onTouchEnd: (e: TouchEvent) => {

@@ -101,7 +101,7 @@ export default function StatsPage() {
             <div className="bg-card border-y">
               {data?.items.map((it, i) => (
                 <button key={it.id} type="button" aria-current={pathname === `/stats/c/${encodeURIComponent(it.id)}` || undefined} onClick={() => nav(`/stats/c/${encodeURIComponent(it.id)}?${categoryQuery}`)} className="w-full flex items-center gap-3 px-4 py-2.5 border-b last:border-b-0 text-sm hover:bg-accent/40 active:bg-accent text-left aria-[current]:bg-accent pointer-coarse:min-h-11">
-                  <span className="flex items-center gap-1.5 w-14 shrink-0 text-[11px] tabular text-muted-foreground"><span className="h-2.5 w-2.5 shrink-0 rounded-[3px]" style={{ background: colorAt(i, data.items.length) }} /><span>{Math.round(it.pct * 100)}%</span></span>
+                  <span className="flex items-center gap-1.5 w-14 shrink-0 text-[11px] tabular text-muted-foreground"><span className="h-2.5 w-2.5 shrink-0 rounded-[3px]" style={{ background: colorAt(i, data.items.length) }} /><span>{it.pct > 0 && it.pct < 0.005 ? "<1" : Math.round(it.pct * 100)}%</span></span>
                   <span className="flex-1 min-w-0"><span className="block truncate">{it.name}</span>{budgets?.get(it.id) ? <BudgetFlag item={budgets.get(it.id)!} /> : null}</span>
                   <Money amount={it.amount} kind={type} />
                 </button>

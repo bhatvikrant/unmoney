@@ -1,8 +1,9 @@
 import { useLayoutEffect, type RefObject } from "react";
 
 /** The rise itself (index.css, `.settle-row`), and the longest stagger, however many rows show. */
-const RISE_MS = 340;
-const SPREAD_MS = 300;
+// a month change happens many times a day: the whole rise stays under 400ms
+const RISE_MS = 240;
+const SPREAD_MS = 150;
 
 // The key whose rows last finished rising: a list that comes back showing the same thing (the
 // page was left and returned to) just shows.

@@ -27,7 +27,7 @@ import { isIOS, promptInstall, useInstallState } from "@/lib/pwa";
 import { PageHeader, Page } from "@/components/shell/PageHeader";
 import { AiHow, Row, Section } from "@/components/shell/misc";
 import { SwipeToDelete, useSwipedRow } from "@/components/shell/SwipeToDelete";
-import { Button } from "@/components/ui/button";
+import { Button, ButtonLabel } from "@/components/ui/button";
 import { useConfirm } from "@/components/ConfirmDialog";
 import { ColumnMapping } from "./ColumnMapping";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -176,7 +176,7 @@ export default function ImportPage() {
               <Row
                 label="Choose a file"
                 hint="Money Manager’s Excel export, or a bank statement (CSV or Excel): you match its columns next"
-                right={<Button size="sm" variant="outline" disabled={reading} onClick={() => pickRef.current?.click()}>{reading ? "Reading…" : "Choose"}</Button>}
+                right={<Button size="sm" variant="outline" disabled={reading} onClick={() => pickRef.current?.click()}><ButtonLabel current={reading ? "Reading…" : "Choose"} labels={["Choose", "Reading…"]} /></Button>}
               />
               <input
                 ref={pickRef}

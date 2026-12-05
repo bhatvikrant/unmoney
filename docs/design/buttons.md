@@ -86,7 +86,7 @@ Is it icon-only?
 - **Icons inside a labelled button take no size and no margin.** `Button` sizes them to 16px and sets the gap. Icon first, then the label.
 - **`Button` is `type="button"`.** A submit button says `type="submit"`, and `form="id"` when it sits in a `DialogFooter` outside its form (`src/pages/settings/AccountGroupSettings.tsx:65`).
 - **A save button is disabled while it saves.** `const [saving, once] = useOnce()` from `src/lib/once.ts`, then `once(save)` and `disabled={saving}`. A second tap otherwise saves twice.
-- **A slow destructive button changes its label while it runs**: `{busy ? "Deleting…" : "Delete account"}` (`src/pages/settings/DeleteAccount.tsx:56`).
+- **A slow destructive button changes its label while it runs**, through `ButtonLabel` so it keeps the width of its longest label: `<ButtonLabel current={busy ? "Deleting…" : "Delete account"} labels={["Delete account", "Deleting…"]} />` (`src/pages/settings/DeleteAccount.tsx:56`).
 
 ## Fab
 

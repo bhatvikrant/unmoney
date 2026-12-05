@@ -24,6 +24,14 @@ import { SHARE_CACHE } from "./share";
 import { clearSafetyCopies } from "./safetyCopy";
 import { usage } from "./usage";
 import type { Meta, Profile, QueuedOp } from "./db";
+import { dataMode, fixtureFor, WORST_USER } from "./worstCase";
+
+// Dev only (break-ui): a worst-case dataset in place of the real copy, read-only (worstCase.ts).
+const FIXTURE_MODE = import.meta.env.DEV ? dataMode() : "demo";
+const FIXTURE = import.meta.env.DEV && FIXTURE_MODE !== "demo" ? { view: fixtureFor(FIXTURE_MODE), user: WORST_USER[FIXTURE_MODE] } : null;
+/** The worst-case data is on: the app renders it without signing in. Always false in a build. */
+export const fixtureOn = !!FIXTURE;
+const refuse = async (): Promise<never> => { toast("Worst-case data is read-only"); throw new Error("Worst-case data is read-only"); };
 
 export type SyncStatus = {
   /** The websocket to Convex is up. */
@@ -634,6 +642,10 @@ export function OfflineProvider({ children }: { children: ReactNode }) {
     clearLocal,
   }), [ready, effectiveBase, me, meta, view, conn.isWebSocketConnected, offline, live, ops.length, syncing, lastError, dispatch, dispatchTracked, whenSynced, enqueueUpload, blobUrls, rememberPhotoUrls, clearLocal]);
 
+  if (FIXTURE) {
+    const f: Store = { ...value, ready: true, hasLocal: true, userId: "fixture", user: FIXTURE.user, view: FIXTURE.view, status: { ...value.status, connected: true, offline: false, live: true, pending: 0 }, dispatch: refuse, dispatchTracked: refuse };
+    return <Ctx.Provider value={f}><ViewCtx.Provider value={FIXTURE.view}><DispatchCtx.Provider value={refuse}>{children}</DispatchCtx.Provider></ViewCtx.Provider></Ctx.Provider>;
+  }
   return <Ctx.Provider value={value}><ViewCtx.Provider value={view}><DispatchCtx.Provider value={dispatch}>{children}</DispatchCtx.Provider></ViewCtx.Provider></Ctx.Provider>;
 }
 

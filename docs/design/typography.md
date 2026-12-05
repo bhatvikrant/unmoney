@@ -1,6 +1,6 @@
 # Typography
 
-One family: Geist Variable, set as `--font-sans` in `src/index.css:10` and applied to `html`. `--font-heading` points at the same family. There is no serif and no display face. `font-mono` appears once, for a paper-receipt mock on the public features page; never use it in the app.
+One family: Geist Variable, set as `--font-sans` in `src/index.css:20` and applied to `html`, with a metric-matched Arial (`Geist Fallback`, `src/index.css:6`) so the swap moves no text. `--font-heading` points at the same family. There is no serif and no display face. `font-mono` appears once, for a paper-receipt mock on the public features page; never use it in the app.
 
 `body` is `antialiased`, and `h1`, `h2`, `h3` get `text-wrap: balance` from the base layer. Don't repeat either.
 
@@ -62,7 +62,7 @@ Three weights: `font-normal` (400), `font-medium` (500), `font-semibold` (600). 
 Any number that sits in a column or changes in place uses tabular digits, so digits don't shift sideways as values change.
 
 - Amounts: `Money` and `RollingNumber` already apply it.
-- Anything else numeric (a count, a year, a percentage in a list): add the `tabular` class (`src/index.css:332`).
+- Anything else numeric (a count, a year, a percentage in a list): add the `tabular` class (`src/index.css:342`).
 
 `tabular` and Tailwind's `tabular-nums` do the same thing. `tabular` is the app's class with 70 uses against 24; write `tabular` in new code.
 

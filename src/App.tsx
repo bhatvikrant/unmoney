@@ -2,7 +2,8 @@ import { lazy, memo, Suspense, useEffect, useLayoutEffect, useRef, useState, use
 import { Navigate, Route, Routes, useLocation, useNavigationType } from "react-router";
 import { useConvexAuth } from "@convex-dev/auth/react";
 import { AppDataProvider } from "@/lib/app";
-import { useStore } from "@/lib/store";
+import { fixtureOn, useStore } from "@/lib/store";
+import { DevDataToggle } from "@/components/DevDataToggle";
 import { settingsOf } from "../shared/views";
 import { toast } from "sonner";
 import { awayTooLong, clearFailures, clearUnlock, isLocked, markHidden, markUnlocked } from "@/lib/passcode";
@@ -68,7 +69,7 @@ function ScreenLoadingBar() {
   if (!busy || !shown) return null;
   return (
     <div role="progressbar" aria-label="Loading" className="fixed inset-x-0 top-0 z-[100] h-[3px] overflow-hidden">
-      <div className="h-full w-1/3 bg-primary animate-[screen-loading_1s_ease-in-out_infinite] motion-reduce:w-full motion-reduce:animate-none motion-reduce:opacity-60" />
+      <div className="h-full w-1/3 bg-primary animate-[screen-loading_1s_linear_infinite] motion-reduce:w-full motion-reduce:animate-none motion-reduce:opacity-60" />
     </div>
   );
 }
@@ -315,6 +316,7 @@ export default function App() {
     <>
       <ScrollToTop />
       <ScreenLoadingBar />
+      {import.meta.env.DEV ? <DevDataToggle /> : null}
       <Suspense fallback={<Splash />}>
         <Screens />
       </Suspense>
@@ -333,7 +335,7 @@ function Screens() {
   if (!ready) return <Splash />;
   // A copy of the ledger on this device: use it, whatever the network is doing.
   if (hasLocal) {
-    if (!isAuthenticated && !isLoading) return <SignIn />;
+    if (!isAuthenticated && !isLoading && !fixtureOn) return <SignIn />;
     return <Gate />;
   }
   if (isLoading) return <Splash />;

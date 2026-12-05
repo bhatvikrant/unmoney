@@ -245,7 +245,7 @@ function ago(date: string, today: string): string {
   if (days < 14) return `${days} days ago`;
   if (days < 60) return `${Math.floor(days / 7)} weeks ago`;
   const months = Math.floor(days / 30.44);
-  return months < 24 ? `${months} months ago` : `${Math.floor(months / 12)} years ago`;
+  return months < 24 ? `${months} month${months === 1 ? "" : "s"} ago` : `${Math.floor(months / 12)} years ago`;
 }
 
 /**

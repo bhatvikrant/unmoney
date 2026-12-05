@@ -139,7 +139,7 @@ export default function SubCurrencySettings() {
       <BottomSheet open={adding} onOpenChange={setAdding} title="Add currency">
         <div className="px-2 space-y-2">
           <Input placeholder="Search" aria-label="Search currencies" value={q} onChange={(e) => setQ(e.target.value)} />
-          <div className="max-h-64 overflow-y-auto border rounded-md divide-y">
+          <div className="max-h-64 overflow-y-auto overscroll-contain border rounded-md divide-y">
             {options.map((c) => <button key={c.code} type="button" disabled={busy} onClick={() => addStandard(c.code)} className="w-full flex justify-between px-3 py-2 text-sm hover:bg-accent active:bg-accent"><span>{c.name}</span><span className="text-muted-foreground">{c.code}</span></button>)}
           </div>
           <Button variant="outline" className="w-full" onClick={() => { setAdding(false); setCustom({ code: "", name: "", symbol: "", rate: localNumber(1), flip: true, decimals: "2" }); }}>Custom currency (gold, points, crypto…)</Button>
