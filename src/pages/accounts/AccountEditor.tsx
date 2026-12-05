@@ -18,7 +18,7 @@ import { DeletePaymentMethodDialog } from "./DeletePaymentMethodDialog";
 import { amountInput, LOCALE_DECIMAL } from "@/lib/format";
 import { toMinor } from "../../../shared/money";
 import { ACCOUNT_KINDS, cardColorOf, type AccountKind } from "../../../shared/defaults";
-import { CardColorPicker, CardFace } from "@/components/CardFace";
+import { CardColorPicker, CardFace, CardNetworkPicker } from "@/components/CardFace";
 import { NO_GROUP, NO_GROUP_NAME } from "../../../shared/views";
 import { drawsFromLinked } from "../../../shared/ledger";
 import { suggestMethods, type MethodSuggestion } from "../../../shared/gmail/suggest";
@@ -54,6 +54,7 @@ export default function AccountEditor() {
     bankName: existing?.bankName ?? "",
     last4: existing?.last4 ?? "",
     color: existing?.color ?? "",
+    network: existing?.network ?? "",
   }), [existing, settings.decimals]);
   // what the mail saved to this method says it is, where it has no type, bank or digits (shared/gmail/suggest.ts)
   const view = useView();
@@ -103,6 +104,7 @@ export default function AccountEditor() {
         bankName: isCard ? f.bankName.trim() || undefined : undefined,
         last4: isCard || kind === "bank" ? f.last4 || undefined : undefined,
         color: isCard ? f.color || undefined : undefined,
+        network: isCard ? f.network || null : undefined,
       };
       if (args.last4 && args.last4.length !== 4) throw new Error("Enter all 4 last digits, or leave them empty");
       if (id) await update({ id: id as Id<"accounts">, ...args }); else await create(args);
@@ -138,10 +140,11 @@ export default function AccountEditor() {
         {isCard ? (
           // The card is the form: name, bank and last digits are typed onto it.
           <div className="space-y-3">
-            <CardFace kind={kind} name={f.name} bankName={f.bankName} last4={f.last4} color={f.color || cardColorOf({ kind })} className="mx-auto"
+            <CardFace kind={kind} name={f.name} bankName={f.bankName} last4={f.last4} color={f.color || cardColorOf({ kind })} network={f.network} className="mx-auto"
               edit={{ autoFocus: !id, onChange: (field, value) => setF((p) => ({ ...p, [field]: value })) }} />
             <p className="text-center text-xs text-muted-foreground">Tap the card to type its name. Bank and last 4 digits are optional, just to tell your cards apart.</p>
             <div className="flex justify-center"><CardColorPicker value={f.color || cardColorOf({ kind })} onChange={(color) => setF((p) => ({ ...p, color }))} /></div>
+            <CardNetworkPicker value={f.network} onChange={(network) => setF((p) => ({ ...p, network }))} />
           </div>
         ) : (
           <div className="space-y-1.5"><Label htmlFor="pm-name">Name</Label><Input id="pm-name" value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} autoFocus={!id} /></div>

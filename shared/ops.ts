@@ -10,7 +10,7 @@
 import type { Doc, Id } from "../convex/_generated/dataModel";
 import { addMonths, diffDays, todayISO } from "./dates";
 import { currencyInfo } from "./currencies";
-import { DEFAULT_ACCOUNTS, DEFAULT_EXPENSE_CATEGORIES, DEFAULT_GROUPS, DEFAULT_INCOME_CATEGORIES, type AccountKind } from "./defaults";
+import { CARD_NETWORKS, DEFAULT_ACCOUNTS, DEFAULT_EXPENSE_CATEGORIES, DEFAULT_GROUPS, DEFAULT_INCOME_CATEGORIES, type AccountKind } from "./defaults";
 import { drawsFromLinked, resolveKind } from "./ledger";
 import { firstDateAfter, nextOccurrence, type Frequency } from "./repeat";
 import { monthKeyForDate, monthRange } from "./period";
@@ -133,6 +133,8 @@ export type AccountFields = {
   bankName?: string;
   last4?: string;
   color?: string;
+  /** Cards only: one of CARD_NETWORKS. Left out keeps the card's network (callers that don't know about it); null removes it. */
+  network?: string | null;
   /** Credit cards only. Left out keeps the card's limit (callers that don't know about it); null removes it. */
   creditLimit?: number | null;
   /** Credit cards only: true turns off the due date, "Overdue" and the bill reminder. Left out keeps the card's setting. */
@@ -866,6 +868,7 @@ function validateAccount(w: Work, a: AccountFields, selfId?: Id<"accounts">): Ac
   if (isCardKind(kind)) {
     if (a.bankName && a.bankName.trim().length > MAX_NAME) throw new Error("Bank name must be at most 40 characters");
     if (a.color && !/^#[0-9a-f]{6}$/i.test(a.color)) throw new Error("Pick a card colour");
+    if (a.network && !CARD_NETWORKS.some((n) => n.value === a.network)) throw new Error("Pick a card network from the list");
   }
   if ((kind === "debitCard" || kind === "upi") && a.linkedAccountId) {
     if (a.linkedAccountId === selfId) throw new Error("A payment method cannot link to itself");
@@ -1498,7 +1501,7 @@ const handlers: Handlers = {
 
   "accounts.create": (w, a) => {
     const kind = validateAccount(w, a);
-    return w.insert("accounts", { ...a, kind, ...cardFields(kind, a), creditLimit: kind === "card" ? a.creditLimit ?? undefined : undefined, noDueTracking: kind === "card" && a.noDueTracking ? true : undefined, name: a.name.trim(), order: nextOrder(w.snap.accounts) });
+    return w.insert("accounts", { ...a, kind, ...cardFields(kind, a), network: isCardKind(kind) ? a.network ?? undefined : undefined, creditLimit: kind === "card" ? a.creditLimit ?? undefined : undefined, noDueTracking: kind === "card" && a.noDueTracking ? true : undefined, name: a.name.trim(), order: nextOrder(w.snap.accounts) });
   },
   "accounts.update": (w, { id, ...a }) => {
     const was = w.must("accounts", id);
@@ -1513,6 +1516,7 @@ const handlers: Handlers = {
       paymentDay: kind === "card" ? a.paymentDay : undefined,
       linkedAccountId: kind === "debitCard" || kind === "upi" ? a.linkedAccountId : undefined,
       ...cardFields(kind, a),
+      network: !isCardKind(kind) || a.network === null ? undefined : a.network ?? was.network,
       creditLimit: kind !== "card" || a.creditLimit === null ? undefined : a.creditLimit ?? was.creditLimit,
       noDueTracking: kind !== "card" ? undefined : (a.noDueTracking ?? was.noDueTracking) || undefined,
     });

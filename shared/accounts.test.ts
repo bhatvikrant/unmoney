@@ -53,3 +53,21 @@ test("a bank account keeps the last 4 digits of its number; other non-card metho
   s = run(s, "accounts.create", { ...method, name: "Wallet", kind: "cash", last4: "1111" });
   expect(acc(s, "Wallet").last4).toBeUndefined();
 });
+
+test("a card keeps its network when an edit leaves it out; null, or no longer being a card, removes it", () => {
+  let s = setup();
+  const card = () => acc(s, "Card");
+  const edit = (extra: object) => { s = run(s, "accounts.update", { ...card(), id: card()._id, network: undefined, ...extra }); };
+  edit({ network: "visa" });
+  expect(card().network).toBe("visa");
+  edit({}); // an older app, or a screen that changes something else
+  expect(card().network).toBe("visa");
+  expect(() => edit({ network: "discover" })).toThrow(/card network/);
+  edit({ network: null });
+  expect(card().network).toBeUndefined();
+  edit({ network: "rupay" });
+  edit({ kind: "bank" });
+  expect(card().network).toBeUndefined();
+  s = run(s, "accounts.create", { ...method, name: "Debit 2", kind: "debitCard", linkedAccountId: acc(s, "Bank")._id, network: "mastercard" });
+  expect(acc(s, "Debit 2").network).toBe("mastercard");
+});
