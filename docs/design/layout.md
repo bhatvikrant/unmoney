@@ -105,7 +105,7 @@ Props: `list`, `label`, `width` (default 480), `keyParams`. Widths in use: 480 a
 - A bar pinned to the bottom takes its classes from `useBottomBar()`. It returns a fixed bar above the tab bar on a full screen and a sticky one inside a column. A hand-written `fixed bottom-0` covers the neighbouring column.
 
 ```tsx
-// Correct — src/App.tsx:248
+// Correct — src/App.tsx:249
 <Route path="search" element={<SplitLayout list={<SearchPage />} label="Entry" width={440} />}>
 ```
 

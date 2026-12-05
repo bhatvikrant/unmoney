@@ -156,7 +156,7 @@ export default function TransactionsPage() {
         }
       />
       {/* swipe sideways to change month, like Money Manager */}
-      <div {...swipe} className="min-h-[70dvh]">
+      <div {...swipe} className="min-h-[70svh]">
       <Page className={cn(bulk.active && view === "daily" && "pb-40")}>
         {/* first week of the month: last month's recap, under the summary bar */}
         <RecapNudge month={month} />
@@ -216,7 +216,8 @@ function CalendarView({ txs, range }: { txs: Tx[]; range: { from: string; to: st
   const names = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
   // amounts without the symbol, keeping the sign (a refund day is negative)
   const { settings: st } = useApp();
-  const short = (n: number) => formatNumber(n, st.decimals);
+  // a phone-width cell holds about 6 characters: past that, "987.7M" rather than a cut-off "987,6…" (the day opens with the full amounts)
+  const short = (n: number) => { const s = formatNumber(n, st.decimals); return s.length <= 6 ? s : COMPACT.format(n / 10 ** st.decimals); };
   return (
     <>
       <div className="grid grid-cols-7 text-center text-[11px] text-muted-foreground border-b">
@@ -260,7 +261,9 @@ function CalendarView({ txs, range }: { txs: Tx[]; range: { from: string; to: st
 }
 
 // One grid for the whole table: each row is a subgrid, so headers, rows and the total share column widths. Amounts sit right-aligned.
-const PERIOD_TABLE = "grid grid-cols-[1fr_auto_auto_auto] gap-x-4";
+// scrolls on its own when the amounts are wider than a phone, instead of pushing the page sideways
+const COMPACT = new Intl.NumberFormat("en-US", { notation: "compact", maximumFractionDigits: 1 });
+const PERIOD_TABLE = "grid grid-cols-[1fr_auto_auto_auto] gap-x-4 overflow-x-auto";
 const PERIOD_ROW = "col-span-4 grid grid-cols-subgrid items-center [&>:not(:first-child)]:text-right";
 
 function WeeklyView({ txs, range }: { txs: Tx[]; range: { from: string; to: string } }) {

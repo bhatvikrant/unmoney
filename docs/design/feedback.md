@@ -76,7 +76,7 @@ Variants: `default`, `secondary`, `destructive`, `outline`, `ghost`, `link`. Not
 Every call site shrinks it with `className="px-1 py-0 text-[10px]"`. A badge at its stock 12px is too heavy beside 14px row text. Always pass that class.
 
 ```tsx
-// Correct — src/components/tx/TransactionList.tsx:74
+// Correct — src/components/tx/TransactionList.tsx:76
 {tx.type === "expense" && tx.amount < 0 ? <Badge variant="secondary" className="text-[10px] px-1 py-0">Refund</Badge> : null}
 
 // Incorrect — no variant gives the filled primary badge, at full size
@@ -126,7 +126,7 @@ Is one field waiting on something (a photo being read)?
 - `Skeleton` has no variants. Give it the height of the real content so nothing jumps when it arrives.
 - `Progress` has no variants. A budget bar is `BudgetBar` ([money.md](money.md)), never `Progress`.
 - `LiveDot` (`src/components/shell/misc.tsx:160`) has no props but `className`. It is `aria-hidden`: the text beside it carries the meaning.
-- A page never shows a full-page spinner. Route code loading is the 3px bar at the top (`src/App.tsx:70`).
+- A page never shows a full-page spinner. Route code loading is the 3px bar at the top (`src/App.tsx:71`).
 
 ## Sync status
 

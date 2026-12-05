@@ -65,6 +65,9 @@ export function BudgetBar({ item, label, elapsed, pace, onClick, due = 0, index 
 
 type BudgetState = { limit: number; spent: number };
 
+/** "₹ 6,100 / ₹ 6,000" that may break only at the slash, never between a symbol and its number. */
+const keepAmounts = (s: string) => s.split(" / ").map((x) => x.replaceAll(" ", "\u00a0")).join(" / ");
+
 const usedPct = (b: BudgetState) => (b.limit > 0 ? Math.round((b.spent / b.limit) * 100) : 100);
 
 /**
@@ -82,8 +85,9 @@ export function BudgetFlag({ item }: { item: BudgetState }) {
       <span className="h-1 w-8 shrink-0 overflow-hidden rounded-full bg-muted" aria-hidden="true">
         <span className={cn("block h-full rounded-full", over ? "bg-expense" : "bg-expense/60")} style={{ width: `${Math.min(100, usedPct(item))}%` }} />
       </span>
-      <span className={cn("truncate", over ? "font-medium text-expense" : "text-expense")}>
-        {over ? `${overText(item)} budget` : left === 0 ? "Budget used up" : <>{usedPct(item)}% of budget · <span className="text-budget-left">{short(left)} left</span></>}
+      {/* wraps between the amounts rather than cutting one off */}
+      <span className={cn("min-w-0", over ? "font-medium text-expense" : "text-expense")}>
+        {over ? `${keepAmounts(overText(item))} budget` : left === 0 ? "Budget used up" : <>{usedPct(item)}% of budget · <span className="text-budget-left whitespace-nowrap">{short(left)} left</span></>}
       </span>
     </span>
   );
@@ -146,13 +150,13 @@ export function BudgetPill({ item, amount, label, className }: { item: BudgetSta
   const pct = (n: number) => `${(Math.max(0, n) / scale) * 100}%`;
   const text = over ? overText(after) : `${short(after.limit - after.spent)} left`;
   return (
-    <span role="img" aria-label={`${label}: ${text}${add ? " after this entry" : ""}`} title={`${label}: ${text}`} className={cn("flex shrink-0 items-center gap-1.5 pl-2", className)}>
+    <span role="img" aria-label={`${label}: ${text}${add ? " after this entry" : ""}`} title={`${label}: ${text}`} className={cn("flex max-w-[45%] shrink-0 items-center gap-1.5 pl-2", className)}>
       <span className="relative flex h-1.5 w-10 overflow-hidden rounded-full bg-muted" aria-hidden="true">
         <span className={cn("h-full", item.spent > item.limit ? "bg-expense" : "bg-budget-left")} style={{ width: pct(item.spent) }} />
         {add > 0 ? <span className={cn("h-full", over ? "bg-expense/50" : "bg-budget-left/45")} style={{ width: pct(add) }} /> : null}
         {over && item.limit > 0 ? <span className="absolute inset-y-0 w-px bg-foreground" style={{ left: pct(item.limit) }} /> : null}
       </span>
-      <span className={cn("max-w-36 truncate text-xs font-medium tabular whitespace-nowrap", over ? "text-expense" : "text-budget-left")}>{text}</span>
+      <span className={cn("min-w-0 text-right text-xs font-medium leading-tight tabular", over ? "text-expense" : "text-budget-left")}>{keepAmounts(text)}</span>
     </span>
   );
 }

@@ -47,7 +47,7 @@ export default function SignIn() {
   }
 
   return (
-    <div className="relative min-h-dvh overflow-hidden bg-background">
+    <div className="relative min-h-svh overflow-hidden bg-background">
       {/* a faint wash of the ledger's two colours, income blue and expense coral, behind the card */}
       <div
         aria-hidden="true"
@@ -58,7 +58,7 @@ export default function SignIn() {
         }}
       />
 
-      <div className="relative flex min-h-dvh flex-col items-center justify-center px-4 py-10">
+      <div className="relative flex min-h-svh flex-col items-center justify-center px-4 py-10">
         <motion.div {...rise(0, 8)} className="relative z-10 mb-[12rem]">
           <Logo size={34} />
         </motion.div>

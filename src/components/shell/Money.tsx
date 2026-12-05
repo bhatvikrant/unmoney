@@ -27,7 +27,8 @@ export function Money({ amount, kind, className, sign, muted, label }: {
 
 export function SummaryBar({ income, expense, total, totalLabel = "Total" }: { income: number; expense: number; total: number; totalLabel?: string }) {
   return (
-    <div className="grid grid-cols-3 text-center py-2 border-b text-sm">
+    // three equal columns; when the amounts are too long for one line, the last wraps under instead of overlapping
+    <div className="flex flex-wrap gap-x-3 px-2 text-center py-2 border-b text-sm [&>*]:flex-1">
       <div><div className="text-xs text-muted-foreground">Income</div><Money amount={income} kind="income" className="font-medium" /></div>
       <div><div className="text-xs text-muted-foreground">Expenses</div><Money amount={expense} kind="expense" className="font-medium" /></div>
       <div><div className="text-xs text-muted-foreground">{totalLabel}</div><Money amount={total} className="font-medium" /></div>

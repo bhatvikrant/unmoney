@@ -48,8 +48,9 @@ export function TransactionRow({ tx, onClick, onLongPress, selected, onSelect, s
   const kind = tx.type === "income" ? "income" : tx.type === "expense" ? "expense" : k.expense - (tx.feeAmount ?? 0) > 0 ? "expense" : "transfer";
   const label = isTransfer ? "Transfer" : categoryLabel(tx) || "—";
   const route = isTransfer ? `${accountName(tx.accountId)} → ${accountName(tx.toAccountId)}` : accountName(tx.accountId);
-  const title = tx.note || (isTransfer ? route : label);
-  const sub = isTransfer ? (tx.note ? route : "") : route;
+  // a transfer without a note: from on the first line, to on the second, so a long "from" never hides where it went
+  const title = tx.note || (isTransfer ? accountName(tx.accountId) : label);
+  const sub = isTransfer ? (tx.note ? route : `→ ${accountName(tx.toAccountId)}`) : route;
   const amount = isTransfer ? tx.amount : tx.amount;
   return (
     <div className={cn("flex items-center gap-3 px-4 py-2.5 border-b last:border-b-0 text-sm", onClick && "cursor-pointer hover:bg-accent/40 active:bg-accent", onLongPress && "select-none [-webkit-touch-callout:none]", selected && "bg-primary/8", active && "bg-accent", className)}
@@ -58,7 +59,7 @@ export function TransactionRow({ tx, onClick, onLongPress, selected, onSelect, s
       onKeyDown={onClick ? (e) => { if (e.target === e.currentTarget && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); onClick(); } } : undefined}
       onClick={() => { if (press.current.fired) { press.current.fired = false; return; } onClick?.(); }} {...pressProps}>
       {onSelect ? <Checkbox checked={!!selected} onCheckedChange={(v) => onSelect(!!v)} onClick={(e) => e.stopPropagation()} aria-label="Select this entry" /> : null}
-      <div className="w-20 shrink-0 text-xs text-muted-foreground leading-tight line-clamp-2">
+      <div className="w-20 shrink-0 text-xs text-muted-foreground leading-tight line-clamp-2 wrap-anywhere">
         {showDate ? <div className="text-foreground">{tx.date.slice(5).replace("-", "/")}</div> : null}
         {label}
       </div>
@@ -75,7 +76,7 @@ export function TransactionRow({ tx, onClick, onLongPress, selected, onSelect, s
           {tx.type === "expense" && tx.sipId ? <Badge variant="secondary" className="text-[10px] px-1 py-0">SIP</Badge> : null}
         </div>
         <div className="text-xs text-muted-foreground truncate flex items-center gap-1">
-          {isTransfer && !tx.note ? null : sub}
+          {sub ? <span className="truncate">{sub}</span> : null}
           {tx.tags.length ? <span className="truncate">{tx.tags.map((t) => `#${t}`).join(" ")}</span> : null}
         </div>
       </div>
@@ -127,7 +128,7 @@ export function DraftRow({ draft, onClick, selected, onSelect, className }: { dr
       onClick={onClick} onKeyDown={onClick ? (e) => { if (e.target === e.currentTarget && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); onClick(); } } : undefined}
     >
       {onSelect ? <Checkbox checked={!!selected} onCheckedChange={(v) => onSelect(!!v)} onClick={(e) => e.stopPropagation()} aria-label="Select this draft" /> : null}
-      <div className="w-20 shrink-0 text-xs text-muted-foreground leading-tight line-clamp-2">{label}</div>
+      <div className="w-20 shrink-0 text-xs text-muted-foreground leading-tight line-clamp-2 wrap-anywhere">{label}</div>
       <div className="min-w-0 flex-1">
         <div className="truncate flex items-center gap-1.5">
           <Mail className="size-3 shrink-0 text-muted-foreground" aria-hidden />

@@ -69,7 +69,7 @@ export default function NotesPage() {
                 <span className="mt-1.5 size-2.5 rounded-full shrink-0" style={{ background: n.color }} />
                 <div className="min-w-0">
                   <div className="text-xs text-muted-foreground">{dateLabel(n.date, { weekday: true })}</div>
-                  <div className="text-sm whitespace-pre-wrap wrap-anywhere">{n.text}</div>
+                  <div className="text-sm whitespace-pre-wrap wrap-anywhere line-clamp-6">{n.text}</div>
                 </div>
               </button>
             </SwipeToDelete>

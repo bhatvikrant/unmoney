@@ -85,7 +85,7 @@ export default function AccountDetail() {
   // from the Pay dialog's form: its button, or Enter in a field
   const recordPayment = async () => {
     if (!pay?.from || !pay.amount || paying) return;
-    // the money's flight takes a second: a second tap in that time would record the payment twice
+    // a second tap while it saves would record the payment twice
     setPaying(true);
     const amount = toMinor(pay.amount, settings.decimals, LOCALE_DECIMAL);
     const payable = data.card?.payable ?? 0;
@@ -93,8 +93,9 @@ export default function AccountDetail() {
     play("flutter");
     const flight = flyMoney(payFromRef.current, payToRef.current);
     try {
-      await Promise.all([payCard({ id: a._id, amount, date: pay.date, fromAccountId: pay.from as Id<"accounts"> }), new Promise((r) => window.setTimeout(r, flight))]);
-      play(payable > 0 && amount >= payable ? "bell" : "ding");
+      await payCard({ id: a._id, amount, date: pay.date, fromAccountId: pay.from as Id<"accounts"> });
+      // the bills fly on above the page as the dialog closes: the payment never waits for them
+      window.setTimeout(() => play(payable > 0 && amount >= payable ? "bell" : "ding"), flight);
       setPay(null);
     } catch (e) { toast.error(e instanceof Error ? e.message : "Failed"); } finally { setPaying(false); }
   };

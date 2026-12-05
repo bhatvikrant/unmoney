@@ -4,11 +4,11 @@ There are no duration or easing variables. The motion kit is a set of classes an
 
 ## Rules
 
-- **Only `transform` and `opacity` move.** The compositor runs them without a repaint (`src/index.css:414`). Never animate `width`, `height`, `top`, `left` or `margin`. A bar grows with `scaleX` or `scaleY`, not `width`.
-- **Every animation stops under reduced motion.** The kit classes live inside `@media (prefers-reduced-motion: no-preference)`, so they do it themselves. Overlays keep their fade and lose the zoom and slide (`src/index.css:370`). Motion driven from JavaScript checks `useReducedMotion()`; Tailwind animation classes take the `motion-safe:` prefix.
+- **Only `transform` and `opacity` move.** The compositor runs them without a repaint (`src/index.css:424`). Never animate `width`, `height`, `top`, `left` or `margin`. A bar grows with `scaleX` or `scaleY`, not `width`.
+- **Every animation stops under reduced motion.** The kit classes live inside `@media (prefers-reduced-motion: no-preference)`, so they do it themselves. Overlays keep their fade and lose the zoom and slide (`src/index.css:380`). Motion driven from JavaScript checks `useReducedMotion()`; Tailwind animation classes take the `motion-safe:` prefix.
 - **Nothing in a ledger or settings screen runs longer than 450ms.** The one exception is `Bell` at 900ms, which plays once per device.
 - **Entering motion eases out**: `cubic-bezier(0.23, 1, 0.32, 1)`. Overshoot is only for bars, which have a baseline to bounce against.
-- **Things used many times a day stay under 200ms.** The month picker's popover is 160ms for that reason (`src/index.css:408`).
+- **Things used many times a day stay under 200ms.** The month picker's popover is 160ms for that reason (`src/index.css:418`).
 
 ## The kit
 
@@ -17,7 +17,7 @@ There are no duration or easing variables. The motion kit is a set of classes an
 | Press feedback | Built into `Button`: `active:scale-[0.97]` | instant | Nothing to add |
 | Overlay open and close | Built into `Dialog` and `AlertDialog` (fade and zoom), `Sheet` and `BottomSheet` (slide) | 100ms, 200ms for `Sheet` | Nothing to add |
 | Popover grows from its trigger | `menu-grow`, built into `PopoverContent` | 160ms | Nothing to add |
-| Rows of a list rise in when it first shows | `useSettleIn(ref, selector, key)` from `src/lib/useSettleIn.ts` | 340ms, staggered | Call the hook. Never add `settle-row` by hand: the hook removes it after, so it does not replay |
+| Rows of a list rise in when it first shows | `useSettleIn(ref, selector, key)` from `src/lib/useSettleIn.ts` | 240ms, staggered over 150ms | Call the hook. Never add `settle-row` by hand: the hook removes it after, so it does not replay |
 | A bar grows from its baseline | `bar-grow-x`, `bar-grow-y` | 450ms, `--i` × 25ms stagger, capped at 12 | Add the class, set `--i` to the bar's index |
 | A figure changes in place | `RollingNumber` | 320ms per digit | See [money.md](money.md) |
 | A good-news line | `Bell` | 900ms, once per device | `<Bell once="storage-key" />` |
@@ -25,7 +25,7 @@ There are no duration or easing variables. The motion kit is a set of classes an
 | A row that scrolls sideways fades at the cut edge | `scroll-fade-x` | scroll-driven | Add the class to the scroller. Built into `SegmentedTabs` |
 | Swipe a row to delete | `SwipeToDelete` | spring | See [layout.md](layout.md) |
 
-`pop-in` is defined (`src/index.css:435`) and has 0 call sites. `shake`, `recap-fill`, `screen-loading` and the `bento-tile` rules each belong to one screen (passcode pad, recap, route loading bar, features page). Never reuse them elsewhere.
+`pop-in` is defined (`src/index.css:445`) and has 0 call sites. `shake`, `recap-fill`, `screen-loading` and the `bento-tile` rules each belong to one screen (passcode pad, recap, route loading bar, features page). Never reuse them elsewhere.
 
 ```tsx
 // Correct — src/components/BudgetBars.tsx:44

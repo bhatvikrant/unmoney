@@ -362,7 +362,7 @@ function ReviewRow({ item, selected, focused, onToggle, onOpen, onFocus, onDismi
   const domain = senderAddress(d.from).split("@")[1] ?? "";
   const guess = (what: "method" | "category") => filled.includes(what) && "text-amber-700 dark:text-amber-400";
   return (
-    <div className={cn("flex items-start gap-3 border-b px-4 py-2.5 text-sm last:border-b-0", focused && "bg-accent/40")} onMouseEnter={onFocus}>
+    <div className={cn("flex items-start gap-3 border-b px-4 py-2.5 text-sm last:border-b-0", focused && "bg-accent/40")} onPointerEnter={(e) => { if (e.pointerType === "mouse") onFocus(); }}>
       <Checkbox className="mt-1" checked={selected} disabled={!ready} onCheckedChange={onToggle} aria-label={`Import ${p.note || label}`} />
       <div role="button" tabIndex={0} className="flex min-w-0 flex-1 cursor-pointer items-start gap-3 pointer-coarse:min-h-11" onClick={onOpen} onKeyDown={(e) => { if (e.target === e.currentTarget && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); onOpen(); } }}>
         <div className="w-16 shrink-0 text-xs leading-tight text-muted-foreground">

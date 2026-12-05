@@ -5,7 +5,7 @@ All tokens are defined in `src/index.css`. Components use the Tailwind utility o
 | Layer | Example | Allowed in components |
 | --- | --- | --- |
 | Raw value | `oklch(0.52 0.19 255)`, `#2a78d6` | Never |
-| Primitive | `--money-blue`, `--money-red` | Never. `data-colorset="B"` swaps which one is income (`src/index.css:204`), so `--money-red` is not "expense" |
+| Primitive | `--money-blue`, `--money-red` | Never. `data-colorset="B"` swaps which one is income (`src/index.css:214`), so `--money-red` is not "expense" |
 | Semantic token | `--expense`, `--card`, `--muted-foreground` | Yes, through its utility: `text-expense`, `bg-card` |
 
 Opacity modifiers on a token are allowed: `bg-muted/50`, `bg-primary/10`, `bg-destructive/10`.

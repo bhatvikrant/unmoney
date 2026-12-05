@@ -703,7 +703,7 @@ export function BudgetsCard({ card, month }: Props<"budgets">) {
       <CardFrame kind="budgets">
         <Vis>
           <Label>Budgets</Label>
-          <H>{b.held} of {b.total} months within budget</H>
+          <H>{b.held} of {b.total} {b.total === 1 ? "month" : "months"} within budget</H>
           <Ctx>
             {worst ? <><B>{worst.name}</B> went over in {plural(worst.over, "month")}, <B><Money amount={worst.overBy} kind="expense" /></B> in all</> : "Every budget held in every month"}
             {steady && worst ? <>; <B>{steady.name}</B> never did</> : null}

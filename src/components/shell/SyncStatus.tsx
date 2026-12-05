@@ -35,8 +35,9 @@ export function SyncStrip() {
   if (!status.offline && !problem) return null;
   const d = describe(status);
   return (
+    // over the top of the page, under the header (which is sticky): appearing or going away mid-session never pushes the rows under a finger
     <button type="button" onClick={() => nav("/settings")} aria-live="polite"
-      className={cn("md:hidden flex w-full items-center justify-center gap-1.5 border-t px-4 py-1 text-xs bg-muted/50", d.tone)}>
+      className={cn("md:hidden absolute inset-x-0 top-full flex w-full items-center justify-center gap-1.5 border-y px-4 py-1 text-xs bg-muted", d.tone)}>
       <d.icon className="size-3.5 shrink-0" />
       <span className="truncate">{d.text}</span>
     </button>
