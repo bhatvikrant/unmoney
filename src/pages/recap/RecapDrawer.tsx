@@ -142,7 +142,7 @@ function Body({ d, open, recapKey, range, back, onDrill }: {
           : <span className="w-2" />}
       </DrawerHeader>
       {action ? <div className="px-4 pb-3">{action}</div> : null}
-      <div className="max-h-[65vh] overflow-y-auto border-t safe-bottom">
+      <div className="max-h-[65dvh] overflow-y-auto overscroll-contain border-t safe-bottom">
         {d.kind === "rest" ? (
           others.map((c) => (
             <button key={c.id} type="button" onClick={() => onDrill({ kind: "category", id: c.id }, d)}

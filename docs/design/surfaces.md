@@ -4,7 +4,7 @@ Radius, borders, shadows, spacing, stacking, touch targets and safe areas.
 
 ## Radius
 
-`--radius` is `0.625rem` (10px). The user's Corners setting changes it to `0.2rem` or `1rem`, and the whole scale follows (`src/index.css:45`).
+`--radius` is `0.625rem` (10px). The user's Corners setting changes it to `0.2rem` or `1rem`, and the whole scale follows (`src/index.css:55`).
 
 | Class | Multiple of `--radius` | Used for |
 | --- | --- | --- |
@@ -45,7 +45,7 @@ Is it a standalone card on a page outside the lists (recap, sign-in, features)?
  └── Otherwise → shadow-card
 ```
 
-`shadow-card` and `shadow-pop` (`src/index.css:201`) are a hairline ring plus a soft drop, with separate dark values. Never use Tailwind's `shadow-sm`, `shadow-md`, `shadow-lg` or `shadow-xl` on a new surface: they have no dark-theme form. The `Fab` and the ui overlays already carry the ones they need.
+`shadow-card` and `shadow-pop` (`src/index.css:211`) are a hairline ring plus a soft drop, with separate dark values. Never use Tailwind's `shadow-sm`, `shadow-md`, `shadow-lg` or `shadow-xl` on a new surface: they have no dark-theme form. The `Fab` and the ui overlays already carry the ones they need.
 
 ## Spacing
 
@@ -70,7 +70,7 @@ Every tappable element answers taps over at least 44px on a touch screen, withou
 
 - `Button`, `Switch`, `Checkbox`: an unseen `::after` extends the hit area. Nothing to add.
 - `Input`: 44px tall under `pointer-coarse`, 32px otherwise.
-- A raw `<button>` smaller than 44px: add `tap-target` (`src/index.css:341`).
+- A raw `<button>` smaller than 44px: add `tap-target` (`src/index.css:351`).
 - A raw `<button>` that is a full tile or tab: add `pointer-coarse:min-h-11`.
 
 Size for touch with `pointer-coarse:` and `pointer-fine:`, never with `sm:` or `md:`. A narrow desktop window is not a touch screen and a tablet is not a mouse.
@@ -84,7 +84,7 @@ Size for touch with `pointer-coarse:` and `pointer-fine:`, never with `sm:` or `
 | Phone tab bar | `z-40` |
 | Overlays (set by the ui components) | `z-50` |
 
-Never write a z-index above 50 in a page. `z-[100]` exists only for the route loading bar (`src/App.tsx:70`) and `ForcedUpdate`, which must cover overlays.
+Never write a z-index above 50 in a page. `z-[100]` exists only for the route loading bar (`src/App.tsx:71`) and `ForcedUpdate`, which must cover overlays.
 
 ## Safe areas and the tab bar
 

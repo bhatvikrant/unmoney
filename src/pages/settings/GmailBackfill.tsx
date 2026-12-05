@@ -8,7 +8,7 @@ import { useAction } from "convex/react";
 import { Clock, Cloud, History, Pause, RefreshCw, Sparkles } from "lucide-react";
 import { api } from "../../../convex/_generated/api";
 import { countCapped, FIRST_YEAR, estimateMs, formatDuration, progressOf, remainingMs, yearProblem, yearStart } from "../../../shared/gmail/backfill";
-import { Button } from "@/components/ui/button";
+import { Button, ButtonLabel } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Progress } from "@/components/ui/progress";
 import { cn } from "@/lib/utils";
@@ -167,7 +167,7 @@ export function BackfillProgress({ b, paused, onStop, onReview, stopping }: { b:
           </div>
           <div className="mt-3 flex gap-2">
             {b.found ? <Button size="sm" onClick={onReview}>Review {count(b.found)} found</Button> : null}
-            <Button size="sm" variant="outline" disabled={stopping} onClick={onStop}>{stopping ? "Stopping…" : "Stop"}</Button>
+            <Button size="sm" variant="outline" disabled={stopping} onClick={onStop}><ButtonLabel current={stopping ? "Stopping…" : "Stop"} labels={["Stop", "Stopping…"]} /></Button>
           </div>
         </div>
       </div>

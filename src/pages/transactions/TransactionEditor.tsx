@@ -936,7 +936,7 @@ function Editor({ initial, id, existing, draft, panel }: { initial: Form; id?: I
               <Button variant="outline" className="h-10 text-destructive hover:text-destructive" onClick={() => void askDelete()}><Trash2 className="size-4" />Delete</Button>
               <Button variant="outline" className="h-10" onClick={() => setConfirm("copy")}><Copy className="size-4" />Copy</Button>
               <Button variant="outline" className={cn("h-10", bookmarked && "border-amber-400/60 text-amber-700 hover:text-amber-700 dark:text-amber-400 dark:hover:text-amber-400")} aria-pressed={!!bookmarked} onClick={() => void onceBookmark(toggleBookmark)}>
-                <Star key={bookmarked ? "on" : "off"} className={cn("size-4", bookmarked && "fill-current animate-in zoom-in-50 duration-300")} />
+                <Star key={bookmarked ? "on" : "off"} className={cn("size-4", bookmarked && "fill-current animate-in zoom-in-75 duration-200 ease-[cubic-bezier(0.23,1,0.32,1)]")} />
                 {bookmarked ? "Bookmarked" : "Bookmark"}
               </Button>
             </div>

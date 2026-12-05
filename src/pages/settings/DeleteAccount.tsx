@@ -9,7 +9,7 @@ import { backupExport } from "../../../shared/views";
 import { downloadText } from "@/lib/csv";
 import { clearUnlock } from "@/lib/passcode";
 import { Row } from "@/components/shell/misc";
-import { Button } from "@/components/ui/button";
+import { Button, ButtonLabel } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { AlertDialog, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 
@@ -53,7 +53,7 @@ export function DeleteAccountRow() {
           {!status.connected ? <p className="text-xs text-destructive">Deleting needs a connection.</p> : null}
           <AlertDialogFooter>
             <AlertDialogCancel disabled={busy}>Cancel</AlertDialogCancel>
-            <Button variant="destructive" disabled={typed.trim() !== "DELETE" || !status.connected || busy} onClick={() => void confirm()}>{busy ? "Deleting…" : "Delete account"}</Button>
+            <Button variant="destructive" disabled={typed.trim() !== "DELETE" || !status.connected || busy} onClick={() => void confirm()}><ButtonLabel current={busy ? "Deleting…" : "Delete account"} labels={["Delete account", "Deleting…"]} /></Button>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>

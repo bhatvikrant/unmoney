@@ -14,7 +14,7 @@ import { yearStart } from "../../../shared/gmail/backfill";
 import { BackfillEstimate, BackfillPreview, BackfillProgress, longDay, validYear, YearField } from "./GmailBackfill";
 import { PageHeader, Page } from "@/components/shell/PageHeader";
 import { AiHow, Row, Section } from "@/components/shell/misc";
-import { Button } from "@/components/ui/button";
+import { Button, ButtonLabel } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import { useConfirm } from "@/components/ConfirmDialog";
@@ -343,7 +343,7 @@ export default function GmailSettings() {
               </div>
               <div className="grid grid-cols-2 gap-2 px-4 pt-3 pb-4">
                 <Button variant="outline" disabled={busy !== null || s.status !== "ok" || checking} onClick={() => void check()}>
-                  <RefreshCw className={cn("size-4", checking && "animate-spin")} />{checking ? "Checking…" : "Check now"}
+                  <RefreshCw className={cn("size-4", checking && "animate-spin")} /><ButtonLabel current={checking ? "Checking…" : "Check now"} labels={["Check now", "Checking…"]} />
                 </Button>
                 {s.status === "paused" ? (
                   <Button variant="outline" onClick={() => void patch({ paused: false })}><Play className="size-4" />Resume</Button>

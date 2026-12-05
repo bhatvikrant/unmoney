@@ -67,11 +67,11 @@ export default function AccountsPage() {
     const due = a.kind === "card" && a.nextPayment && (a.payable ?? 0) > 0
       ? (today > a.nextPayment ? { text: "Overdue", overdue: true } : { text: `Due ${dateLabel(a.nextPayment)}`, overdue: false })
       : null;
-    const row = cn("w-full flex items-center gap-3 py-3 pr-4 text-sm hover:bg-accent/40 active:bg-accent text-left", indent ? "pl-9" : "pl-4", selected.has(a._id) && "bg-primary/10", dim && "text-muted-foreground [&_.tabular]:opacity-70");
+    const row = cn("w-full flex flex-wrap items-center gap-x-3 gap-y-1 py-3 pr-4 text-sm hover:bg-accent/40 active:bg-accent text-left", indent ? "pl-9" : "pl-4", selected.has(a._id) && "bg-primary/10", dim && "text-muted-foreground [&_.tabular]:opacity-70");
     const body = (
       <>
         {a.kind === "card" || a.kind === "debitCard" ? <CardThumb color={cardColorOf(a)} /> : null}
-        <span className="flex-1 min-w-0">
+        <span className="flex-1 min-w-24">
           <span className="block truncate">{a.name}</span>
           {a.bankName || a.last4 || due ? (
             <span className="block truncate text-xs text-muted-foreground">
@@ -82,7 +82,7 @@ export default function AccountsPage() {
           ) : a.reconciledAt ? <span className="block truncate text-xs text-muted-foreground">{reconciledLabel(a.reconciledAt, today)}</span> : null}
         </span>
         {a.kind === "card" ? (
-          <span className="grid grid-cols-2 gap-4 text-right text-xs"><span><Money amount={a.payable ?? 0} kind="expense" /><div className="text-[10px] text-muted-foreground"><Money amount={a.balance} muted /></div></span><span><Money amount={a.outstanding ?? 0} kind="expense" />{a.upcoming ? <div className="text-[10px] text-muted-foreground"><Money amount={-a.upcoming} sign muted /> upcoming</div> : null}</span></span>
+          <span className="ml-auto grid grid-cols-2 gap-4 text-right text-xs"><span><Money amount={a.payable ?? 0} kind="expense" /><div className="text-[10px] text-muted-foreground"><Money amount={a.balance} muted /></div></span><span><Money amount={a.outstanding ?? 0} kind="expense" />{a.upcoming ? <div className="text-[10px] text-muted-foreground"><Money amount={-a.upcoming} sign muted /> upcoming</div> : null}</span></span>
         ) : a.linked ? (
           <span className="text-right"><Money amount={-(a.monthlyUsage ?? 0)} className="text-muted-foreground" /><div className="text-[10px] text-muted-foreground">this month</div></span>
         ) : (
@@ -134,7 +134,7 @@ export default function AccountsPage() {
         left={accounts.length ? <Button variant="ghost" size="icon" aria-label={selecting ? "Stop selecting" : "Select payment methods"} className={cn(selecting && "text-primary")} onClick={() => (selecting ? exit() : startSelecting())}><CheckSquare className="size-5" /></Button> : null}
         right={<><Button variant="ghost" size="icon" aria-label="Order and visibility" onClick={() => nav("/payment-methods/order")}><Pencil className="size-4" /></Button><Button variant="ghost" size="icon" aria-label="Add payment method" onClick={() => nav("/payment-methods/new")}><Plus className="size-5" /></Button></>}
         sub={
-          <div className="mx-auto max-w-3xl grid grid-cols-3 text-center py-2 text-sm">
+          <div className="mx-auto max-w-3xl flex flex-wrap gap-x-3 px-2 text-center py-2 text-sm [&>*]:flex-1">
             <div><div className="text-xs text-muted-foreground">Assets</div><Money amount={accountsSummary.assets} kind="income" className="font-medium" /></div>
             <div><div className="text-xs text-muted-foreground">Liabilities</div><Money amount={accountsSummary.liabilities} kind="expense" className="font-medium" /></div>
             <div><div className="text-xs text-muted-foreground">Total</div><Money amount={accountsSummary.total} className="font-medium" /></div>
@@ -158,7 +158,7 @@ export default function AccountsPage() {
             <div key={g.id} className="mt-3 border-y">
               <button type="button" onClick={() => toggle(g.id)} disabled={selecting} aria-expanded={open} className={sectionHead}>
                 <ChevronDown className={cn("size-4 mr-1 transition-transform", !open && "-rotate-90")} />
-                <span className={cn("flex-1 text-left", g.group ? "font-medium text-foreground/80" : "italic")}>{g.name}</span>
+                <span className={cn("flex-1 min-w-0 text-left wrap-anywhere", g.group ? "font-medium text-foreground/80" : "italic")}>{g.name}</span>
                 {allCards ? (
                   <span className="grid grid-cols-2 gap-4 text-right text-xs"><span><div className="text-[10px]">Balance payable</div><Money amount={g.payable} kind="expense" /></span><span><div className="text-[10px]">Outst. balance</div><Money amount={g.outstanding} kind="expense" /></span></span>
                 ) : <Money amount={g.total} kind={g.total < 0 ? "expense" : "income"} />}

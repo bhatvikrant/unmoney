@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { cn } from "@/lib/utils";
 
 /**
@@ -10,8 +10,10 @@ export function Avatar({ seed, src, alt, size = 40, className }: {
   seed: string; src?: string; alt?: string; size?: number; className?: string;
 }) {
   const art = useMemo(() => build(seed), [seed]);
+  // a photo that fails to load (an expired link, offline) falls back to the generated art, not a broken image
+  const [failed, setFailed] = useState<string>();
   const cls = cn("shrink-0 rounded-full overflow-hidden", className);
-  if (src) return <img src={src} alt={alt ?? ""} width={size} height={size} className={cn(cls, "object-cover")} />;
+  if (src && failed !== src) return <img src={src} alt={alt ?? ""} width={size} height={size} className={cn(cls, "object-cover")} onError={() => setFailed(src)} />;
   return (
     <svg viewBox="0 0 80 80" width={size} height={size} role="img" aria-label={alt ?? ""} className={cls}>
       <rect width="80" height="80" fill={art.bg} />

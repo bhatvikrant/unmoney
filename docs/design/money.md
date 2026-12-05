@@ -42,7 +42,7 @@ Default → no kind
 
 ### EntryMoney and SummaryBar
 
-- `EntryMoney` (`src/components/shell/Money.tsx:39`): props `type`, `amount`, `className`. An expense below zero is a refund; it shows as `+` in the income colour. Never re-implement that rule.
+- `EntryMoney` (`src/components/shell/Money.tsx:40`): props `type`, `amount`, `className`. An expense below zero is a refund; it shows as `+` in the income colour. Never re-implement that rule.
 - `SummaryBar` (`src/components/shell/Money.tsx:28`): the Income / Expenses / Total strip under a period. Props `income`, `expense`, `total`, `totalLabel`. 1 call site; reuse it for any period summary.
 
 ## RollingNumber
@@ -73,7 +73,7 @@ Props: `txs`, `drafts`, `upcoming`, `selectable`, `selected`, `onToggle`, `onLon
 - A single entry outside a list is `TransactionRow`. A scheduled one is `UpcomingRow` (`src/components/tx/Upcoming.tsx`).
 
 ```tsx
-// Correct — src/pages/transactions/TransactionsPage.tsx:249
+// Correct — src/pages/transactions/TransactionsPage.tsx:250
 <TransactionList txs={byDay.get(day)?.list ?? []} emptyText="Nothing on this day" />
 ```
 

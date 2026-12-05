@@ -56,7 +56,7 @@ export function MergePaymentMethodsDialog({ methods, onOpenChange, onMerged }: {
           <DialogTitle>Merge {list.length} payment methods</DialogTitle>
           <DialogDescription>Pick the one to keep. Everything on the others moves into it.</DialogDescription>
         </DialogHeader>
-        <div role="radiogroup" aria-label="Payment method to keep" className="max-h-64 overflow-y-auto rounded-lg border divide-y">
+        <div role="radiogroup" aria-label="Payment method to keep" className="max-h-64 overflow-y-auto overscroll-contain rounded-lg border divide-y">
           {list.map((a) => {
             const on = a._id === keep;
             return (
