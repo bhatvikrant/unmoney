@@ -74,13 +74,26 @@ const BANKS: [slug: string, aliases: string[]][] = [
 /** Lowercase words with single spaces round them, "&" read as "and", so aliases match whole words only. */
 const words = (s: string) => ` ${s.toLowerCase().replace(/&/g, " and ").replace(/[^a-z0-9]+/g, " ").trim()} `;
 
+/** Each name's match, so a long list of rows naming the same few methods scans the aliases once per name. */
+const matched = new Map<string, string | null>();
+
+/** The bank one name names, or null. */
+function slugOf(name: string): string | null {
+  let slug = matched.get(name);
+  if (slug === undefined) {
+    const w = words(name);
+    slug = BANKS.find(([, aliases]) => aliases.some((a) => w.includes(` ${a} `)))?.[0] ?? null;
+    // shortcut: kept for the session; names are a user's few methods, plus what is typed into the card editor
+    matched.set(name, slug);
+  }
+  return slug;
+}
+
 /** The logo's slug for the first of `names` that names a known bank, or undefined. */
 export function bankSlug(...names: (string | undefined)[]): string | undefined {
   for (const name of names) {
-    if (!name) continue;
-    const w = words(name);
-    const hit = BANKS.find(([, aliases]) => aliases.some((a) => w.includes(` ${a} `)));
-    if (hit) return hit[0];
+    const slug = name ? slugOf(name) : null;
+    if (slug) return slug;
   }
   return undefined;
 }

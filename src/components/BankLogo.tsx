@@ -7,7 +7,8 @@ import { bankLogoUrl, methodBank } from "@/lib/banks";
 export function BankLogo({ slug, className }: { slug: string; className?: string }) {
   return (
     <span aria-hidden className={cn("inline-flex shrink-0 items-center justify-center overflow-hidden rounded-[5px] bg-white ring-1 ring-black/10", className)}>
-      <img src={bankLogoUrl(slug)} alt="" draggable={false} className="size-[78%] object-contain" />
+      {/* fetched only when on screen and decoded off the main thread; the tile's fixed size means nothing moves when it lands */}
+      <img src={bankLogoUrl(slug)} alt="" loading="lazy" decoding="async" draggable={false} width={32} height={32} className="size-[78%] object-contain" />
     </span>
   );
 }
