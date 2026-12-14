@@ -52,6 +52,9 @@ registerRoute(
   ] }),
 );
 
+// bank logos: not precached, as most devices show two or three of them; kept once seen so they still show offline
+registerRoute(({ url }) => url.origin === self.location.origin && url.pathname.startsWith("/banks/"), new CacheFirst({ cacheName: "banks", plugins: [new ExpirationPlugin({ maxEntries: 60 })] }));
+
 // src/lib/pwa.ts asks before switching to a new version; it sends this when the user says yes.
 self.addEventListener("message", (event) => {
   if (event.data && event.data.type === "SKIP_WAITING") void self.skipWaiting();
