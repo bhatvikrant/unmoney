@@ -7,6 +7,7 @@ import { PageHeader, Page } from "@/components/shell/PageHeader";
 import { Row, Section, EmptyState } from "@/components/shell/misc";
 import { Button } from "@/components/ui/button";
 import { useConfirm } from "@/components/ConfirmDialog";
+import { MethodLogo } from "@/components/BankLogo";
 
 export default function DeletedAccounts() {
   const view = useView();
@@ -32,7 +33,7 @@ export default function DeletedAccounts() {
           <Section title="Payment methods">
             {data.accounts.map((a) => (
               <SwipeToDelete key={a._id} className="border-b last:border-b-0" {...swipe.row(a._id)} onDelete={() => void del(a)}>
-                <Row label={a.name} hint={a.groupName} right={<div className="flex gap-1"><Button size="sm" variant="outline" onClick={() => void bringBack(`Restore ${a.name}?`, "It comes back with its entries, and shows again when you add entries.", () => restore({ id: a._id }))}>Restore</Button><Button size="sm" variant="destructive" onClick={() => void del(a)}>Delete</Button></div>} />
+                <Row label={<><MethodLogo account={a} className="mr-1.5 inline-flex align-[-0.2em]" />{a.name}</>} hint={a.groupName} right={<div className="flex gap-1"><Button size="sm" variant="outline" onClick={() => void bringBack(`Restore ${a.name}?`, "It comes back with its entries, and shows again when you add entries.", () => restore({ id: a._id }))}>Restore</Button><Button size="sm" variant="destructive" onClick={() => void del(a)}>Delete</Button></div>} />
               </SwipeToDelete>
             ))}
           </Section>

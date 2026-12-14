@@ -8,6 +8,7 @@ import { PageHeader, Page } from "@/components/shell/PageHeader";
 import { Row, Section } from "@/components/shell/misc";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import type { Id } from "../../../convex/_generated/dataModel";
+import { MethodLabel } from "@/components/BankLogo";
 
 /** Everything about payment methods that is not the list itself: defaults, groups, order, what counts, deleted ones. */
 export default function PaymentMethodsSettings() {
@@ -28,7 +29,7 @@ export default function PaymentMethodsSettings() {
       <Page className="pb-8">
         <Section title="Defaults">
           <Row label="Default payment method" info="The payment method a new entry starts on. You can still pick another one on the entry itself. With no default, new entries start on the first visible one." right={(id) => (
-            <Select value={defaultAccount} onValueChange={(v) => setDefaultAccount({ id: v === "first" ? undefined : (v as Id<"accounts">) })}><SelectTrigger aria-labelledby={id} className="h-8 w-36"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="first">First in list</SelectItem>{visibleAccounts.map((a) => <SelectItem key={a._id} value={a._id}>{a.name}</SelectItem>)}</SelectContent></Select>
+            <Select value={defaultAccount} onValueChange={(v) => setDefaultAccount({ id: v === "first" ? undefined : (v as Id<"accounts">) })}><SelectTrigger aria-labelledby={id} className="h-8 w-36"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="first">First in list</SelectItem>{visibleAccounts.map((a) => <SelectItem key={a._id} value={a._id}><MethodLabel account={a} /></SelectItem>)}</SelectContent></Select>
           )} />
           <Row label="Card expenses display" hint="At the time, or as a lump sum on the payment date" info="At the time: a credit-card purchase counts as an expense on the day you make it. Lump sum: card purchases count as transfers until you pay the card off, and the payment to the card is what counts as the expense." right={(id) => (
             <Select value={s.cardExpenseDisplay} onValueChange={(v) => update({ patch: { cardExpenseDisplay: v as "atTime" | "lumpSum" } })}><SelectTrigger aria-labelledby={id} className="h-8 w-32"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="atTime">At the time</SelectItem><SelectItem value="lumpSum">Lump sum</SelectItem></SelectContent></Select>

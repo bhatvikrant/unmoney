@@ -6,7 +6,9 @@
 import { type CSSProperties, type ReactNode } from "react";
 import { Check, Nfc, Pipette } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { CARD_COLORS, CARD_NETWORKS } from "../../shared/defaults";
+import { CARD_COLORS, CARD_NETWORKS, cardColorOf } from "../../shared/defaults";
+import { bankSlug, methodBank } from "@/lib/banks";
+import { BankLogo } from "@/components/BankLogo";
 
 /** Ink that reads on `hex`: near-white on deep colours, near-black on light ones. */
 function inkOn(hex: string): { ink: string; soft: string } {
@@ -94,6 +96,7 @@ export function CardFace({ kind, name, bankName, last4, color, network, edit, fo
   footer?: ReactNode;
   className?: string;
 }) {
+  const bank = bankSlug(bankName, name);
   const field = "min-w-0 bg-transparent [color:inherit] outline-none border-b border-dashed border-[var(--ink-soft)] focus:border-solid focus:border-current placeholder:text-current placeholder:opacity-55 transition-colors";
   return (
     <div style={surface(color)} className={cn("relative isolate flex aspect-[1.586/1] w-full max-w-[340px] flex-col overflow-hidden rounded-2xl p-5 shadow-lg ring-1 ring-foreground/10 select-none", edit && "select-auto", className)}>
@@ -103,9 +106,12 @@ export function CardFace({ kind, name, bankName, last4, color, network, edit, fo
 
       <div className="flex items-start justify-between gap-3">
         {edit ? (
-          <label className="tap-target flex min-w-0 flex-1"><input aria-label="Bank name" placeholder="Bank name" value={bankName ?? ""} maxLength={40} onChange={(e) => edit.onChange("bankName", e.target.value)} className={cn(field, "w-full text-base font-semibold")} /></label>
+          <label className="tap-target flex min-w-0 flex-1 items-center gap-2">{bank ? <BankLogo slug={bank} className="size-6" /> : null}<input aria-label="Bank name" placeholder="Bank name" value={bankName ?? ""} maxLength={40} onChange={(e) => edit.onChange("bankName", e.target.value)} className={cn(field, "w-full text-base font-semibold")} /></label>
         ) : (
-          <span className="truncate text-base font-semibold">{bankName || " "}</span>
+          <span className="flex min-w-0 items-center gap-2">
+            {bank ? <BankLogo slug={bank} className="size-6" /> : null}
+            <span className="truncate text-base font-semibold">{bankName || " "}</span>
+          </span>
         )}
         <span className="shrink-0 pt-1 text-[10px] font-medium uppercase tracking-[0.2em] opacity-75">{kind === "debitCard" ? "Debit" : "Credit"}</span>
       </div>
@@ -142,13 +148,21 @@ export function CardFace({ kind, name, bankName, last4, color, network, edit, fo
   );
 }
 
-/** A small card for list rows, in the card's colour. */
-export function CardThumb({ color, className }: { color: string; className?: string }) {
+/** A small card for list rows, in the card's colour, with its bank's mark in the corner when known. */
+export function CardThumb({ color, bank, className }: { color: string; bank?: string; className?: string }) {
   return (
     <span aria-hidden style={surface(color)} className={cn("relative inline-block h-[26px] w-10 shrink-0 overflow-hidden rounded-[5px] ring-1 ring-foreground/15", className)}>
       <span className="absolute left-1.5 top-[9px] h-[7px] w-[9px] rounded-[2px] bg-gradient-to-br from-amber-200 to-amber-500" />
+      {bank ? <BankLogo slug={bank} className="absolute top-[3px] right-[3px] size-3 rounded-[3px] ring-0" /> : null}
     </span>
   );
+}
+
+/** A payment method's mark in list rows: a card as a small card, anything else named after a known bank as its logo. */
+export function MethodThumb({ account: a }: { account: { kind: string; name: string; bankName?: string; color?: string } }) {
+  const bank = methodBank(a);
+  if (a.kind === "card" || a.kind === "debitCard") return <CardThumb color={cardColorOf(a)} bank={bank} />;
+  return bank ? <BankLogo slug={bank} className="h-[26px] w-10" /> : null;
 }
 
 /** Which network's logo the card shows, or none ("" here). */

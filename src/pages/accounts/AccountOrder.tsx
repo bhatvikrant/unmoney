@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useNavigate } from "react-router";
 import { NO_GROUP, NO_GROUP_NAME } from "../../../shared/views";
+import { MethodLogo } from "@/components/BankLogo";
 
 export default function AccountOrder() {
   const nav = useNavigate();
@@ -45,7 +46,7 @@ export default function AccountOrder() {
                   <div key={a._id} className="flex items-center gap-1 px-2 py-1.5 border-b last:border-b-0 text-sm">
                     <Button variant="ghost" size="icon" className="size-7" aria-label={`Move ${a.name} up`} onClick={() => move(a._id, -1)}><ArrowUp className="size-4" /></Button>
                     <Button variant="ghost" size="icon" className="size-7" aria-label={`Move ${a.name} down`} onClick={() => move(a._id, 1)}><ArrowDown className="size-4" /></Button>
-                    <span className="flex-1 truncate px-1">{a.name}</span>
+                    <span className="flex min-w-0 flex-1 items-center gap-2 px-1"><MethodLogo account={a} /><span className="truncate">{a.name}</span></span>
                     <Select value={a.groupId ?? NO_GROUP} onValueChange={(v) => changeGroup(a._id, v)}><SelectTrigger className="h-7 w-32 text-xs" aria-label={`Group of ${a.name}`}><SelectValue /></SelectTrigger><SelectContent>{sections.map((x) => <SelectItem key={x.id} value={x.id}>{x.name}</SelectItem>)}</SelectContent></Select>
                     <Button variant="ghost" size="icon" className="size-7" aria-label={`${a.hidden ? "Show" : "Hide"} ${a.name}`} onClick={() => setHidden({ id: a._id, hidden: !a.hidden })}>{a.hidden ? <EyeOff className="size-4 text-muted-foreground" /> : <Eye className="size-4" />}</Button>
                   </div>

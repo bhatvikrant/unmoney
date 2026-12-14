@@ -1,7 +1,6 @@
 import { useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { useOp, useView } from "@/lib/store";
-import { useApp } from "@/lib/app";
 import { dateLabel } from "@/lib/format";
 import { knowsAccount, newSipOf, rhythmText, sipArgs, sipFor, sipsOf, similarPayments, type GmailPayment } from "../../../shared/sips";
 import type { Id } from "../../../convex/_generated/dataModel";
@@ -12,6 +11,7 @@ import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { AccountPicker } from "@/components/tx/pickers";
+import { MethodName } from "@/components/BankLogo";
 
 const keyOf = (p: GmailPayment) => (p.entry?._id ?? p.draft!._id) as string;
 const stateOf = (p: GmailPayment) => (p.entry ? "saved" : p.draft!.status === "open" ? "waiting in Gmail review" : "dismissed");
@@ -57,7 +57,6 @@ export function MarkSipSheet({ picked, open, onOpenChange, onDone }: {
   picked: { note: string; amount: number; date: string }[]; open: boolean; onOpenChange: (o: boolean) => void; onDone?: () => void;
 }) {
   const view = useView();
-  const { accountName } = useApp();
   const create = useOp("sips.create");
   const mark = useOp("sips.mark");
   const undo = useSipUndo();
@@ -115,7 +114,7 @@ export function MarkSipSheet({ picked, open, onOpenChange, onDone }: {
           <div className="flex items-center gap-2">
             <span className="w-16 shrink-0 text-sm text-muted-foreground">Paid from</span>
             <Button type="button" variant="outline" className="h-9 flex-1 justify-start" onClick={() => setPicking(true)}>
-              {accountId ? accountName(accountId) : "Pick the bank account"}
+              {accountId ? <span className="truncate"><MethodName id={accountId} /></span> : "Pick the bank account"}
             </Button>
           </div>
         ) : null}
@@ -128,7 +127,7 @@ export function MarkSipSheet({ picked, open, onOpenChange, onDone }: {
                 <Checkbox checked={on} onCheckedChange={(v) => setOff((s) => { const n = new Set(s); if (v) n.delete(k); else n.add(k); return n; })} aria-label={`Include ${dateLabel(p.date, { year: true })}`} />
                 <span className="min-w-0 flex-1">
                   <span className="block truncate">{dateLabel(p.date, { year: true })}</span>
-                  <span className="block truncate text-xs text-muted-foreground">{p.note} · {stateOf(p)}{p.entry ? ` · ${accountName(p.entry.accountId)}` : ""}</span>
+                  <span className="block truncate text-xs text-muted-foreground">{p.note} · {stateOf(p)}{p.entry ? <> · <MethodName id={p.entry.accountId} /></> : null}</span>
                 </span>
                 <Money amount={p.amount} />
               </label>

@@ -24,6 +24,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { MethodLabel } from "@/components/BankLogo";
 
 const MEMORY_KEY = "unmoney.bankMapping";
 /** dateOrder: day or month first, when AI worked the layout out and the file's own dates cannot tell. */
@@ -209,7 +210,7 @@ export function ColumnMapping({ name, grid, headerRow: foundRow, onCancel, onCon
           <Select value={accountId} onValueChange={(v) => changeMethod(v, newName)}>
             <SelectTrigger className="w-full" aria-label="Payment method"><SelectValue placeholder="Pick a payment method" /></SelectTrigger>
             <SelectContent>
-              {methods.map((a) => <SelectItem key={a._id} value={a._id}>{a.name}</SelectItem>)}
+              {methods.map((a) => <SelectItem key={a._id} value={a._id}><MethodLabel account={a} /></SelectItem>)}
               <SelectItem value={NEW}>New payment method…</SelectItem>
             </SelectContent>
           </Select>

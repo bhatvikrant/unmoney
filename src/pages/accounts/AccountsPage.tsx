@@ -15,8 +15,7 @@ import { EmptyState } from "@/components/shell/misc";
 import { cn } from "@/lib/utils";
 import { useBottomBar } from "@/components/shell/SplitLayout";
 import { MoveToGroupSheet } from "./MoveToGroupSheet";
-import { CardThumb } from "@/components/CardFace";
-import { cardColorOf } from "../../../shared/defaults";
+import { MethodThumb } from "@/components/CardFace";
 import { SwipeToDelete } from "@/components/shell/SwipeToDelete";
 import { DeletePaymentMethodDialog } from "./DeletePaymentMethodDialog";
 import { MergePaymentMethodsDialog } from "./MergePaymentMethodsDialog";
@@ -70,7 +69,7 @@ export default function AccountsPage() {
     const row = cn("w-full flex flex-wrap items-center gap-x-3 gap-y-1 py-3 pr-4 text-sm hover:bg-accent/40 active:bg-accent text-left", indent ? "pl-9" : "pl-4", selected.has(a._id) && "bg-primary/10", dim && "text-muted-foreground [&_.tabular]:opacity-70");
     const body = (
       <>
-        {a.kind === "card" || a.kind === "debitCard" ? <CardThumb color={cardColorOf(a)} /> : null}
+        <MethodThumb account={a} />
         <span className="flex-1 min-w-24">
           <span className="block truncate">{a.name}</span>
           {a.bankName || a.last4 || due ? (

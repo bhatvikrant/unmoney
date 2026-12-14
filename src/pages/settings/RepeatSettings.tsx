@@ -22,6 +22,7 @@ import { FREQ_LABEL } from "@/components/tx/RepeatSheet";
 import { toMinor } from "../../../shared/money";
 import { amountInput, LOCALE_DECIMAL } from "@/lib/format";
 import { cn } from "@/lib/utils";
+import { MethodName } from "@/components/BankLogo";
 
 type Edit = {
   r: Doc<"repeats">;
@@ -133,12 +134,12 @@ export default function RepeatSettings() {
               </div>
               {editType === "transfer" ? (
                 <div className="grid grid-cols-2 gap-3">
-                  <PickerField label="From" value={accountName(edit.accountId)} onClick={() => setSheet("account")} />
-                  <PickerField label="To" value={edit.toAccountId ? accountName(edit.toAccountId) : "Select"} onClick={() => setSheet("to")} />
+                  <PickerField label="From" value={<MethodName id={edit.accountId} />} onClick={() => setSheet("account")} />
+                  <PickerField label="To" value={edit.toAccountId ? <MethodName id={edit.toAccountId} /> : "Select"} onClick={() => setSheet("to")} />
                 </div>
               ) : (
                 <div className="grid grid-cols-2 gap-3">
-                  <PickerField label="Account" value={accountName(edit.accountId)} onClick={() => setSheet("account")} />
+                  <PickerField label="Account" value={<MethodName id={edit.accountId} />} onClick={() => setSheet("account")} />
                   <PickerField label="Category" value={edit.categoryId ? categoryLabel({ categoryId: edit.categoryId, subcategoryId: edit.subcategoryId }) : "Select"} onClick={() => setSheet("category")} />
                 </div>
               )}
@@ -167,7 +168,7 @@ export default function RepeatSettings() {
 }
 
 /** A labelled button that reads like the Select above it and opens a picker sheet. */
-function PickerField({ label, value, onClick }: { label: string; value: string; onClick: () => void }) {
+function PickerField({ label, value, onClick }: { label: string; value: React.ReactNode; onClick: () => void }) {
   return (
     <div className="space-y-1.5">
       <Label>{label}</Label>

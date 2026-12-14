@@ -39,6 +39,7 @@ import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { useConfirm } from "@/components/ConfirmDialog";
 import { cn } from "@/lib/utils";
+import { MethodName, MethodRoute } from "@/components/BankLogo";
 
 type Draft = Doc<"drafts">;
 type Item = { draft: Draft; ready: Importable | null; matched?: Doc<"transactions"> };
@@ -65,7 +66,7 @@ const readHidden = (): string[] => { try { return JSON.parse(localStorage.getIte
 export default function GmailReviewPage() {
   const nav = useNavigate();
   const view = useView();
-  const { settings, currencies, fmt, accountName } = useApp();
+  const { settings, currencies, fmt } = useApp();
   const openEntry = useOpenEntry();
   const confirm = useConfirm();
   const bar = useBottomBar();
@@ -240,7 +241,7 @@ export default function GmailReviewPage() {
         {gmail ? <StillReading gmail={gmail} onDetails={() => nav("/settings/gmail")} /> : null}
         {hints.map((s) => (
           <div key={s.accountId} className="mx-4 mt-4 flex items-center gap-2 rounded-lg border bg-muted/40 px-3 py-2 text-sm" role="status">
-            <span className="min-w-0 flex-1"><span className="font-medium">{accountName(s.accountId)}</span> looks like {s.looks}.</span>
+            <span className="min-w-0 flex-1"><span className="font-medium"><MethodName id={s.accountId} /></span> looks like {s.looks}.</span>
             <Button variant="outline" size="sm" onClick={() => nav(`/payment-methods/${s.accountId}/edit`, { state: { fill: true } })}>Fill in</Button>
             <Button variant="ghost" size="icon-sm" className="text-muted-foreground" aria-label="Not now" title="Not now" onClick={() => hideHint(`${s.accountId}|${s.looks}`)}><X className="size-4" /></Button>
           </div>
@@ -348,7 +349,7 @@ function ReviewRow({ item, selected, focused, onToggle, onOpen, onFocus, onDismi
   /** Read by the AI from a sender not on the allowlist: it starts unticked, and says why. */
   unknown?: boolean;
 }) {
-  const { accountName, categoryLabel, fmt } = useApp();
+  const { categoryLabel, fmt } = useApp();
   const { draft: d, ready, matched } = item;
   const p = d.proposal;
   // a running SIP takes it once it is saved: it goes to the SIPs page, not the daily list
@@ -356,7 +357,7 @@ function ReviewRow({ item, selected, focused, onToggle, onOpen, onFocus, onDismi
   const f = ready?.fields;
   const isTransfer = p.type === "transfer";
   const label = isTransfer ? "Transfer" : f?.categoryId ? categoryLabel(f) : "No category";
-  const method = isTransfer ? (p.accountId && p.toAccountId ? `${accountName(p.accountId)} → ${accountName(p.toAccountId)}` : "") : f ? accountName(f.accountId) : "";
+  const method = isTransfer ? (p.accountId && p.toAccountId ? <MethodRoute from={p.accountId} to={p.toAccountId} /> : null) : f ? <MethodName id={f.accountId} /> : null;
   const filled = ready?.filled ?? [];
   // who sent it: the main reason to trust a row, above all one read by AI
   const domain = senderAddress(d.from).split("@")[1] ?? "";

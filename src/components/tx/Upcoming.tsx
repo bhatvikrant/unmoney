@@ -13,6 +13,7 @@ import { Button } from "@/components/ui/button";
 import { useConfirm } from "@/components/ConfirmDialog";
 import { FREQ_LABEL } from "./RepeatSheet";
 import { cn } from "@/lib/utils";
+import { MethodRoute } from "@/components/BankLogo";
 
 /** Money kind of a schedule's template, for colouring its amount. */
 const kindOf = (o: Occurrence) => (o.repeat.template.type === "income" ? "income" : o.repeat.template.type === "expense" ? "expense" : "transfer");
@@ -25,11 +26,11 @@ export function UpcomingRow({ occ, onClick, showDate, muted, className }: { occ:
   /** On its day in the ledger, among entries: the note and amount in the secondary grey, since it has not happened. */
   muted?: boolean;
 }) {
-  const { accountName, categoryLabel } = useApp();
+  const { categoryLabel } = useApp();
   const t = occ.repeat.template;
   const isTransfer = t.type === "transfer";
   const label = isTransfer ? "Transfer" : categoryLabel(t) || "—";
-  const method = isTransfer ? `${accountName(t.accountId)} → ${accountName(t.toAccountId)}` : accountName(t.accountId);
+  const method = <MethodRoute from={t.accountId} to={isTransfer ? t.toAccountId : undefined} />;
   return (
     <div
       className={cn("flex items-center gap-3 px-4 py-2.5 border-b last:border-b-0 text-sm", onClick && "cursor-pointer hover:bg-accent/40 active:bg-accent", className)}
@@ -85,7 +86,7 @@ export function useUpcomingActions() {
 /** What a coming date is, and what can be done with it: the next one can be added now or skipped. */
 export function UpcomingSheet({ occ, onOpenChange }: { occ: Occurrence | null; onOpenChange: (open: boolean) => void }) {
   const nav = useNavigate();
-  const { accountName, categoryLabel } = useApp();
+  const { categoryLabel } = useApp();
   const actions = useUpcomingActions();
   const t = occ?.repeat.template;
   const close = () => onOpenChange(false);
@@ -95,7 +96,7 @@ export function UpcomingSheet({ occ, onOpenChange }: { occ: Occurrence | null; o
         <div className="px-2">
           <div className="border-y bg-card text-sm">
             <div className="flex justify-between px-3 py-2.5 border-b"><span className="text-muted-foreground">Amount</span><Money amount={t.amount} kind={kindOf(occ)} /></div>
-            <div className="flex justify-between gap-3 px-3 py-2.5 border-b"><span className="text-muted-foreground">{t.type === "transfer" ? "From → To" : "Payment method"}</span><span className="truncate">{t.type === "transfer" ? `${accountName(t.accountId)} → ${accountName(t.toAccountId)}` : accountName(t.accountId)}</span></div>
+            <div className="flex justify-between gap-3 px-3 py-2.5 border-b"><span className="text-muted-foreground">{t.type === "transfer" ? "From → To" : "Payment method"}</span><span className="truncate"><MethodRoute from={t.accountId} to={t.type === "transfer" ? t.toAccountId : undefined} /></span></div>
             {t.type !== "transfer" ? <div className="flex justify-between gap-3 px-3 py-2.5 border-b"><span className="text-muted-foreground">Category</span><span className="truncate">{categoryLabel(t)}</span></div> : null}
             <div className="flex justify-between gap-3 px-3 py-2.5"><span className="text-muted-foreground">Repeats</span><span className="truncate">{FREQ_LABEL[occ.repeat.frequency]}{occ.repeat.endDate ? ` until ${dateLabel(occ.repeat.endDate, { year: true })}` : ""}</span></div>
           </div>
