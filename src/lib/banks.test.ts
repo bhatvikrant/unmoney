@@ -8,7 +8,7 @@ describe("bankSlug", () => {
     ["HDFC Millennia", "hdfc"], ["ICICI Amazon Pay", "icic"], ["HSBC Cashback", "hsbc"], ["Kotak 811", "kkbk"],
     ["South Indian Bank", "sibl"], ["Indian Bank", "idib"], ["Indian Overseas Bank", "ioba"], ["J&K Bank", "jaka"],
     ["Punjab & Sind Bank", "psib"], ["IDFC FIRST Wealth", "idfb"], ["Yes Bank", "yesb"], ["Central Bank of India", "cbin"],
-    ["GPay", "gpay"], ["Google Pay UPI", "gpay"], ["G Pay", "gpay"],
+    ["GPay", "gpay"], ["Google Pay UPI", "gpay"], ["G Pay", "gpay"], ["PhonePe", "phonepe"], ["Phone Pe UPI", "phonepe"], ["Paytm UPI", "pytm"],
   ])("%s → %s", (name, slug) => expect(bankSlug(name)).toBe(slug));
 
   it("matches whole words only, and nothing for names that are not banks", () => {
@@ -24,7 +24,7 @@ describe("bankSlug", () => {
   });
 
   it("every slug it can return has a logo file", () => {
-    const names = ["sbi", "south indian bank", "iob", "central bank", "union bank", "bank of america", "bank of maharashtra", "boi", "indian bank", "baroda", "pnb", "punjab and sind", "canara", "uco", "hdfc", "icici", "axis", "kotak", "yes bank", "indusind", "idfc", "idbi", "rbl", "federal", "bandhan", "cub", "csb", "dcb", "dhanlaxmi", "jk bank", "karnataka bank", "kvb", "tmb", "au bank", "equitas", "esaf", "ujjivan", "jana bank", "suryoday", "utkarsh", "slice", "capital bank", "unity bank", "shivalik", "airtel", "fino", "ippb", "jio", "paytm", "hsbc", "scb", "citi", "dbs", "deutsche", "barclays", "sbm", "gpay"];
+    const names = ["sbi", "south indian bank", "iob", "central bank", "union bank", "bank of america", "bank of maharashtra", "boi", "indian bank", "baroda", "pnb", "punjab and sind", "canara", "uco", "hdfc", "icici", "axis", "kotak", "yes bank", "indusind", "idfc", "idbi", "rbl", "federal", "bandhan", "cub", "csb", "dcb", "dhanlaxmi", "jk bank", "karnataka bank", "kvb", "tmb", "au bank", "equitas", "esaf", "ujjivan", "jana bank", "suryoday", "utkarsh", "slice", "capital bank", "unity bank", "shivalik", "airtel", "fino", "ippb", "jio", "paytm", "hsbc", "scb", "citi", "dbs", "deutsche", "barclays", "sbm", "gpay", "phonepe"];
     for (const n of names) {
       const slug = bankSlug(n);
       expect(slug, n).toBeDefined();
