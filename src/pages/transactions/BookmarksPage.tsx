@@ -18,6 +18,7 @@ import { Money } from "@/components/shell/Money";
 import { EmptyState } from "@/components/shell/misc";
 import { SwipeToDelete, useSwipedRow } from "@/components/shell/SwipeToDelete";
 import { cn } from "@/lib/utils";
+import { MethodRoute } from "@/components/BankLogo";
 
 export default function BookmarksPage() {
   const openEntry = useOpenEntry();
@@ -79,7 +80,7 @@ export default function BookmarksPage() {
                     <div className="w-20 shrink-0 text-xs text-muted-foreground line-clamp-2">{t.type === "transfer" ? "Transfer" : categoryLabel(t)}</div>
                     <div className="min-w-0 flex-1">
                       <div className="truncate">{t.note || (t.type === "transfer" ? `${accountName(t.accountId)} → ${accountName(t.toAccountId)}` : categoryLabel(t))}</div>
-                      <div className="text-xs text-muted-foreground truncate">{t.type === "transfer" ? `${accountName(t.accountId)} → ${accountName(t.toAccountId)}` : accountName(t.accountId)}</div>
+                      <div className="text-xs text-muted-foreground truncate"><MethodRoute from={t.accountId} to={t.type === "transfer" ? t.toAccountId : undefined} /></div>
                     </div>
                     <Money amount={t.amount} kind={kind} />
                   </button>

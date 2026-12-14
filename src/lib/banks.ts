@@ -78,4 +78,9 @@ export function bankSlug(...names: (string | undefined)[]): string | undefined {
   return undefined;
 }
 
+/** The bank a payment method belongs to: a card by its bank name, then its own name; anything else by its name. */
+export function methodBank(a: { kind?: string; name: string; bankName?: string }): string | undefined {
+  return bankSlug(a.kind === "card" || a.kind === "debitCard" ? a.bankName : undefined, a.name);
+}
+
 export const bankLogoUrl = (slug: string) => `/banks/${slug}.svg`;

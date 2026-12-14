@@ -20,6 +20,7 @@ import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { useConfirm } from "@/components/ConfirmDialog";
 import { MarkSipSheet, useSipUndo } from "@/components/tx/MarkSipSheet";
+import { MethodName } from "@/components/BankLogo";
 
 /**
  * SIPs (More › Invest): the regular investments the user accepted, what has gone into each, and
@@ -287,7 +288,6 @@ function SipSheet({ row, onClose }: { row: SipRow | null; onClose: () => void })
   const mark = useOp("sips.mark");
   const openEntry = useOpenEntry();
   const confirm = useConfirm();
-  const { accountName } = useApp();
   const [name, setName] = useState(row?.sip.name ?? "");
   const fail = (e: unknown) => toast.error(e instanceof Error ? e.message : "Failed");
   if (!row) return <BottomSheet open={false} onOpenChange={() => {}} title="SIP"><div /></BottomSheet>;
@@ -352,7 +352,7 @@ function SipSheet({ row, onClose }: { row: SipRow | null; onClose: () => void })
             <div key={t._id} className="flex items-center gap-2 px-3 py-2 text-sm">
               <button type="button" className="min-w-0 flex-1 text-left hover:underline underline-offset-4" onClick={() => { onClose(); openEntry(t._id); }}>
                 <div className="truncate">{dateLabel(t.date, { year: true })}</div>
-                <div className="truncate text-xs text-muted-foreground">{t.note || sip.name} · {accountName(t.accountId)}</div>
+                <div className="truncate text-xs text-muted-foreground">{t.note || sip.name} · <MethodName id={t.accountId} /></div>
               </button>
               <Money amount={t.amount} />
               <Button size="sm" variant="ghost" className="h-7 px-2 text-xs text-muted-foreground" onClick={() => void notThisOne(t._id)}>Not a SIP</Button>

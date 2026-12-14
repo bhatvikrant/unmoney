@@ -8,6 +8,7 @@ import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useOverText, useShortMoney } from "@/lib/budgetText";
+import { MethodLogo } from "@/components/BankLogo";
 
 export function AccountPicker({ open, onOpenChange, onPick, title = "Payment method", exclude }: {
   open: boolean; onOpenChange: (o: boolean) => void; onPick: (id: Id<"accounts">) => void; title?: string; exclude?: string;
@@ -31,8 +32,8 @@ export function AccountPicker({ open, onOpenChange, onPick, title = "Payment met
             <div className="px-2 text-xs text-muted-foreground py-1">{g.name}</div>
             <div className="grid grid-cols-3 gap-1.5">
               {g.accounts.map((a) => (
-                <button key={a._id} type="button" onClick={() => { onPick(a._id); onOpenChange(false); }} className="rounded-md border px-2 py-2 text-sm text-left truncate hover:bg-accent active:bg-accent pointer-coarse:min-h-11">
-                  {a.name}
+                <button key={a._id} type="button" onClick={() => { onPick(a._id); onOpenChange(false); }} className="flex min-w-0 items-center gap-1.5 rounded-md border px-2 py-2 text-sm text-left hover:bg-accent active:bg-accent pointer-coarse:min-h-11">
+                  <MethodLogo account={a} /><span className="truncate">{a.name}</span>
                 </button>
               ))}
             </div>
@@ -41,7 +42,7 @@ export function AccountPicker({ open, onOpenChange, onPick, title = "Payment met
       ) : (
         <div className="grid grid-cols-3 gap-1.5">
           {flat.map((a) => (
-            <button key={a._id} type="button" onClick={() => { onPick(a._id); onOpenChange(false); }} className="rounded-md border px-2 py-2 text-sm text-left truncate hover:bg-accent active:bg-accent pointer-coarse:min-h-11">{a.name}</button>
+            <button key={a._id} type="button" onClick={() => { onPick(a._id); onOpenChange(false); }} className="flex min-w-0 items-center gap-1.5 rounded-md border px-2 py-2 text-sm text-left hover:bg-accent active:bg-accent pointer-coarse:min-h-11"><MethodLogo account={a} /><span className="truncate">{a.name}</span></button>
           ))}
         </div>
       )}

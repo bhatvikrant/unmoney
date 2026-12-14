@@ -22,6 +22,7 @@ import { CardColorPicker, CardFace, CardNetworkPicker } from "@/components/CardF
 import { NO_GROUP, NO_GROUP_NAME } from "../../../shared/views";
 import { drawsFromLinked } from "../../../shared/ledger";
 import { suggestMethods, type MethodSuggestion } from "../../../shared/gmail/suggest";
+import { MethodLabel } from "@/components/BankLogo";
 
 /** Select value for "no linked account" (a Select item cannot have an empty value). */
 const NONE = "none";
@@ -163,7 +164,7 @@ export default function AccountEditor() {
           <div className="rounded-lg border p-3 space-y-3">
             <div className="text-sm font-medium">Credit card</div>
             <div className="space-y-1.5"><Label>Billing account</Label>
-              <Select value={f.billingAccountId} onValueChange={(v) => setF({ ...f, billingAccountId: v })}><SelectTrigger className="w-full"><SelectValue placeholder="Pick the account that pays this card" /></SelectTrigger><SelectContent>{others.map((a) => <SelectItem key={a._id} value={a._id}>{a.name}</SelectItem>)}</SelectContent></Select>
+              <Select value={f.billingAccountId} onValueChange={(v) => setF({ ...f, billingAccountId: v })}><SelectTrigger className="w-full"><SelectValue placeholder="Pick the account that pays this card" /></SelectTrigger><SelectContent>{others.map((a) => <SelectItem key={a._id} value={a._id}><MethodLabel account={a} /></SelectItem>)}</SelectContent></Select>
             </div>
             <div className="grid grid-cols-2 gap-3">
               <div className="space-y-1.5"><Label>Settlement day</Label><Input type="number" inputMode="numeric" min={1} max={31} value={f.settlementDay} onChange={(e) => setF({ ...f, settlementDay: e.target.value })} /></div>
@@ -184,7 +185,7 @@ export default function AccountEditor() {
           <div className="rounded-lg border p-3 space-y-3">
             <div className="text-sm font-medium">{kind === "upi" ? "UPI" : "Debit card"}</div>
             <div className="space-y-1.5"><Label>Linked bank account{kind === "upi" ? " (optional)" : ""}</Label>
-              <Select value={f.linkedAccountId || (kind === "upi" ? NONE : "")} onValueChange={(v) => setF({ ...f, linkedAccountId: v })}><SelectTrigger className="w-full"><SelectValue placeholder="Pick" /></SelectTrigger><SelectContent>{kind === "upi" ? <SelectItem value={NONE}>None, it holds its own balance</SelectItem> : null}{others.map((a) => <SelectItem key={a._id} value={a._id}>{a.name}</SelectItem>)}</SelectContent></Select>
+              <Select value={f.linkedAccountId || (kind === "upi" ? NONE : "")} onValueChange={(v) => setF({ ...f, linkedAccountId: v })}><SelectTrigger className="w-full"><SelectValue placeholder="Pick" /></SelectTrigger><SelectContent>{kind === "upi" ? <SelectItem value={NONE}>None, it holds its own balance</SelectItem> : null}{others.map((a) => <SelectItem key={a._id} value={a._id}><MethodLabel account={a} /></SelectItem>)}</SelectContent></Select>
             </div>
             <p className="text-xs text-muted-foreground">{kind === "upi" && (!f.linkedAccountId || f.linkedAccountId === NONE)
               ? "Without a linked account this UPI works like a wallet with its own balance."

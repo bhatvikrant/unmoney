@@ -20,6 +20,7 @@ import { useUndoableDelete } from "@/lib/undo";
 import { DeleteSeriesEntryDialog } from "./DeleteSeriesEntryDialog";
 import { UpcomingRow, UpcomingSheet } from "./Upcoming";
 import type { Occurrence } from "../../../shared/upcoming";
+import { MethodName, MethodRoute } from "@/components/BankLogo";
 
 export type Tx = Doc<"transactions">;
 export type Draft = Doc<"drafts">;
@@ -43,15 +44,15 @@ export function TransactionRow({ tx, onClick, onLongPress, selected, onSelect, s
     onPointerUp: cancelPress, onPointerLeave: cancelPress, onPointerCancel: cancelPress, onPointerMove: cancelPress,
     onContextMenu: (e: React.MouseEvent) => e.preventDefault(),
   } : {};
-  const { accountName, categoryLabel, ledger, fmtSub } = useApp();
+  const { categoryLabel, ledger, fmtSub } = useApp();
   const k = kindsOf(tx, ledger);
   const isTransfer = tx.type === "transfer";
   const kind = tx.type === "income" ? "income" : tx.type === "expense" ? "expense" : k.expense - (tx.feeAmount ?? 0) > 0 ? "expense" : "transfer";
   const label = isTransfer ? "Transfer" : categoryLabel(tx) || "—";
-  const route = isTransfer ? `${accountName(tx.accountId)} → ${accountName(tx.toAccountId)}` : accountName(tx.accountId);
+  const route = <MethodRoute from={tx.accountId} to={isTransfer ? tx.toAccountId : undefined} />;
   // a transfer without a note: from on the first line, to on the second, so a long "from" never hides where it went
-  const title = tx.note || (isTransfer ? accountName(tx.accountId) : label);
-  const sub = isTransfer ? (tx.note ? route : `→ ${accountName(tx.toAccountId)}`) : route;
+  const title = tx.note || (isTransfer ? <MethodName id={tx.accountId} /> : label);
+  const sub = isTransfer ? (tx.note ? route : <>→ <MethodName id={tx.toAccountId} /></>) : route;
   const amount = isTransfer ? tx.amount : tx.amount;
   return (
     <div className={cn("flex items-center gap-3 px-4 py-2.5 border-b last:border-b-0 text-sm", onClick && "cursor-pointer hover:bg-accent/40 active:bg-accent", onLongPress && "select-none [-webkit-touch-callout:none]", selected && "bg-primary/8", active && "bg-accent", className)}
@@ -117,11 +118,11 @@ export function DayHeader({ date, income, expense, totals = true, style, classNa
 export function DraftRow({ draft, onClick, selected, onSelect, className }: { draft: Draft; onClick?: () => void; selected?: boolean; onSelect?: (v: boolean) => void; className?: string }) {
   // not an entry yet: its note and amount are in the secondary grey (a ticked one shows as an entry would)
   const muted = !selected;
-  const { accountName, categoryLabel, fmtSub } = useApp();
+  const { categoryLabel, fmtSub } = useApp();
   const p = draft.proposal;
   const isTransfer = p.type === "transfer";
   const label = isTransfer ? "Transfer" : categoryLabel(p) || "—";
-  const method = p.accountId ? (isTransfer ? `${accountName(p.accountId)} → ${accountName(p.toAccountId)}` : accountName(p.accountId)) : "";
+  const method = p.accountId ? <MethodRoute from={p.accountId} to={isTransfer ? p.toAccountId : undefined} /> : null;
   return (
     <div
       className={cn("flex items-center gap-3 px-4 py-2.5 border-b last:border-b-0 text-sm", onClick && "cursor-pointer hover:bg-accent/40 active:bg-accent", selected && "bg-primary/8", className)}
@@ -137,7 +138,7 @@ export function DraftRow({ draft, onClick, selected, onSelect, className }: { dr
           {p.type === "expense" && p.amount < 0 ? <Badge variant="secondary" className="text-[10px] px-1 py-0">Refund</Badge> : null}
         </div>
         <div className="text-xs text-muted-foreground truncate">
-          Unsaved{method ? ` · ${method}` : ""}{!p.accountId ? <span className="text-amber-700 dark:text-amber-400"> · Pick payment method</span> : null}
+          Unsaved{method ? <> · {method}</> : null}{!p.accountId ? <span className="text-amber-700 dark:text-amber-400"> · Pick payment method</span> : null}
         </div>
       </div>
       <div className="text-right shrink-0">

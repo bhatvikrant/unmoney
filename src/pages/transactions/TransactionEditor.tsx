@@ -50,6 +50,7 @@ import { useToday } from "@/lib/today";
 import { useEntryBudgets } from "@/components/tx/entryBudgets";
 import { BudgetPill } from "@/components/BudgetBars";
 import { MergedFrom } from "@/components/tx/MergedFrom";
+import { MethodName } from "@/components/BankLogo";
 
 /** Links already acted on (by history entry), so a re-render or React's double effect never saves twice. */
 const savedLinks = new Set<string>();
@@ -282,7 +283,7 @@ function Editor({ initial, id, existing, draft, panel }: { initial: Form; id?: I
   const openEntry = useOpenEntry();
   const undoable = useUndoableDelete();
   const ask = useConfirm();
-  const { settings, accountName, categoryLabel, currencies, fmt, accounts, categories } = useApp();
+  const { settings, categoryLabel, currencies, fmt, accounts, categories } = useApp();
   const [f, setF] = useState<Form>(initial);
   /** The form as it started, or as "Continue" left it: what counts as no changes. */
   const [baseline, setBaseline] = useState<Form>(initial);
@@ -769,14 +770,14 @@ function Editor({ initial, id, existing, draft, panel }: { initial: Form; id?: I
 
           {f.type === "transfer" ? (
             <>
-              <div ref={fromRef}><Field label="From" onClick={() => setSheet("account")} value={f.accountId ? accountName(f.accountId) : "Select"} /></div>
-              <div ref={toRef}><Field label="To" onClick={() => setSheet("to")} value={f.toAccountId ? accountName(f.toAccountId) : "Select"} right={
+              <div ref={fromRef}><Field label="From" onClick={() => setSheet("account")} value={f.accountId ? <MethodName id={f.accountId} /> : "Select"} /></div>
+              <div ref={toRef}><Field label="To" onClick={() => setSheet("to")} value={f.toAccountId ? <MethodName id={f.toAccountId} /> : "Select"} right={
                 <Button variant="ghost" size="icon" className="size-7" aria-label="Swap payment methods" onClick={(e) => { e.stopPropagation(); setF((p) => ({ ...p, accountId: p.toAccountId, toAccountId: p.accountId })); }}><ArrowLeftRight className="size-4" /></Button>
               } /></div>
             </>
           ) : (
             <>
-              <Field label="Method" onClick={() => setSheet("account")} value={f.accountId ? accountName(f.accountId) : "Select"} />
+              <Field label="Method" onClick={() => setSheet("account")} value={f.accountId ? <MethodName id={f.accountId} /> : "Select"} />
               <div>
               <Field label="Category" onClick={() => setSheet("category")} value={f.categoryId ? categoryLabel({ categoryId: f.categoryId, subcategoryId: f.subcategoryId }) : "Select"}
                 right={budgets.pill ? <BudgetPill item={budgets.pill.item} amount={budgets.pill.amount} label={`${budgets.pill.name} ${budgets.pill.when}`} className="mr-2" /> : undefined} />
@@ -1043,7 +1044,7 @@ function PrefixedInput({ prefix, className, ...props }: React.ComponentProps<typ
   );
 }
 
-function Field({ label, children, onClick, value, right }: { label: string; children?: React.ReactNode; onClick?: () => void; value?: string; right?: React.ReactNode }) {
+function Field({ label, children, onClick, value, right }: { label: string; children?: React.ReactNode; onClick?: () => void; value?: React.ReactNode; right?: React.ReactNode }) {
   const body = (
     <>
       <div className="w-20 shrink-0 text-sm text-muted-foreground">{label}</div>

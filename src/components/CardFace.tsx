@@ -7,16 +7,8 @@ import { type CSSProperties, type ReactNode } from "react";
 import { Check, Nfc, Pipette } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { CARD_COLORS, CARD_NETWORKS, cardColorOf } from "../../shared/defaults";
-import { bankLogoUrl, bankSlug } from "@/lib/banks";
-
-/** A bank's mark on a white tile, since the marks are drawn for a light background. */
-export function BankLogo({ slug, className }: { slug: string; className?: string }) {
-  return (
-    <span aria-hidden className={cn("inline-flex shrink-0 items-center justify-center overflow-hidden rounded-[5px] bg-white ring-1 ring-black/10", className)}>
-      <img src={bankLogoUrl(slug)} alt="" draggable={false} className="size-[78%] object-contain" />
-    </span>
-  );
-}
+import { bankSlug, methodBank } from "@/lib/banks";
+import { BankLogo } from "@/components/BankLogo";
 
 /** Ink that reads on `hex`: near-white on deep colours, near-black on light ones. */
 function inkOn(hex: string): { ink: string; soft: string } {
@@ -168,9 +160,8 @@ export function CardThumb({ color, bank, className }: { color: string; bank?: st
 
 /** A payment method's mark in list rows: a card as a small card, anything else named after a known bank as its logo. */
 export function MethodThumb({ account: a }: { account: { kind: string; name: string; bankName?: string; color?: string } }) {
-  const card = a.kind === "card" || a.kind === "debitCard";
-  const bank = bankSlug(card ? a.bankName : undefined, a.name);
-  if (card) return <CardThumb color={cardColorOf(a)} bank={bank} />;
+  const bank = methodBank(a);
+  if (a.kind === "card" || a.kind === "debitCard") return <CardThumb color={cardColorOf(a)} bank={bank} />;
   return bank ? <BankLogo slug={bank} className="h-[26px] w-10" /> : null;
 }
 

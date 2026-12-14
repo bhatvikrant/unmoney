@@ -36,6 +36,7 @@ import { SipNudge } from "@/pages/transactions/SipNudge";
 import { QuickAddSheet } from "@/components/tx/QuickAdd";
 import { cn } from "@/lib/utils";
 import { kindLabel } from "../../../shared/defaults";
+import { MethodLogo } from "@/components/BankLogo";
 
 type View = "daily" | "calendar" | "weekly" | "monthly" | "summary";
 
@@ -463,7 +464,7 @@ function FilterSheet({ open, onOpenChange, txs }: { open: boolean; onOpenChange:
             {g.accounts.map((a) => (
               <label key={a._id} className="flex items-center gap-3 px-2 py-2 text-sm">
                 <Checkbox checked={acc.has(a._id)} onCheckedChange={() => toggle(acc, setAcc, a._id)} />
-                <span className="flex-1">{a.name}</span>
+                <MethodLogo account={a} /><span className="flex-1">{a.name}</span>
                 <span className="text-xs text-right"><Money amount={totals.byAcc.get(a._id)?.income ?? 0} kind="income" /> · <Money amount={totals.byAcc.get(a._id)?.expense ?? 0} kind="expense" /></span>
               </label>
             ))}

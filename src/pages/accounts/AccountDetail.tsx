@@ -30,6 +30,7 @@ import { toMinor } from "../../../shared/money";
 import { cardColorOf } from "../../../shared/defaults";
 import { CardFace } from "@/components/CardFace";
 import { AdjustBalanceDialog } from "./AdjustBalanceDialog";
+import { MethodLabel, MethodLogo, MethodName } from "@/components/BankLogo";
 
 export default function AccountDetail() {
   const { id } = useParams();
@@ -120,12 +121,13 @@ export default function AccountDetail() {
         ) : null}
         {linked ? (
           <div className="px-4 py-2">
-            <div className="text-xs text-muted-foreground">Spends from {accountName(a.linkedAccountId)}</div>
+            <div className="text-xs text-muted-foreground">Spends from <MethodName id={a.linkedAccountId} /></div>
             <Money amount={row?.monthlyUsage ?? 0} kind="expense" className="text-xl font-semibold" /> <span className="text-xs text-muted-foreground">this month</span>
           </div>
         ) : (
-        <div className="flex items-center justify-between px-4 py-2">
-          <div>
+        <div className="flex items-center gap-3 px-4 py-2">
+          <MethodLogo account={{ kind: data.kind, name: a.name }} className="size-10 rounded-lg" />
+          <div className="flex-1">
             <div className="text-xs text-muted-foreground">{data.kind === "card" ? "Card balance today" : "Balance today"}{data.kind === "bank" && a.last4 ? ` · A/c •• ${a.last4}` : ""}</div>
             <Money amount={data.balance} kind={data.balance < 0 ? "expense" : "income"} className="text-xl font-semibold" />
             {data.upcoming ? <div className="text-xs text-muted-foreground">Upcoming <Money amount={data.upcoming} sign muted /> · then <Money amount={data.balance + data.upcoming} muted /></div> : null}
@@ -204,7 +206,7 @@ export default function AccountDetail() {
               <div className="space-y-1.5"><Label>Amount ({settings.mainCurrency})</Label><Input inputMode="decimal" value={pay.amount} onChange={(e) => setPay({ ...pay, amount: e.target.value })} /></div>
               <div className="space-y-1.5"><Label>Date</Label><Input type="date" value={pay.date} onChange={(e) => setPay({ ...pay, date: e.target.value })} /></div>
               <div ref={payFromRef} className="space-y-1.5"><Label>Pay from</Label>
-                <Select value={pay.from} onValueChange={(v) => setPay({ ...pay, from: v })}><SelectTrigger className="w-full"><SelectValue placeholder="Pick" /></SelectTrigger><SelectContent>{accounts.filter((x) => x._id !== a._id && x.kind !== "card" && (!x.archivedAt || x._id === pay.from)).map((x) => <SelectItem key={x._id} value={x._id}>{x.name} · {fmt(x.balance)}</SelectItem>)}</SelectContent></Select>
+                <Select value={pay.from} onValueChange={(v) => setPay({ ...pay, from: v })}><SelectTrigger className="w-full"><SelectValue placeholder="Pick" /></SelectTrigger><SelectContent>{accounts.filter((x) => x._id !== a._id && x.kind !== "card" && (!x.archivedAt || x._id === pay.from)).map((x) => <SelectItem key={x._id} value={x._id}><MethodLabel account={x}> · {fmt(x.balance)}</MethodLabel></SelectItem>)}</SelectContent></Select>
               </div>
             </form>
           ) : null}

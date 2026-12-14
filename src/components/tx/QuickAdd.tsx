@@ -12,6 +12,7 @@ import { primeKeyboard } from "@/lib/keyboard";
 import { BottomSheet } from "@/components/shell/BottomSheet";
 import { Money } from "@/components/shell/Money";
 import { Button } from "@/components/ui/button";
+import { MethodName, MethodRoute } from "@/components/BankLogo";
 
 /** Save an entry without the form, with Undo and Open in the toast. */
 export function useQuickSave() {
@@ -44,7 +45,7 @@ export function QuickAddSheet({ open, onOpenChange, onNew }: { open: boolean; on
   const nav = useNavigate();
   const today = useToday();
   const save = useQuickSave();
-  const { accountName, categoryLabel } = useApp();
+  const { categoryLabel } = useApp();
   const items = useMemo(() => (open ? quickItems(view) : []), [open, view]);
   return (
     <BottomSheet open={open} onOpenChange={onOpenChange} title="Quick add" description={`Saved for today in one tap`}>
@@ -54,7 +55,7 @@ export function QuickAddSheet({ open, onOpenChange, onNew }: { open: boolean; on
             {items.map((it) => {
               const t = it.template;
               const what = t.note || (t.type === "transfer" ? "Transfer" : categoryLabel(t));
-              const where = t.type === "transfer" ? `${accountName(t.accountId)} → ${accountName(t.toAccountId)}` : `${categoryLabel(t)} · ${accountName(t.accountId)}`;
+              const where = t.type === "transfer" ? <MethodRoute from={t.accountId} to={t.toAccountId} /> : <>{categoryLabel(t)} · <MethodName id={t.accountId} /></>;
               return (
                 <button key={it.key} type="button" className="w-full flex items-center gap-3 px-3 py-2.5 border-b last:border-b-0 text-sm text-left hover:bg-accent/40 active:bg-accent"
                   onClick={() => { onOpenChange(false); void save(fromTemplate(t, today)); }}>

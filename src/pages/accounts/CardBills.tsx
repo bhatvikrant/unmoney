@@ -13,6 +13,7 @@ import { cardsDue } from "../../../shared/views";
 import { Money } from "@/components/shell/Money";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
+import { MethodName } from "@/components/BankLogo";
 
 const OPEN_KEY = "unmoney.cardBillsOpen";
 
@@ -41,7 +42,7 @@ export function CardBills({ className }: { className: string }) {
           {due.map((d) => (
             <div key={d.account._id} className="flex items-center gap-3 px-4 py-2 border-b last:border-b-0 text-sm">
               <span className="min-w-0 flex-1">
-                <span className="block truncate">{d.account.name}</span>
+                <span className="block truncate"><MethodName id={d.account._id} /></span>
                 <span className={cn("block text-xs", d.overdue ? "text-destructive" : "text-muted-foreground")}>
                   {d.overdue ? `Overdue since ${dateLabel(d.due)}` : d.days === 0 ? "Due today" : d.days === 1 ? "Due tomorrow" : `Due ${dateLabel(d.due, { weekday: true })}`}
                 </span>

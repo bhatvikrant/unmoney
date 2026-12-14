@@ -16,6 +16,7 @@ import { Row, Section } from "@/components/shell/misc";
 import { AccountPicker, CategoryPicker } from "@/components/tx/pickers";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { MethodName } from "@/components/BankLogo";
 
 const UNFUEL_URL = ((import.meta.env.VITE_UNFUEL_URL as string | undefined) || "https://unfuel.vikrantbhat.com").replace(/\/$/, "");
 
@@ -101,7 +102,7 @@ export default function UnFuelSettings() {
         </p>
 
         <Section title="Where fill-ups go">
-          <Row label="Payment method" value={account && !account.deletedAt ? account.name : "Pick one"} onClick={() => setPicking("account")} />
+          <Row label="Payment method" value={account && !account.deletedAt ? <MethodName id={account._id} /> : "Pick one"} onClick={() => setPicking("account")} />
           <Row label="Category" value={category && !category.deletedAt ? (sub ? `${category.name} › ${sub.name}` : category.name) : "Pick one"} onClick={() => setPicking("category")} />
         </Section>
         {broken ? <p className="px-4 pt-2 text-xs text-expense">The payment method or category this link used is gone. Pick another, or fill-ups from UnFuel are refused.</p> : null}

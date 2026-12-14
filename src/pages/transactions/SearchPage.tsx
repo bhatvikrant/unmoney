@@ -21,6 +21,7 @@ import { Money } from "@/components/shell/Money";
 import { AiHow } from "@/components/shell/misc";
 import { sumKinds } from "../../../shared/ledger";
 import { cn } from "@/lib/utils";
+import { MethodLabel } from "@/components/BankLogo";
 
 const FILTERS = ["from", "to", "type", "account", "category", "tag", "min", "max"];
 /** A typed amount as a number, or nothing when the box is empty or holds no amount. */
@@ -159,7 +160,7 @@ export default function SearchPage() {
                 <Input type="date" value={from} onChange={(e) => setFrom(e.target.value)} aria-label="From" />
                 <Input type="date" value={to} onChange={(e) => setTo(e.target.value)} aria-label="To" />
                 <Select value={type} onValueChange={(v) => setType(v as typeof type)}><SelectTrigger aria-label="Type"><SelectValue placeholder="Type" /></SelectTrigger><SelectContent><SelectItem value="any">Any type</SelectItem><SelectItem value="income">Income</SelectItem><SelectItem value="expense">Expense</SelectItem><SelectItem value="transfer">Transfer</SelectItem></SelectContent></Select>
-                <Select value={account} onValueChange={setAccount}><SelectTrigger aria-label="Payment method"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="any">Any payment method</SelectItem>{several(account, "payment methods")}{accounts.map((a) => <SelectItem key={a._id} value={a._id}>{a.name}</SelectItem>)}</SelectContent></Select>
+                <Select value={account} onValueChange={setAccount}><SelectTrigger aria-label="Payment method"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="any">Any payment method</SelectItem>{several(account, "payment methods")}{accounts.map((a) => <SelectItem key={a._id} value={a._id}><MethodLabel account={a} /></SelectItem>)}</SelectContent></Select>
                 <Select value={category} onValueChange={setCategory}><SelectTrigger aria-label="Category"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="any">Any category</SelectItem>{several(category, "categories")}{categories.filter((c) => !c.deletedAt).map((c) => <SelectItem key={c._id} value={c._id}>{c.parentId ? "  ↳ " : ""}{c.name}{c.parentId ? "" : ` (${c.type})`}</SelectItem>)}</SelectContent></Select>
                 <Select value={tag} onValueChange={setTag}><SelectTrigger aria-label="Tag"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="any">Any tag</SelectItem>{tags.map((t) => <SelectItem key={t.tag} value={t.tag}>#{t.tag} ({t.count})</SelectItem>)}</SelectContent></Select>
                 <Input type="number" inputMode="decimal" min="0" step="any" placeholder="Amount from" value={min} onChange={(e) => setMin(e.target.value)} aria-label="Smallest amount" />
