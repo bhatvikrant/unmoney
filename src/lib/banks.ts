@@ -1,9 +1,10 @@
 /**
  * Which bank a name like "HDFC Millennia" or "Axis Bank savings" belongs to, so its logo can show.
- * The logos are the banks' square marks from github.com/praveenpuglia/indian-banks, in public/banks/<slug>.svg
+ * The logos are the banks' square marks from github.com/praveenpuglia/indian-banks, in public/banks/<slug>.png
  * (the slug is the bank's IFSC prefix, lowercase). UPI apps have their own: gpay is Google Pay's mark and bhim is
  * cut from BHIM's logo, both from Wikimedia Commons; phonepe and amazonpay are from Simple Icons (CC0); cred is
- * CRED's own site icon. Paytm UPI uses Paytm Payments Bank's.
+ * CRED's own site icon. Paytm UPI uses Paytm Payments Bank's. Each is rendered from its SVG (in git history) to a 96px
+ * PNG: a phone paints a few hundred SVGs slowly enough to drop frames on a long list, and 96px is sharp at 3x.
  */
 
 /** Slug and the words that name the bank. Order matters: a longer name sits before any shorter one inside it. */
@@ -103,4 +104,4 @@ export function methodBank(a: { kind?: string; name: string; bankName?: string }
   return bankSlug(a.kind === "card" || a.kind === "debitCard" ? a.bankName : undefined, a.name);
 }
 
-export const bankLogoUrl = (slug: string) => `/banks/${slug}.svg`;
+export const bankLogoUrl = (slug: string) => `/banks/${slug}.png`;
