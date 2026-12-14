@@ -1,7 +1,7 @@
 /**
  * Which bank a name like "HDFC Millennia" or "Axis Bank savings" belongs to, so its logo can show.
  * The logos are the banks' square marks from github.com/praveenpuglia/indian-banks, in public/banks/<slug>.svg
- * (the slug is the bank's IFSC prefix, lowercase).
+ * (the slug is the bank's IFSC prefix, lowercase). UPI apps have their own: gpay is Google Pay's mark from Wikimedia Commons.
  */
 
 /** Slug and the words that name the bank. Order matters: a longer name sits before any shorter one inside it. */
@@ -62,6 +62,7 @@ const BANKS: [slug: string, aliases: string[]][] = [
   ["deut", ["deutsche"]],
   ["barc", ["barclays"]],
   ["stcb", ["sbm bank", "sbm"]],
+  ["gpay", ["google pay", "gpay", "g pay"]],
 ];
 
 /** Lowercase words with single spaces round them, "&" read as "and", so aliases match whole words only. */
