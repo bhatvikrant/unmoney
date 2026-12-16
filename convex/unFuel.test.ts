@@ -1,6 +1,6 @@
 /// <reference types="vite/client" />
 import { convexTest } from "convex-test";
-import { expect, test } from "vitest";
+import { expect, test, vi } from "vitest";
 import schema from "./schema";
 import { api, internal } from "./_generated/api";
 import type { Doc } from "./_generated/dataModel";
@@ -204,4 +204,91 @@ test("migrations:unFuelLinks moves a link from the old table, where it works as 
   // again: nothing left to move
   expect(await t.mutation(internal.migrations.unFuelLinks, {})).toBe(0);
   expect(await t.run((ctx) => ctx.db.query("unFuelLinks").collect())).toHaveLength(2);
+});
+
+test("the first upkeep entry picks a category of the user's that fits, or makes one named like theirs; the user can change it, and a new link keeps it", async () => {
+  const { t, user, post } = await setup();
+  const a = await user("a@x");
+  const categories = (await a.as.query(api.sync.table, { table: "categories" })) as Doc<"categories">[];
+  const transport = categories.find((c) => c.type === "expense" && c.name === "Transport")!;
+  const other = categories.find((c) => c.type === "expense" && !c.parentId && c._id !== a.category._id && c._id !== transport._id)!;
+  await expect(a.as.mutation(api.unFuel.setUpkeepTarget, { categoryId: other._id })).rejects.toThrow("Make a link first");
+  const { url } = await a.as.action(api.unFuel.createLink, { accountId: a.account._id, categoryId: a.category._id });
+  const service = (ref: string) => fillUp({ ref, kind: "upkeep", note: "Second free service", description: "Service · My vehicle · 5,362 km", time: null });
+  const named = (id?: string) => t.run(async (ctx) => (id ? (await ctx.db.get(id as Doc<"categories">["_id"]))?.name : undefined));
+
+  // UnMoney's starting categories have no service one: one is made under Transport, in their Title Case
+  const r1 = await post(url, service("service_1")); expect(await r1.text()).toBe("Added to UnMoney.");
+  const first = (await a.as.query(api.unFuel.linkStatus, {}))!;
+  expect(first.upkeepCategoryId).toBe(transport._id);
+  expect(await named(first.upkeepSubcategoryId)).toBe("Vehicle Service");
+  // the next goes to the same one, and makes nothing more
+  expect((await post(url, service("service_2"))).status).toBe(200);
+  expect((await a.entries()).filter((e) => e.subcategoryId === first.upkeepSubcategoryId)).toHaveLength(2);
+  expect(await t.run((ctx) => ctx.db.query("categories").collect()).then((cs) => cs.filter((c) => c.name === "Vehicle Service"))).toHaveLength(1);
+  // a fill-up still goes where fill-ups go
+  expect((await post(url, fillUp({ ref: "fill_1" }))).status).toBe(200);
+  expect((await a.entries()).find((e) => e.note === "Fuel")?.categoryId).toBe(a.category._id);
+
+  // changed by the user: theirs from then on; only their own expense categories
+  await a.as.mutation(api.unFuel.setUpkeepTarget, { categoryId: other._id });
+  await expect(a.as.mutation(api.unFuel.setUpkeepTarget, { categoryId: a.income._id })).rejects.toThrow("Pick an expense category");
+  expect((await post(url, service("service_3"))).status).toBe(200);
+  // a new link keeps it
+  const { url: url2 } = await a.as.action(api.unFuel.createLink, { accountId: a.account._id, categoryId: a.category._id });
+  expect(await a.as.query(api.unFuel.linkStatus, {})).toMatchObject({ upkeepCategoryId: other._id });
+  expect((await post(url2, service("service_4"))).status).toBe(200);
+  expect((await a.entries()).filter((e) => e.categoryId === other._id)).toHaveLength(2);
+});
+
+test("an upkeep entry goes to a service category the user already has", async () => {
+  const { user, post } = await setup();
+  const a = await user("b@x");
+  const categories = (await a.as.query(api.sync.table, { table: "categories" })) as Doc<"categories">[];
+  const transport = categories.find((c) => c.type === "expense" && c.name === "Transport")!;
+  await a.as.mutation(api.sync.apply, { ops: [{ id: "b-sub", kind: "categories.create", args: { type: "expense", name: "Bike servicing", parentId: transport._id }, at: 2 }] });
+  const sub = ((await a.as.query(api.sync.table, { table: "categories" })) as Doc<"categories">[]).find((c) => c.name === "Bike servicing")!;
+  const { url } = await a.as.action(api.unFuel.createLink, { accountId: a.account._id, categoryId: a.category._id });
+  expect((await post(url, fillUp({ kind: "upkeep", note: "Service" }))).status).toBe(200);
+  expect((await a.entries())[0]).toMatchObject({ categoryId: transport._id, subcategoryId: sub._id });
+});
+
+test("with AI on, Claude reads the category names and its pick is used when it holds up; when it does not, the rules decide", async () => {
+  const { t, user, post } = await setup();
+  process.env.ANTHROPIC_API_KEY = "test-key";
+  const asked: unknown[] = [];
+  let answer: unknown = { use: null, create: { name: "Bike upkeep", parent: 4 } };
+  vi.stubGlobal("fetch", async (_url: string, init: RequestInit) => {
+    asked.push(JSON.parse(String(init.body)));
+    return new Response(JSON.stringify({ id: "m", type: "message", role: "assistant", model: "claude-haiku-5-5", content: [{ type: "text", text: JSON.stringify(answer) }], stop_reason: "end_turn", stop_sequence: null, usage: { input_tokens: 300, output_tokens: 20 } }), { status: 200, headers: { "content-type": "application/json" } });
+  });
+  try {
+    const a = await user("ai@x");
+    await t.run((ctx) => ctx.db.patch(a.userId, { aiEnabled: true }));
+    const cats = ((await a.as.query(api.sync.table, { table: "categories" })) as Doc<"categories">[]).filter((c) => c.type === "expense" && !c.parentId).sort((x, y) => x.order - y.order);
+    const { url } = await a.as.action(api.unFuel.createLink, { accountId: a.account._id, categoryId: a.category._id });
+    expect((await post(url, fillUp({ ref: "s1", kind: "upkeep", note: "Service" }))).status).toBe(200);
+    // the names only, by number
+    const sent = JSON.parse((asked[0] as { messages: { content: string }[] }).messages[0].content);
+    expect(sent.categories.slice(0, 4).map((c: { name: string }) => c.name)).toEqual(cats.slice(0, 4).map((c) => c.name));
+    expect(JSON.stringify(sent)).not.toContain(a.category._id);
+    const status = (await a.as.query(api.unFuel.linkStatus, {}))!;
+    expect(status.upkeepCategoryId).toBe(cats[3]._id);
+    expect(await t.run(async (ctx) => (await ctx.db.get(status.upkeepSubcategoryId!))?.name)).toBe("Bike upkeep");
+    // once picked, Claude is not asked again
+    expect((await post(url, fillUp({ ref: "s2", kind: "upkeep", note: "Service" }))).status).toBe(200);
+    expect(asked).toHaveLength(1);
+
+    // an answer that points at nothing of theirs: the rules decide
+    const b = await user("ai2@x");
+    await t.run((ctx) => ctx.db.patch(b.userId, { aiEnabled: true }));
+    answer = { use: 999, create: null };
+    const { url: url2 } = await b.as.action(api.unFuel.createLink, { accountId: b.account._id, categoryId: b.category._id });
+    expect((await post(url2, fillUp({ ref: "s3", kind: "upkeep", note: "Service" }))).status).toBe(200);
+    const s2 = (await b.as.query(api.unFuel.linkStatus, {}))!;
+    expect(await t.run(async (ctx) => (await ctx.db.get(s2.upkeepSubcategoryId!))?.name)).toBe("Vehicle Service");
+  } finally {
+    vi.unstubAllGlobals();
+    delete process.env.ANTHROPIC_API_KEY;
+  }
 });

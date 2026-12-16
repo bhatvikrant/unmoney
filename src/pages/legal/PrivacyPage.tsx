@@ -146,7 +146,9 @@ export default function PrivacyPage() {
             them go the names of your categories and payment methods (with the last four digits of cards and accounts), so the
             answer uses your own names. The same API
             suggests category clean-ups in More › Categories › Tidy up, when you ask for it, from your category names, how
-            much each is used and its most common notes.
+            much each is used and its most common notes. When the first service or other upkeep entry arrives from UnFuel,
+            the names of your expense categories and which one your fuel goes to are sent to it, to pick the category it
+            goes to or name a new one; no entries or amounts go with them.
           </p>
           <p className="mt-3">
             If you turn on “Read photos with AI” in More › Preferences (it is off until you do), a photo you attach to an

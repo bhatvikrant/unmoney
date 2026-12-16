@@ -128,6 +128,15 @@ const FEATURES: Record<AiFeature, Feature> = {
     where: "More › Categories › Tidy up",
     limit: `Unlocks at ${AI_MIN_CATEGORIES} categories, ${AI_MIN_ENTRIES} entries and ${AI_MIN_HISTORY_DAYS} days of history.`,
   },
+  upkeep: {
+    lead: "Services find their category.", rest: "The first service sent from UnFuel goes to a category of yours that fits, or a new one named like yours.",
+    Picture: UpkeepPicture,
+    steps: ["Send a service from UnFuel’s Upkeep", "AI reads your category names", "Change where it goes in More › UnFuel"],
+    sent: ["Expense category names", "Where your fuel goes"],
+    kept: { icon: EyeOff, lead: "No entries, amounts or notes.", rest: "Only the names of your categories. It runs once, for the first service." },
+    stat: { lead: "Just", value: "once", label: "for the first service" },
+    where: "More › UnFuel",
+  },
 };
 const KEYS = Object.keys(FEATURES) as AiFeature[];
 
@@ -601,6 +610,20 @@ function RecapPicture() {
 }
 
 /** The suggestions are there; which name to keep is picked, and the two are ticked. */
+/** A service from UnFuel lands under a category of the user's own. */
+function UpkeepPicture() {
+  return (
+    <Shot>
+      <Field label="Note" at={0.2}>Second free service</Field>
+      <Field label="Amount" at={0.3}><span className="tabular text-expense">₹1,850.00</span></Field>
+      <Field label="Category" at={0.9}><span className="inline-flex items-center gap-1">Transport › Vehicle Service<WandSparkles className="size-3 text-muted-foreground" /></span></Field>
+      <Field label="Method" at={1.0}>HDFC Card</Field>
+      <Field />
+      <Field />
+    </Shot>
+  );
+}
+
 function TidyPicture() {
   const chip = "rounded-full border border-border px-2.5 text-xs leading-6 text-muted-foreground";
   return (

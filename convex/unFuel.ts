@@ -8,17 +8,24 @@
  * The link says where the entries go (a payment method and an expense category, picked when it is
  * made), because a post carries an amount and a date and nothing about this ledger. Each fill-up is
  * added through the same reducer the app uses (lib/snapshot.ts runOps), so every device sees it like
- * any other entry. UnFuel sends each fill-up's id as `ref`; a `ref` seen before adds nothing, so a
+ * any other entry. An upkeep entry (a service, insurance, a repair; `kind: "upkeep"`) goes to the link's
+ * upkeep category. The first one to arrive picks it (shared/upkeepCategory.ts): Claude reads the user's
+ * category names and picks one that fits or names a new one like theirs, for an account with AI on; the
+ * rules in that file decide otherwise, or when its answer does not hold up. The user can change it after. UnFuel sends each entry's id as `ref`; a `ref` seen before adds nothing, so a
  * retry on its side cannot make a second entry. A leaked link can only add expenses to that one
  * payment method and category; it reads nothing.
  */
-import { v } from "convex/values";
+import Anthropic from "@anthropic-ai/sdk";
+import { v, type Infer } from "convex/values";
 import { getAuthUserId } from "@convex-dev/auth/server";
-import { action, httpAction, internalMutation, internalQuery, mutation, query, type MutationCtx, type QueryCtx } from "./_generated/server";
+import { action, httpAction, internalMutation, internalQuery, mutation, query, type ActionCtx, type MutationCtx, type QueryCtx } from "./_generated/server";
 import { internal } from "./_generated/api";
-import type { Id } from "./_generated/dataModel";
+import type { Doc, Id } from "./_generated/dataModel";
 import { requireUser } from "./lib/auth";
 import { runOps } from "./lib/snapshot";
+import { UPKEEP_AI_MODEL, UPKEEP_OUTPUT_SCHEMA, UPKEEP_SYSTEM_PROMPT, pickUpkeepCategory, upkeepInput, validateUpkeepAnswer, type Cat, type UpkeepPick } from "../shared/upkeepCategory";
+import { aiAllowed } from "./lib/auth";
+import { recordSpend } from "./lib/aiSpend";
 import { parseNumber } from "../shared/money";
 
 /** A fill-up as JSON is a few hundred bytes. */
@@ -39,16 +46,21 @@ function newToken(): string {
 const target = { accountId: v.id("accounts"), categoryId: v.id("categories"), subcategoryId: v.optional(v.id("categories")) };
 type Target = { accountId: Id<"accounts">; categoryId: Id<"categories">; subcategoryId?: Id<"categories"> };
 
-/** Where the entries go must be the user's own, in use, and an expense category (with its own subcategory, if any). */
+/** A category entries may go to: the user's own, in use, and an expense category (with its own subcategory, if any). */
+async function checkCategory(ctx: QueryCtx | MutationCtx, userId: Id<"users">, categoryId: Id<"categories">, subcategoryId?: Id<"categories">) {
+  const category = await ctx.db.get(categoryId);
+  if (!category || category.userId !== userId || category.deletedAt || category.type !== "expense" || category.parentId) throw new Error("Pick an expense category");
+  if (subcategoryId) {
+    const sub = await ctx.db.get(subcategoryId);
+    if (!sub || sub.userId !== userId || sub.deletedAt || sub.parentId !== categoryId) throw new Error("Pick an expense category");
+  }
+}
+
+/** Where the entries go must be the user's own payment method, in use, and a category checkCategory allows. */
 async function checkTarget(ctx: QueryCtx | MutationCtx, userId: Id<"users">, t: Target) {
   const account = await ctx.db.get(t.accountId);
   if (!account || account.userId !== userId || account.deletedAt) throw new Error("Pick a payment method");
-  const category = await ctx.db.get(t.categoryId);
-  if (!category || category.userId !== userId || category.deletedAt || category.type !== "expense" || category.parentId) throw new Error("Pick an expense category");
-  if (t.subcategoryId) {
-    const sub = await ctx.db.get(t.subcategoryId);
-    if (!sub || sub.userId !== userId || sub.deletedAt || sub.parentId !== t.categoryId) throw new Error("Pick an expense category");
-  }
+  await checkCategory(ctx, userId, t.categoryId, t.subcategoryId);
 }
 
 /** Makes a fresh UnFuel link for the signed-in user and returns it. The token is shown only now. */
@@ -72,7 +84,9 @@ export const storeLink = internalMutation({
     await checkTarget(ctx, userId, where);
     const old = await ctx.db.query("unFuelLinks").withIndex("by_user", (q) => q.eq("userId", userId)).collect();
     for (const o of old) await ctx.db.delete(o._id);
-    await ctx.db.insert("unFuelLinks", { userId, tokenHash, createdAt, ...where, received: 0 });
+    // a new link keeps where upkeep goes: it is picked only once there is a link
+    const upkeep = old[0] ? { upkeepCategoryId: old[0].upkeepCategoryId, upkeepSubcategoryId: old[0].upkeepSubcategoryId } : {};
+    await ctx.db.insert("unFuelLinks", { userId, tokenHash, createdAt, ...where, ...upkeep, received: 0 });
   },
 });
 
@@ -84,7 +98,10 @@ export const linkStatus = query({
     if (!userId) return null;
     const link = await ctx.db.query("unFuelLinks").withIndex("by_user", (q) => q.eq("userId", userId)).first();
     if (!link) return null;
-    return { createdAt: link.createdAt, accountId: link.accountId, categoryId: link.categoryId, subcategoryId: link.subcategoryId, received: link.received, lastReceivedAt: link.lastReceivedAt };
+    return {
+      createdAt: link.createdAt, accountId: link.accountId, categoryId: link.categoryId, subcategoryId: link.subcategoryId,
+      upkeepCategoryId: link.upkeepCategoryId, upkeepSubcategoryId: link.upkeepSubcategoryId, received: link.received, lastReceivedAt: link.lastReceivedAt,
+    };
   },
 });
 
@@ -97,6 +114,18 @@ export const setTarget = mutation({
     if (!link) throw new Error("Make a link first");
     await checkTarget(ctx, userId, where);
     await ctx.db.patch(link._id, { accountId: where.accountId, categoryId: where.categoryId, subcategoryId: where.subcategoryId });
+  },
+});
+
+/** Where upkeep entries go. No category: where fill-ups go. */
+export const setUpkeepTarget = mutation({
+  args: { categoryId: v.optional(v.id("categories")), subcategoryId: v.optional(v.id("categories")) },
+  handler: async (ctx, { categoryId, subcategoryId }) => {
+    const userId = await requireUser(ctx);
+    const link = await ctx.db.query("unFuelLinks").withIndex("by_user", (q) => q.eq("userId", userId)).first();
+    if (!link) throw new Error("Make a link first");
+    if (categoryId) await checkCategory(ctx, userId, categoryId, subcategoryId);
+    await ctx.db.patch(link._id, { upkeepCategoryId: categoryId, upkeepSubcategoryId: categoryId ? subcategoryId : undefined });
   },
 });
 
@@ -119,6 +148,56 @@ export const linkForToken = internalQuery({
 
 type Added = { ok: true; again: boolean } | { ok: false; status: number; error: string };
 
+/** The upkeep category the link has, alive, or null when an upkeep entry must pick one. */
+async function upkeepTargetOf(ctx: QueryCtx, link: Doc<"unFuelLinks">) {
+  const picked = link.upkeepCategoryId ? await ctx.db.get(link.upkeepCategoryId) : null;
+  return picked && !picked.deletedAt ? { categoryId: picked._id, subcategoryId: link.upkeepSubcategoryId } : null;
+}
+
+/** What Claude needs to pick an upkeep category, or null when none is to be picked (one is, AI is off, the entry would be refused anyway). */
+export const upkeepContext = internalQuery({
+  args: { linkId: v.id("unFuelLinks"), currency: v.string() },
+  handler: async (ctx, { linkId, currency }) => {
+    const link = await ctx.db.get(linkId);
+    if (!link || (await upkeepTargetOf(ctx, link)) || !(await aiAllowed(ctx, link.userId))) return null;
+    const settings = await ctx.db.query("settings").withIndex("by_user", (q) => q.eq("userId", link.userId)).first();
+    if (settings?.mainCurrency !== currency) return null;
+    const cats = await ctx.db.query("categories").withIndex("by_user_type", (q) => q.eq("userId", link.userId).eq("type", "expense")).collect();
+    return { userId: link.userId, cats: cats as Cat[], fuel: { categoryId: link.categoryId as string, subcategoryId: link.subcategoryId as string | undefined } };
+  },
+});
+
+/** Claude's pick of an upkeep category, checked against the user's own; null when it cannot be had (then the rules decide). */
+async function askUpkeepCategory(ctx: ActionCtx, linkId: Id<"unFuelLinks">, currency: string): Promise<UpkeepPick | null> {
+  if (!process.env.ANTHROPIC_API_KEY) return null;
+  const job = await ctx.runQuery(internal.unFuel.upkeepContext, { linkId, currency });
+  if (!job) return null;
+  const { input, ids } = upkeepInput(job.cats, job.fuel);
+  try {
+    const res = await new Anthropic({ timeout: 20_000, maxRetries: 1 }).messages.create({
+      model: UPKEEP_AI_MODEL,
+      max_tokens: 1000,
+      output_config: { effort: "low", format: { type: "json_schema", schema: UPKEEP_OUTPUT_SCHEMA as unknown as Record<string, unknown> } },
+      system: UPKEEP_SYSTEM_PROMPT,
+      messages: [{ role: "user", content: JSON.stringify(input) }],
+    });
+    await recordSpend(ctx, job.userId, "upkeep", res);
+    if (res.stop_reason !== "end_turn") return null;
+    const text = res.content.find((b) => b.type === "text");
+    const pick = validateUpkeepAnswer(JSON.parse(text && text.type === "text" ? text.text : "{}"), job.cats, ids);
+    console.log("upkeep-ai", { userId: job.userId, pick: pick ? ("create" in pick ? "create" : "use") : "none", input: res.usage.input_tokens, output: res.usage.output_tokens });
+    return pick;
+  } catch (e) {
+    console.error("upkeep-ai failed", e instanceof Error ? e.message : e);
+    return null;
+  }
+}
+
+const pickArg = v.union(
+  v.object({ categoryId: v.id("categories"), subcategoryId: v.optional(v.id("categories")) }),
+  v.object({ create: v.object({ name: v.string(), parentId: v.optional(v.id("categories")) }) }),
+);
+
 /**
  * One fill-up from UnFuel, added as an expense. Idempotent by `ref`: the op's id is made from it and
  * recorded in syncOps like any op a device sends, so the same fill-up posted again adds nothing.
@@ -128,7 +207,9 @@ type Added = { ok: true; again: boolean } | { ok: false; status: number; error: 
 export const addEntry = internalMutation({
   args: {
     linkId: v.id("unFuelLinks"), ref: v.string(), amount: v.string(), currency: v.string(), date: v.string(), time: v.optional(v.string()),
-    note: v.string(), description: v.optional(v.string()),
+    note: v.string(), description: v.optional(v.string()), upkeep: v.optional(v.boolean()),
+    /** Claude's pick of an upkeep category (askUpkeepCategory), checked again here: the categories may have changed since. */
+    pick: v.optional(pickArg),
   },
   handler: async (ctx, a): Promise<Added> => {
     const link = await ctx.db.get(a.linkId);
@@ -141,15 +222,41 @@ export const addEntry = internalMutation({
     const settings = await ctx.db.query("settings").withIndex("by_user", (q) => q.eq("userId", userId)).first();
     if (!settings) return { ok: false, status: 422, error: "Finish setting up UnMoney first." };
     // an amount in another currency would need a rate nobody gave: refused, not guessed
-    if (a.currency !== settings.mainCurrency) return { ok: false, status: 422, error: `This fill-up is in ${a.currency} and your UnMoney is in ${settings.mainCurrency}.` };
+    if (a.currency !== settings.mainCurrency) return { ok: false, status: 422, error: `This ${a.upkeep ? "entry" : "fill-up"} is in ${a.currency} and your UnMoney is in ${settings.mainCurrency}.` };
     const major = parseNumber(a.amount);
     const amount = major === null ? 0 : Math.round(major * 10 ** settings.decimals);
     if (amount <= 0) return { ok: false, status: 400, error: "That amount does not look right." };
+    let where = { categoryId: link.categoryId, subcategoryId: link.subcategoryId };
+    if (a.upkeep) {
+      const picked = await upkeepTargetOf(ctx, link);
+      if (picked) where = picked;
+      else {
+        // none picked yet, or the one picked was deleted: Claude's pick if it still holds, else the rules, over the user's own categories
+        const cats = await ctx.db.query("categories").withIndex("by_user_type", (q) => q.eq("userId", userId).eq("type", "expense")).collect();
+        const holds = async (p: UpkeepPick) => {
+          try {
+            if ("create" in p) { if (p.create.parentId) await checkCategory(ctx, userId, p.create.parentId as Id<"categories">); }
+            else await checkCategory(ctx, userId, p.categoryId as Id<"categories">, p.subcategoryId as Id<"categories"> | undefined);
+            return true;
+          } catch { return false; }
+        };
+        const pick = a.pick && (await holds(a.pick)) ? a.pick : pickUpkeepCategory(cats as Cat[], { categoryId: link.categoryId, subcategoryId: link.subcategoryId });
+        if ("create" in pick) {
+          const id = `unfuel_category_${a.ref}`;
+          const [made] = await runOps(ctx, userId, [{ id, kind: "categories.create", at: Date.now(), args: { type: "expense", name: pick.create.name, parentId: pick.create.parentId as Id<"categories"> | undefined } }]);
+          // the op inserts the one category
+          const newId = made.status === "applied" ? (Object.values(made.idMap)[0] as Id<"categories"> | undefined) : undefined;
+          if (!newId) return { ok: false, status: 422, error: `UnMoney could not make a category for it${made.status === "rejected" ? `: ${made.error}` : ""}. Pick one under More › UnFuel.` };
+          where = pick.create.parentId ? { categoryId: pick.create.parentId as Id<"categories">, subcategoryId: newId } : { categoryId: newId, subcategoryId: undefined };
+        } else where = { categoryId: pick.categoryId as Id<"categories">, subcategoryId: pick.subcategoryId as Id<"categories"> | undefined };
+        await ctx.db.patch(link._id, { upkeepCategoryId: where.categoryId, upkeepSubcategoryId: where.subcategoryId });
+      }
+    }
 
     const [outcome] = await runOps(ctx, userId, [{
       id: opId, kind: "transactions.create", at: Date.now(),
       args: {
-        type: "expense", date: a.date, time: a.time, accountId: link.accountId, categoryId: link.categoryId, subcategoryId: link.subcategoryId,
+        type: "expense", date: a.date, time: a.time, accountId: link.accountId, ...where,
         amount, note: a.note, description: a.description, tags: [], photoIds: [],
       },
     }]);
@@ -172,7 +279,7 @@ function isRealDate(d: string): boolean {
 
 /**
  * POST /unfuel/<token>, from UnFuel's server. The body is JSON:
- * `{ v: 1, source: "unfuel", ref, amount: "1000.00", currency: "INR", date: "YYYY-MM-DD", time: "HH:mm" | null, note, description }`.
+ * `{ v: 1, source: "unfuel", ref, amount: "1000.00", currency: "INR", date: "YYYY-MM-DD", time: "HH:mm" | null, note, description, kind?: "upkeep" }`.
  * The reply is plain text, one sentence UnFuel can show: 200 added (or already there), 400 a body that
  * is not a fill-up, 401 a link that no longer works, 422 a fill-up this ledger cannot take.
  */
@@ -199,8 +306,12 @@ export const receive = httpAction(async (ctx, req) => {
   const time = typeof body.time === "string" && /^([01]\d|2[0-3]):[0-5]\d$/.test(body.time) ? body.time : undefined;
   if (body.v !== 1 || body.source !== "unfuel" || !ref || !amount || !currency || !date) return text("That is not a fill-up.", 400);
 
+  const upkeep = body.kind === "upkeep";
+  const pick = upkeep ? await askUpkeepCategory(ctx, linkId, currency) : null;
   const added: Added = await ctx.runMutation(internal.unFuel.addEntry, {
-    linkId, ref, amount, currency, date, time, note: cut(body.note, MAX_NOTE) || "Fuel", description: cut(body.description, MAX_DESCRIPTION) || undefined,
+    linkId, ref, amount, currency, date, time, note: cut(body.note, MAX_NOTE) || "Fuel", description: cut(body.description, MAX_DESCRIPTION) || undefined, upkeep,
+    // the ids are the user's own, as validateUpkeepAnswer took them from their categories
+    pick: (pick ?? undefined) as Infer<typeof pickArg> | undefined,
   });
   if (!added.ok) return text(added.error, added.status);
   return text(added.again ? "Already in UnMoney." : "Added to UnMoney.");

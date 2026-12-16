@@ -1,7 +1,9 @@
 /**
  * More › UnFuel: the link UnFuel posts fuel fill-ups to (convex/unFuel.ts), and where they go. The
  * link is made here, shown once, and pasted into UnFuel (More › UnMoney). From then on a fill-up
- * sent from UnFuel becomes an expense in the payment method and category picked here.
+ * sent from UnFuel becomes an expense in the payment method and category picked here, and an upkeep
+ * entry (a service, insurance, a repair) in the upkeep category: the first to arrive picks one that fits
+ * among the user's categories, or makes one named like theirs (shared/upkeepCategory.ts).
  */
 import { useState } from "react";
 import { useAction, useMutation, useQuery } from "convex/react";
@@ -27,11 +29,12 @@ export default function UnFuelSettings() {
   const status = useQuery(api.unFuel.linkStatus);
   const createLink = useAction(api.unFuel.createLink);
   const setTarget = useMutation(api.unFuel.setTarget);
+  const setUpkeepTarget = useMutation(api.unFuel.setUpkeepTarget);
   const revoke = useMutation(api.unFuel.revokeLink);
   const confirm = useConfirm();
   // what is picked before there is a link; once there is one, the link's own target is the truth
   const [draft, setDraft] = useState<Target>({});
-  const [picking, setPicking] = useState<"account" | "category" | null>(null);
+  const [picking, setPicking] = useState<"account" | "category" | "upkeep" | null>(null);
   const [link, setLink] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -40,6 +43,10 @@ export default function UnFuelSettings() {
   const account = where.accountId ? accountById.get(where.accountId) : undefined;
   const category = where.categoryId ? categoryById.get(where.categoryId) : undefined;
   const sub = where.subcategoryId ? categoryById.get(where.subcategoryId) : undefined;
+  const upkeep = status?.upkeepCategoryId ? categoryById.get(status.upkeepCategoryId) : undefined;
+  const upkeepSub = status?.upkeepSubcategoryId ? categoryById.get(status.upkeepSubcategoryId) : undefined;
+  // the upkeep category deleted since it was picked: the next service picks again (convex/unFuel.ts)
+  const upkeepBroken = !!status?.upkeepCategoryId && (!upkeep || !!upkeep.deletedAt);
   // a payment method or category deleted since the link was made: entries would be refused until another is picked
   const broken = !!status && (!account || !!account.deletedAt || !category || !!category.deletedAt);
   const ready = !!where.accountId && !!where.categoryId;
@@ -49,6 +56,14 @@ export default function UnFuelSettings() {
     if (!next.accountId || !next.categoryId) return;
     try {
       await setTarget({ accountId: next.accountId, categoryId: next.categoryId, subcategoryId: next.subcategoryId });
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Could not change it. Check your connection.");
+    }
+  }
+
+  async function changeUpkeep(categoryId: Id<"categories">, subcategoryId?: Id<"categories">) {
+    try {
+      await setUpkeepTarget({ categoryId, subcategoryId });
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "Could not change it. Check your connection.");
     }
@@ -98,7 +113,7 @@ export default function UnFuelSettings() {
       <Page className="pb-10">
         <p className="px-4 pt-4 text-sm text-muted-foreground">
           <a href={UNFUEL_URL} target="_blank" rel="noreferrer" className="underline underline-offset-4">UnFuel</a> keeps your fuel log: mileage and cost per kilometre from a photo of the bill and the odometer.
-          With a link from here, each fill-up you send from it is added to UnMoney as an expense, so you never type it twice.
+          With a link from here, each fill-up and service you send from it is added to UnMoney as an expense, so you never type it twice.
         </p>
 
         <Section title="Where fill-ups go">
@@ -106,6 +121,18 @@ export default function UnFuelSettings() {
           <Row label="Category" value={category && !category.deletedAt ? (sub ? `${category.name} › ${sub.name}` : category.name) : "Pick one"} onClick={() => setPicking("category")} />
         </Section>
         {broken ? <p className="px-4 pt-2 text-xs text-expense">The payment method or category this link used is gone. Pick another, or fill-ups from UnFuel are refused.</p> : null}
+
+        {/* picked once there is a link: a new link keeps it (convex/unFuel.ts storeLink) */}
+        {status ? (
+          <>
+            <Section title="Where services go">
+              <Row label="Category" value={upkeep && !upkeep.deletedAt ? (upkeepSub ? `${upkeep.name} › ${upkeepSub.name}` : upkeep.name) : "Chosen with the first service"} onClick={() => setPicking("upkeep")} />
+            </Section>
+            <p className="px-4 pt-2 text-xs text-muted-foreground">
+              {upkeepBroken ? "The category services went to is gone. The next service picks another, or pick one here." : "A service, insurance or repair sent from UnFuel's Upkeep, paid with the same payment method. The first one goes to a category of yours that fits, or a new one named like yours. Tap to change it."}
+            </p>
+          </>
+        ) : null}
 
         <Section title="The link">
           <div className="space-y-2 px-4 py-3 text-sm">
@@ -139,6 +166,7 @@ export default function UnFuelSettings() {
           <ol className="list-decimal space-y-1.5 py-3 pr-4 pl-9 text-sm">
             <li>Open <b>More › UnMoney</b> and paste the link.</li>
             <li>Turn on <b>Send every fill-up</b> to have each one added here on its own, or leave it off and tap <b>Send to UnMoney</b> on the fill-ups you want.</li>
+            <li>For a service, open it in <b>Upkeep</b> and tap <b>Send to UnMoney</b>.</li>
           </ol>
         </Section>
         <p className="px-4 pt-2 text-xs text-muted-foreground">
@@ -149,6 +177,8 @@ export default function UnFuelSettings() {
       <AccountPicker open={picking === "account"} onOpenChange={(o) => !o && setPicking(null)} onPick={(accountId) => void change({ ...where, accountId })} />
       <CategoryPicker open={picking === "category"} onOpenChange={(o) => !o && setPicking(null)} type="expense"
         onPick={(categoryId, subcategoryId) => void change({ ...where, categoryId, subcategoryId })} />
+      <CategoryPicker open={picking === "upkeep"} onOpenChange={(o) => !o && setPicking(null)} type="expense"
+        onPick={(categoryId, subcategoryId) => void changeUpkeep(categoryId, subcategoryId)} />
     </>
   );
 }
