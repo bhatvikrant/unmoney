@@ -36,6 +36,7 @@ export default function PreferencesSettings() {
           <Row label="Repeat display" hint="When scheduled entries appear" info="On the date: a scheduled entry is added to your transactions when its date arrives. First of month: all of the month’s scheduled entries are added at the start of the month, so you can see what is coming." right={(id) => (
             <Select value={s.repeatDisplay} onValueChange={(v) => update({ patch: { repeatDisplay: v as "onDate" | "firstOfMonth" } })}><SelectTrigger aria-labelledby={id} className="h-8 w-36"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="onDate">On the date</SelectItem><SelectItem value="firstOfMonth">First of month</SelectItem></SelectContent></Select>
           )} />
+          <Row label="Gmail line" hint="How many entries Gmail found, above the list" right={(id) => <Switch aria-labelledby={id} checked={!s.gmailNudgeHidden} onCheckedChange={(v) => update({ patch: { gmailNudgeHidden: !v } })} />} />
         </Section>
         <Section title="Entering a transaction">
           <Row label="Subcategories" info="Lets categories have subcategories, for example Food › Groceries. When off, you only pick the main category." right={(id) => <Switch aria-labelledby={id} checked={s.subcategoryEnabled} onCheckedChange={(v) => update({ patch: { subcategoryEnabled: v } })} />} />
