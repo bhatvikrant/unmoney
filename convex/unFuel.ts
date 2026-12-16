@@ -146,7 +146,10 @@ export const linkForToken = internalQuery({
   },
 });
 
-type Added = { ok: true; again: boolean } | { ok: false; status: number; error: string };
+type Added = { ok: true; again: boolean; transactionId?: string } | { ok: false; status: number; error: string };
+
+/** The one transaction an op made, out of its idMap (the op may have made nothing else, but it is checked by table). */
+const transactionOf = (ctx: MutationCtx, idMap: Record<string, string> | undefined) => Object.values(idMap ?? {}).find((id) => ctx.db.normalizeId("transactions", id) !== null);
 
 /** The upkeep category the link has, alive, or null when an upkeep entry must pick one. */
 async function upkeepTargetOf(ctx: QueryCtx, link: Doc<"unFuelLinks">) {
@@ -217,7 +220,7 @@ export const addEntry = internalMutation({
     const userId = link.userId;
     const opId = `unfuel_${a.ref}`;
     const prev = await ctx.db.query("syncOps").withIndex("by_user_op", (q) => q.eq("userId", userId).eq("opId", opId)).unique();
-    if (prev?.status === "applied") return { ok: true, again: true };
+    if (prev?.status === "applied") return { ok: true, again: true, transactionId: transactionOf(ctx, prev.idMap) };
 
     const settings = await ctx.db.query("settings").withIndex("by_user", (q) => q.eq("userId", userId)).first();
     if (!settings) return { ok: false, status: 422, error: "Finish setting up UnMoney first." };
@@ -264,11 +267,11 @@ export const addEntry = internalMutation({
     if (outcome.status === "rejected") return { ok: false, status: 422, error: `UnMoney could not add it: ${outcome.error}. Check where UnFuel's entries go, under More › UnFuel.` };
     await ctx.db.insert("syncOps", { userId, opId, kind: "transactions.create", status: "applied", idMap: outcome.idMap });
     await ctx.db.patch(link._id, { received: link.received + 1, lastReceivedAt: Date.now() });
-    return { ok: true, again: false };
+    return { ok: true, again: false, transactionId: transactionOf(ctx, outcome.idMap) };
   },
 });
 
-const text = (body: string, status = 200) => new Response(body, { status, headers: { "Content-Type": "text/plain; charset=utf-8" } });
+const text = (body: string, status = 200, headers: Record<string, string> = {}) => new Response(body, { status, headers: { "Content-Type": "text/plain; charset=utf-8", ...headers } });
 const cut = (s: unknown, max: number) => (typeof s === "string" ? s.replace(/\s+/g, " ").trim().slice(0, max) : "");
 /** "2026-02-31" parses to March: a date that does not print back the same is not a date. */
 function isRealDate(d: string): boolean {
@@ -280,7 +283,8 @@ function isRealDate(d: string): boolean {
 /**
  * POST /unfuel/<token>, from UnFuel's server. The body is JSON:
  * `{ v: 1, source: "unfuel", ref, amount: "1000.00", currency: "INR", date: "YYYY-MM-DD", time: "HH:mm" | null, note, description, kind?: "upkeep" }`.
- * The reply is plain text, one sentence UnFuel can show: 200 added (or already there), 400 a body that
+ * The reply is plain text, one sentence UnFuel can show: 200 added (or already there, with `X-UnMoney-Url`
+ * saying where the entry is in the app, for UnFuel to link to), 400 a body that
  * is not a fill-up, 401 a link that no longer works, 422 a fill-up this ledger cannot take.
  */
 export const receive = httpAction(async (ctx, req) => {
@@ -314,5 +318,7 @@ export const receive = httpAction(async (ctx, req) => {
     pick: (pick ?? undefined) as Infer<typeof pickArg> | undefined,
   });
   if (!added.ok) return text(added.error, added.status);
-  return text(added.again ? "Already in UnMoney." : "Added to UnMoney.");
+  // where the entry is in the app, for UnFuel to link to; the same answer for one that was already in
+  const at = added.transactionId && process.env.SITE_URL ? { "X-UnMoney-Url": `${process.env.SITE_URL.replace(/\/$/, "")}/t/${added.transactionId}` } : undefined;
+  return text(added.again ? "Already in UnMoney." : "Added to UnMoney.", 200, at);
 });

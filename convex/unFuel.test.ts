@@ -10,6 +10,7 @@ const modules = import.meta.glob("./**/*.ts");
 /** A user who has finished setup (rupees), with a payment method and an expense category to send fill-ups to. */
 async function setup(currency = "INR") {
   process.env.CONVEX_SITE_URL = "https://example.convex.site";
+  process.env.SITE_URL = "https://app.test";
   const t = convexTest(schema, modules);
   const user = async (email: string) => {
     const userId = await t.run((ctx) => ctx.db.insert("users", { email }));
@@ -42,6 +43,8 @@ test("a fill-up posted to the link becomes an expense where the link says, once"
   expect(res.status).toBe(200);
   expect(await res.text()).toBe("Added to UnMoney.");
   const [entry] = await a.entries();
+  // where it is in the app, for UnFuel to link to: the same for a post of one already in
+  expect(res.headers.get("X-UnMoney-Url")).toBe(`https://app.test/t/${entry._id}`);
   expect(entry).toMatchObject({
     type: "expense", date: "2026-11-27", time: "18:04", amount: 100_000, accountId: a.account._id, categoryId: a.category._id,
     note: "Fuel", description: "9.72 L petrol · My vehicle · Indian Oil · Sri Sai Fuel Station", tags: [], photoIds: [],
@@ -53,6 +56,7 @@ test("a fill-up posted to the link becomes an expense where the link says, once"
   const again = await post(url, fillUp({ amount: "1200.00" }));
   expect(again.status).toBe(200);
   expect(await again.text()).toBe("Already in UnMoney.");
+  expect(again.headers.get("X-UnMoney-Url")).toBe(`https://app.test/t/${entry._id}`);
   expect(await a.entries()).toHaveLength(1);
   expect(await a.as.query(api.unFuel.linkStatus, {})).toMatchObject({ received: 1, accountId: a.account._id, categoryId: a.category._id });
 
