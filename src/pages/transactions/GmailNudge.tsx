@@ -7,9 +7,10 @@ import { useEffect, useMemo, useRef } from "react";
 import { useNavigate } from "react-router";
 import { useAction, useMutation, useQuery } from "convex/react";
 import { toast } from "sonner";
-import { ChevronRight, Mail } from "lucide-react";
+import { ChevronRight, Mail, X } from "lucide-react";
 import { api } from "../../../convex/_generated/api";
-import { useView } from "@/lib/store";
+import { useOp, useView } from "@/lib/store";
+import { useApp } from "@/lib/app";
 import { draftMatches, draftsRange } from "../../../shared/views";
 import { progressOf } from "../../../shared/gmail/backfill";
 import { cn } from "@/lib/utils";
@@ -27,6 +28,12 @@ export function GmailNudge({ from, to }: { from: string; to: string }) {
     return view.drafts.filter((d) => m.has(d._id) && d.proposal.date >= from && d.proposal.date <= to).length;
   }, [view, from, to]);
   const update = useMutation(api.gmail.updateSettings);
+  const { settings } = useApp();
+  const patchSettings = useOp("settings.update");
+  const dismiss = () => {
+    void patchSettings({ patch: { gmailNudgeHidden: true } });
+    toast("Gmail line hidden", { description: "Turn it back on in Settings › Preferences.", action: { label: "Undo", onClick: () => void patchSettings({ patch: { gmailNudgeHidden: false } }) } });
+  };
   if (status?.connected && status.status === "reauth") {
     return <Strip tone="warn" label="Gmail needs reconnecting" action="Reconnect" onClick={() => nav("/settings/gmail")} />;
   }
@@ -37,11 +44,13 @@ export function GmailNudge({ from, to }: { from: string; to: string }) {
       ? <Strip tone="warn" label={`Gmail checks stopped: ${status.lastError}`} action="Resume" onClick={() => void resume()} />
       : <Strip tone="muted" label="Gmail checks paused" action="Resume" onClick={() => void resume()} />;
   }
+  // closed by the person: the warnings above still show, since they need doing
+  if (settings.gmailNudgeHidden) return null;
   // reading back to a year, with nothing to review here yet: how far it has got
   const b = status?.backfill;
   if (!here && !matched && b?.state === "running" && status?.status === "ok") {
     const pct = b.total === null ? null : Math.min(99, Math.floor(progressOf(b) * 100));
-    return <Strip tone="muted" live label={`Reading Gmail back to ${b.year}${pct !== null ? ` · ${pct}%` : "…"}`} extra={b.found ? `${b.found} found` : undefined} action="Details" onClick={() => nav("/settings/gmail")} />;
+    return <Strip tone="muted" live label={`Reading Gmail back to ${b.year}${pct !== null ? ` · ${pct}%` : "…"}`} extra={b.found ? `${b.found} found` : undefined} action="Details" onClick={() => nav("/settings/gmail")} onDismiss={dismiss} />;
   }
   if (!here && !matched) return null;
   const label = here ? `${here} ${here === 1 ? "entry" : "entries"} found in Gmail` : `Gmail found ${matched} you may already have`;
@@ -49,7 +58,7 @@ export function GmailNudge({ from, to }: { from: string; to: string }) {
   // still reading back to a year: more is on its way, so the strip pulses and says so
   const live = b?.state === "running" && status?.status === "ok";
   const extra = here && matched ? `+${matched} maybe added` : live ? "still reading" : undefined;
-  return <Strip label={label} extra={extra} live={live} action="Review" onClick={() => nav("/gmail")} />;
+  return <Strip label={label} extra={extra} live={live} action="Review" onClick={() => nav("/gmail")} onDismiss={dismiss} />;
 }
 
 const CHECK_AFTER_MS = 15 * 60_000;
@@ -87,15 +96,22 @@ export function useGmailCheckOnFocus() {
  * target. Tinted amber like the other Gmail notices (red when it is a warning, grey when it only
  * reminds), whatever the accent, so it does not read as a day header.
  */
-function Strip({ label, extra, action, tone, live, onClick }: { label: string; extra?: string; action: string; tone?: "warn" | "muted"; live?: boolean; onClick: () => void }) {
+function Strip({ label, extra, action, tone, live, onClick, onDismiss }: { label: string; extra?: string; action: string; tone?: "warn" | "muted"; live?: boolean; onClick: () => void; onDismiss?: () => void }) {
   const warn = tone === "warn", muted = tone === "muted";
   // the warning's red is mixed into the card colour, not laid over the page: over a tinted page its text fell under 4.5:1
   return (
-    <button type="button" onClick={onClick} className={cn("flex w-full items-center gap-2 border-b px-4 py-2 text-left text-xs pointer-coarse:min-h-11", warn ? "bg-[color-mix(in_oklch,var(--destructive)_10%,var(--card))] text-destructive active:bg-destructive/20" : muted ? "bg-muted/40 text-muted-foreground active:bg-muted" : "bg-amber-50 active:bg-amber-100 dark:bg-amber-950/30 dark:active:bg-amber-950/50")}>
-      {live ? <LiveDot className="mx-[3px]" /> : <Mail className={cn("size-3.5 shrink-0", !warn && !muted && "text-amber-600 dark:text-amber-400")} />}
-      <span className="truncate font-medium tabular">{label}</span>
-      {extra ? <span className="shrink-0 text-muted-foreground">· {extra}</span> : null}
-      <span className="ml-auto flex shrink-0 items-center text-muted-foreground">{action}<ChevronRight className="size-3.5" /></span>
-    </button>
+    <div className={cn("flex w-full items-stretch border-b text-xs", warn ? "bg-[color-mix(in_oklch,var(--destructive)_10%,var(--card))] text-destructive active:bg-destructive/20" : muted ? "bg-muted/40 text-muted-foreground active:bg-muted" : "bg-amber-50 active:bg-amber-100 dark:bg-amber-950/30 dark:active:bg-amber-950/50")}>
+      <button type="button" onClick={onClick} className="flex min-w-0 flex-1 items-center gap-2 px-4 py-2 text-left pointer-coarse:min-h-11">
+        {live ? <LiveDot className="mx-[3px]" /> : <Mail className={cn("size-3.5 shrink-0", !warn && !muted && "text-amber-600 dark:text-amber-400")} />}
+        <span className="truncate font-medium tabular">{label}</span>
+        {extra ? <span className="shrink-0 text-muted-foreground">· {extra}</span> : null}
+        <span className="ml-auto flex shrink-0 items-center text-muted-foreground">{action}<ChevronRight className="size-3.5" /></span>
+      </button>
+      {onDismiss ? (
+        <button type="button" onClick={onDismiss} aria-label="Hide this line" className="-ml-2 flex shrink-0 items-center px-3 text-muted-foreground hover:text-foreground pointer-coarse:min-w-11 pointer-coarse:justify-center">
+          <X className="size-3.5" />
+        </button>
+      ) : null}
+    </div>
   );
 }
