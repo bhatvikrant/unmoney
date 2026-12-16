@@ -154,8 +154,8 @@ export default function UnFuelSettings() {
               <div className="text-xs text-muted-foreground">
                 A link is set up (made {new Date(status.createdAt).toLocaleDateString()}).{" "}
                 {status.received
-                  ? `${status.received} fill-up${status.received === 1 ? "" : "s"} received${status.lastReceivedAt ? `, the last on ${new Date(status.lastReceivedAt).toLocaleDateString()}` : ""}.`
-                  : "No fill-up has come through yet."}{" "}
+                  ? `${status.received} ${status.received === 1 ? "entry" : "entries"} received${status.lastReceivedAt ? `, the last on ${new Date(status.lastReceivedAt).toLocaleDateString()}` : ""}.`
+                  : "Nothing has come through yet."}{" "}
                 A new link turns this one off.
               </div>
             ) : null}

@@ -361,7 +361,7 @@ export default defineSchema({
     /** Where an upkeep entry from UnFuel (a service, insurance, a repair) goes. None: where fill-ups go. */
     upkeepCategoryId: v.optional(v.id("categories")),
     upkeepSubcategoryId: v.optional(v.id("categories")),
-    /** How many fill-ups have come through, and when the last one did. */
+    /** How many entries (fill-ups and upkeep) have come through, and when the last one did. */
     received: v.number(),
     lastReceivedAt: v.optional(v.number()),
   })
