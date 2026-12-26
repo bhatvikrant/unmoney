@@ -427,8 +427,8 @@ export const readLayout = action({
  * dropped), with what they already have, built from the database so the prompt can't be inflated.
  */
 export const prepareGmailReview = internalQuery({
-  args: { userId: v.id("users"), groups: v.array(v.array(v.string())) },
-  handler: async (ctx, { userId, groups }) => {
+  args: { userId: v.id("users") },
+  handler: async (ctx, { userId }) => {
     const [settings, categories, accounts, transactions, open] = await Promise.all([
       loadTable(ctx, userId, "settings"),
       loadTable(ctx, userId, "categories"),
@@ -436,21 +436,26 @@ export const prepareGmailReview = internalQuery({
       loadTable(ctx, userId, "transactions"),
       ctx.db.query("drafts").withIndex("by_user_status", (q) => q.eq("userId", userId).eq("status", "open")).collect(),
     ]);
-    const byId = new Map(open.map((d) => [d._id as string, d]));
-    const found = groups.map((ids) => ids.flatMap((id) => byId.get(id) ?? []));
-    // which of the groups asked about are sent: a group whose drafts were all decided meanwhile is not
-    const kept = found.flatMap((g, i) => (g.length ? [i] : []));
-    const asked = kept.map((i) => found[i]);
-    // the strict "already added?" matches are claimed first, as on the page (shared/views.ts draftMatches)
-    const strict = laterMatches(open, transactions, accounts);
-    for (const d of open) if (d.matchedTransactionId) strict.set(d._id, d.matchedTransactionId);
-    const taken = new Set<string>([...strict.values()]);
-    const alike = lookAlikes(asked.flat().filter((d) => !strict.has(d._id)), transactions, taken);
-    const s = settings[0];
-    const input = buildReviewInput({ groups: asked, transactions, categories, accounts, lookAlikes: alike, taken, decimals: s?.decimals ?? 2, currency: s?.mainCurrency ?? "INR" });
-    return { allowed: await aiAllowed(ctx, userId), categories, input, kept };
+    // only reads: the matching runs in the action, as a query has a second and a big Gmail backlog needs more
+    return { allowed: await aiAllowed(ctx, userId), settings: settings[0] ?? null, categories, accounts, transactions, open };
   },
 });
+
+/** The request for the groups asked about, and which of them are sent: a group whose drafts were all decided meanwhile is not. */
+function reviewInputFor(groups: string[][], data: { settings: Doc<"settings"> | null; categories: Doc<"categories">[]; accounts: Doc<"accounts">[]; transactions: Doc<"transactions">[]; open: Doc<"drafts">[] }) {
+  const { settings, categories, accounts, transactions, open } = data;
+  const byId = new Map(open.map((d) => [d._id as string, d]));
+  const found = groups.map((ids) => ids.flatMap((id) => byId.get(id) ?? []));
+  const kept = found.flatMap((g, i) => (g.length ? [i] : []));
+  const asked = kept.map((i) => found[i]);
+  // the strict "already added?" matches are claimed first, as on the page (shared/views.ts draftMatches)
+  const strict = laterMatches(open, transactions, accounts);
+  for (const d of open) if (d.matchedTransactionId) strict.set(d._id, d.matchedTransactionId);
+  const taken = new Set<string>([...strict.values()]);
+  const alike = lookAlikes(asked.flat().filter((d) => !strict.has(d._id)), transactions, taken);
+  const input = buildReviewInput({ groups: asked, transactions, categories, accounts, lookAlikes: alike, taken, decimals: settings?.decimals ?? 2, currency: settings?.mainCurrency ?? "INR" });
+  return { input, kept };
+}
 
 /**
  * Ask Claude whether to import each group of waiting Gmail entries in Tidy, check it first, or skip
@@ -466,9 +471,10 @@ export const reviewGmail = action({
     if (!groups.length || groups.length > REVIEW_MAX_GROUPS || groups.reduce((n, g) => n + g.length, 0) > REVIEW_MAX_DRAFTS) {
       throw new ConvexError(`AI looks at up to ${REVIEW_MAX_GROUPS} groups at a time`);
     }
-    const prep = await ctx.runQuery(internal.ai.prepareGmailReview, { userId, groups });
-    if (!prep.allowed) throw new ConvexError("AI suggestions aren't turned on for your account");
+    const data = await ctx.runQuery(internal.ai.prepareGmailReview, { userId });
+    if (!data.allowed) throw new ConvexError("AI suggestions aren't turned on for your account");
     if (!process.env.ANTHROPIC_API_KEY) throw new ConvexError("AI suggestions aren't set up yet");
+    const prep = { ...reviewInputFor(groups, data), categories: data.categories };
     if (!prep.input.groups.length) return groups.map(() => null);
     if (!(await ctx.runMutation(internal.usage.claimAi, { userId, feature: "review", cap: REVIEW_MONTHLY_CAP }))) {
       throw new ConvexError("AI has given as much advice as it does in a month. It starts again next month.");

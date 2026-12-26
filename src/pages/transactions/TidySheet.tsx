@@ -89,7 +89,7 @@ export function TidySheet<T extends Item>({ items, alike, taken, transactions, o
       });
       setAi({ kind: "idle" });
     } catch (e) {
-      setAi({ kind: "error", text: e instanceof ConvexError ? String(e.data) : "Couldn’t get AI advice. Check your connection and try again." });
+      setAi({ kind: "error", text: e instanceof ConvexError ? String(e.data) : "Couldn’t get AI advice. Try again in a minute." });
     }
   }
 
