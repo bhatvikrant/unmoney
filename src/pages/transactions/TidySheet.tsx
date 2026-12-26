@@ -115,24 +115,43 @@ export function TidySheet<T extends Item>({ items, alike, taken, transactions, o
   // ---- each entry's category and method ----
   const { categories, accounts } = useApp();
   const history = useMemo(() => guessFromHistory(items.map((i) => i.draft), transactions, categories, accounts), [items, transactions, categories, accounts]);
-  const [aiFields, setAiFields] = useState<Record<string, Fields>>({});
+  // AI's picks by draft id; null: asked, and it had none
+  const [aiFields, setAiFields] = useState<Record<string, Fields | null>>({});
+  const tried = (i: T) => i.draft._id in aiFields;
   // what the person picked for one entry, by draft id
   const [mine, setMine] = useState<Record<string, ImportFields>>({});
   const [editing, setEditing] = useState<{ item: T; pick?: "category" | "method" } | null>(null);
-  const resolve = (i: T): Resolved => resolveFields(i.ready!, { mine: mine[i.draft._id], ai: aiFields[i.draft._id], history: history.get(i.draft._id), group: picked[groupOf.get(i.draft._id) ?? ""] });
+  const resolve = (i: T): Resolved => resolveFields(i.ready!, { mine: mine[i.draft._id], ai: aiFields[i.draft._id] ?? undefined, history: history.get(i.draft._id), group: picked[groupOf.get(i.draft._id) ?? ""] });
   const suggestFields = useAction(api.ai.suggestGmailFields);
-  const [filing, setFiling] = useState<Record<string, { running?: boolean; error?: string }>>({});
-  async function pickWithAi(g: TidyGroup<T>, list: T[]) {
-    setFiling((f) => ({ ...f, [g.key]: { running: true } }));
+  // a run of picks, by group key, or "all" for every group at once
+  const [filing, setFiling] = useState<Record<string, { running?: boolean; error?: string; done?: number; of?: number }>>({});
+  async function pickWithAi(key: string, all: T[]) {
+    const list = all.filter((i) => !tried(i));
+    if (!list.length) return;
     const chunks: T[][] = [];
     for (let k = 0; k < list.length; k += FIELDS_MAX_ENTRIES) chunks.push(list.slice(k, k + FIELDS_MAX_ENTRIES));
-    const done = await Promise.allSettled(chunks.map((c) => suggestFields({ ids: c.map((i) => i.draft._id as string) })));
-    const got: Record<string, Fields> = {};
-    done.forEach((d, k) => { if (d.status === "fulfilled") chunks[k].forEach((i, j) => { const f = d.value[j]; if (f) got[i.draft._id] = f; }); });
-    setAiFields((a) => ({ ...a, ...got }));
-    const failed = done.find((d) => d.status === "rejected");
-    setFiling((f) => ({ ...f, [g.key]: failed ? { error: failed.reason instanceof ConvexError ? String(failed.reason.data) : "Couldn’t get AI picks. Try again in a minute." } : {} }));
+    let next = 0, done = 0, error: string | undefined;
+    setFiling((f) => ({ ...f, [key]: { running: true, done: 0, of: list.length } }));
+    // a few calls at a time, each one's picks shown as it lands; the first error (the month's limit, say) stops the rest
+    const work = async () => {
+      while (next < chunks.length && !error) {
+        const c = chunks[next++];
+        try {
+          const res = await suggestFields({ ids: c.map((i) => i.draft._id as string) });
+          setAiFields((a) => { const n = { ...a }; c.forEach((i, j) => { n[i.draft._id] = res[j] ?? null; }); return n; });
+        } catch (e) {
+          error ??= e instanceof ConvexError ? String(e.data) : "Couldn’t get AI picks. Try again in a minute.";
+        }
+        done += c.length;
+        setFiling((f) => ({ ...f, [key]: { running: true, done, of: list.length } }));
+      }
+    };
+    await Promise.all(Array.from({ length: Math.min(3, chunks.length) }, work));
+    setFiling((f) => ({ ...f, [key]: error ? { error } : {} }));
   }
+  // every group's entries still on a fallback that AI hasn't been asked about
+  const toFileAll = groups.flatMap(importable).filter((i) => !tried(i) && unfiled(resolve(i)));
+  const allRun = filing.all;
 
   const asked = Object.keys(reviews).length;
   const pinned = groups.length ? (
@@ -145,6 +164,17 @@ export function TidySheet<T extends Item>({ items, alike, taken, transactions, o
               : asked ? `AI has advice on ${asked} of ${plural(groups.length, "group")}.` : "AI can say which groups to import, check or skip, given what you’ve already saved."}
           </span>
           {toAsk.length ? <Button size="sm" variant={asked ? "outline" : "default"} disabled={ai.kind === "running"} onClick={() => void askAi()}>{ai.kind === "running" ? "Asking…" : asked ? `Ask about ${toAsk.length} more` : "Ask AI"}</Button> : null}
+        </div>
+      ) : null}
+      {user?.ai && (toFileAll.length || allRun) ? (
+        <div className="flex items-center gap-2 rounded-md border bg-muted/40 px-3 py-2 text-xs">
+          <Sparkles className={cn("size-4 shrink-0 text-muted-foreground", allRun?.running && "animate-pulse")} />
+          <span className={cn("min-w-0 flex-1", allRun?.error ? "text-expense" : "text-muted-foreground")}>
+            {allRun?.error ?? (allRun?.running ? `Picking a category and method for each… ${allRun.done} of ${allRun.of}`
+              : toFileAll.length ? `${plural(toFileAll.length, "entry", "entries")} in ${plural(new Set(toFileAll.map((i) => groupOf.get(i.draft._id))).size, "group")} aren’t filed by the mail or your saved entries.`
+              : "AI picked for the rest. Open a group and tap an entry to change its pick.")}
+          </span>
+          {toFileAll.length ? <Button size="sm" variant="outline" disabled={!!allRun?.running} onClick={() => void pickWithAi("all", toFileAll)}>{allRun?.running ? "Picking…" : "Pick with AI for all"}</Button> : null}
         </div>
       ) : null}
       {asked ? (
@@ -173,7 +203,7 @@ export function TidySheet<T extends Item>({ items, alike, taken, transactions, o
         <div className="space-y-2 px-2">
           {shown.slice(0, drawn).map((g) => (
             <GroupCard key={g.key} group={g} busy={busy} category={picked[g.key]} review={reviews[g.key]} alike={alike} transactions={transactions} claimed={claimed}
-              resolve={resolve} filing={filing[g.key]} canAi={!!user?.ai} onPickAi={(list) => void pickWithAi(g, list)} onEdit={(item) => setEditing({ item })}
+              resolve={resolve} filing={allRun?.running ? { running: true } : filing[g.key]} canAi={!!user?.ai} tried={tried} onPickAi={(list) => void pickWithAi(g.key, list)} onEdit={(item) => setEditing({ item })}
               onPick={() => setPicking(g)} onImport={(list) => onImport(list, resolve)} onDismiss={() => onDismiss(g.items)}
               onMute={() => onMute(g.items[0].draft)} onLink={onLink} />
           ))}
@@ -206,10 +236,10 @@ export function TidySheet<T extends Item>({ items, alike, taken, transactions, o
   );
 }
 
-function GroupCard<T extends Item>({ group: g, busy, category, review, alike, transactions, claimed, resolve, filing, canAi, onPickAi, onEdit, onPick, onImport, onDismiss, onMute, onLink }: {
+function GroupCard<T extends Item>({ group: g, busy, category, review, alike, transactions, claimed, resolve, filing, canAi, tried, onPickAi, onEdit, onPick, onImport, onDismiss, onMute, onLink }: {
   group: TidyGroup<T>; busy: boolean; category?: Category; review?: GroupReview; alike: Map<string, Doc<"transactions">>;
   transactions: Doc<"transactions">[]; claimed: ReadonlySet<string>;
-  resolve: (i: T) => Resolved; filing?: { running?: boolean; error?: string }; canAi: boolean; onPickAi: (list: T[]) => void; onEdit: (i: T) => void;
+  resolve: (i: T) => Resolved; filing?: { running?: boolean; error?: string }; canAi: boolean; tried: (i: T) => boolean; onPickAi: (list: T[]) => void; onEdit: (i: T) => void;
   onPick: () => void; onImport: (list: T[]) => void; onDismiss: () => void; onMute: () => void; onLink: (list: T[]) => void;
 }) {
   const { categoryLabel, accountName, fmt } = useApp();
@@ -319,7 +349,7 @@ function GroupCard<T extends Item>({ group: g, busy, category, review, alike, tr
               <span className={cn("min-w-0 flex-1", filing?.error ? "text-expense" : "text-amber-700 dark:text-amber-400")}>
                 {filing?.error ?? `${toFile.length === ready.length ? (toFile.length === 1 ? "It isn’t" : "None are") : `${toFile.length} aren’t`} filed by the mail or your saved entries, so ${toFile.length === 1 ? "it goes" : "they go"} under your defaults. ${open ? "Tap one to change it." : ""}`}
               </span>
-              {canAi ? <Button size="sm" variant="outline" className="h-7 shrink-0 text-xs" disabled={busy || filing?.running} onClick={() => onPickAi(toFile)}><Sparkles className={cn("size-3.5", filing?.running && "animate-pulse")} />{filing?.running ? "Picking…" : `Pick with AI`}</Button> : null}
+              {canAi && toFile.some((i) => !tried(i)) ? <Button size="sm" variant="outline" className="h-7 shrink-0 text-xs" disabled={busy || filing?.running} onClick={() => onPickAi(toFile)}><Sparkles className={cn("size-3.5", filing?.running && "animate-pulse")} />{filing?.running ? "Picking…" : `Pick with AI`}</Button> : null}
             </div>
           ) : null}
         </>
