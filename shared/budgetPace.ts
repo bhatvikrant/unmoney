@@ -18,7 +18,7 @@ import { kindsOf } from "./ledger";
 import type { Snapshot } from "./ops";
 import { elapsedFraction, periodKey, periodRange } from "./period";
 import { upcomingOccurrences } from "./upcoming";
-import { ledgerOf, settingsOf, type BudgetStatus } from "./views";
+import { ledgerOf, leftOutOf, settingsOf, type BudgetStatus } from "./views";
 
 export type BudgetPace = {
   /** What the period is likely to end at, bills still due included. */
@@ -48,7 +48,7 @@ const median = (xs: number[]) => {
 type Series = { open: number[][]; known: number[] };
 
 /**
- * The pace of every budget in `status`, by budget id, and of all spending under "". Empty unless
+ * The pace of every budget in `status`, by budget id, and of all spending the total counts under "". Empty unless
  * `today` is inside the period. One pass over the entries: call it once per ledger change, not per render.
  */
 export function budgetPace(snap: Snapshot, period: Doc<"budgets">["period"], status: BudgetStatus, today: ISODate): Map<string, BudgetPace> {
@@ -75,10 +75,12 @@ export function budgetPace(snap: Snapshot, period: Doc<"budgets">["period"], sta
     }
     return at;
   };
+  // "" is what the total counts: not the categories it leaves out
+  const skip = leftOutOf(snap, status.total?.budget);
   const add = (date: ISODate, cat: string | undefined, amount: number, known: boolean) => {
     const [i, day] = place(date);
     const all = series.get("")!;
-    (known ? all.known : all.open[i])[day] += amount;
+    if (!cat || !skip.has(cat)) (known ? all.known : all.open[i])[day] += amount;
     const own = cat ? series.get(cat) : undefined;
     if (own) (known ? own.known : own.open[i])[day] += amount;
   };

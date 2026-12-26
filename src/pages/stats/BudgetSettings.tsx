@@ -1,8 +1,12 @@
 import { useMemo, useState } from "react";
 import { useSearchParams } from "react-router";
-import { Plus } from "lucide-react";
-import { useOp, useView } from "@/lib/store";
-import { budgetAverage, budgetsList } from "../../../shared/views";
+import { Plus, Sparkles } from "lucide-react";
+import { useAction } from "convex/react";
+import { ConvexError } from "convex/values";
+import { api } from "../../../convex/_generated/api";
+import { useOp, useStore, useView } from "@/lib/store";
+import { budgetAverage, budgetsList, leftOutOf } from "../../../shared/views";
+import { Checkbox } from "@/components/ui/checkbox";
 import type { Id } from "../../../convex/_generated/dataModel";
 import { useApp } from "@/lib/app";
 import { PageHeader, Page } from "@/components/shell/PageHeader";
@@ -35,10 +39,17 @@ export default function BudgetSettings() {
   const upsert = useOp("budgets.upsert");
   const setOverride = useOp("budgets.setOverride");
   const setRollover = useOp("budgets.setRollover");
+  const setExclude = useOp("budgets.setExclude");
+  const { user } = useStore();
+  const suggest = useAction(api.ai.suggestBudgetLeaveOut);
   const remove = useOp("budgets.remove");
   const confirm = useConfirm();
   const list = budgets.filter((b) => b.period === period).sort((a, b) => (a.categoryId ? 1 : 0) - (b.categoryId ? 1 : 0));
-  const [dialog, setDialog] = useState<null | { id?: Id<"budgets">; categoryId: string; amount: string; override: string; rollover: boolean }>(null);
+  // `exclude`: for the total, the main categories it leaves out (the saved pick, else the guess from the names)
+  const [dialog, setDialog] = useState<null | { id?: Id<"budgets">; categoryId: string; amount: string; override: string; rollover: boolean; exclude: string[] }>(null);
+  // the AI's reason for each category it ticked, shown under it until the dialog closes
+  const [why, setWhy] = useState<Record<string, string>>({});
+  const [asking, setAsking] = useState(false);
   const swipe = useSwipedRow();
   // From a swiped row or the editor's button: asks first. Resolves true once the budget is gone.
   const del = (id: Id<"budgets">) =>
@@ -54,9 +65,23 @@ export default function BudgetSettings() {
   const mains = categories.filter((c) => c.type === "expense" && !c.parentId && !c.deletedAt && !c.archivedAt);
   const available = mains.filter((c) => !list.some((b) => b.categoryId === c._id));
   const hasTotal = list.some((b) => !b.categoryId);
+  // only categories that can still be picked: a merged-away one stays out of the list
+  const guessed = (b?: (typeof budgets)[number]) => [...leftOutOf(view, b ?? { exclude: undefined })].filter((c) => mains.some((m) => m._id === c));
+  const isTotal = dialog?.categoryId === "total";
+  async function askAi() {
+    if (!dialog) return;
+    setAsking(true); setError("");
+    try {
+      const got = await suggest({});
+      setWhy(Object.fromEntries(got.map((g) => [g.categoryId, g.why])));
+      setDialog((d) => (d ? { ...d, exclude: got.map((g) => g.categoryId) } : d));
+    } catch (e) { setError(e instanceof ConvexError ? String(e.data) : "AI couldn’t be reached"); }
+    finally { setAsking(false); }
+  }
   // what this category (or everything, for the total) has cost lately, as a guide for the amount
   const avgCat = dialog?.categoryId;
-  const avg = useMemo(() => (avgCat ? budgetAverage(view, avgCat === "total" ? undefined : avgCat, period) : null), [view, avgCat, period]);
+  const avgSkip = isTotal ? dialog!.exclude.join(",") : "";
+  const avg = useMemo(() => (avgCat ? budgetAverage(view, avgCat === "total" ? undefined : avgCat, period, undefined, undefined, new Set(avgSkip.split(","))) : null), [view, avgCat, period, avgSkip]);
 
   // the budget being edited: a new default amount starts with the current period, and what came before stays
   const editing = dialog?.id ? budgets.find((x) => x._id === dialog.id) : undefined;
@@ -79,13 +104,21 @@ export default function BudgetSettings() {
       // carrying over starts with the current period, so nothing already past changes
       const was = !!budgets.find((b) => b._id === id)?.rolloverFrom;
       if (dialog.rollover !== was) await setRollover({ id, from: dialog.rollover ? currentKey : null });
-      setDialog(null);
+      // left untouched, the guess keeps following the names (a new "Investments" category is left out too)
+      if (dialog.categoryId === "total") {
+        const before = budgets.find((b) => b._id === id);
+        const same = (a: string[], b: string[]) => a.length === b.length && a.every((x) => b.includes(x));
+        if (!same(dialog.exclude, guessed(before))) {
+          await setExclude({ id, categoryIds: dialog.exclude as Id<"categories">[] });
+        }
+      }
+      setDialog(null); setWhy({});
     } catch (e) { setError(e instanceof Error ? e.message : "Could not save"); }
   }
 
   return (
     <>
-      <PageHeader back title="Budget settings" right={<Button variant="ghost" size="icon" aria-label="Add budget" onClick={() => setDialog({ categoryId: hasTotal ? (available[0]?._id ?? "") : "total", amount: "", override: "", rollover: false })}><Plus className="size-5" /></Button>} />
+      <PageHeader back title="Budget settings" right={<Button variant="ghost" size="icon" aria-label="Add budget" onClick={() => setDialog({ categoryId: hasTotal ? (available[0]?._id ?? "") : "total", amount: "", override: "", rollover: false, exclude: guessed() })}><Plus className="size-5" /></Button>} />
       <Page>
         <SegmentedTabs value={period} onChange={setPeriod} items={[{ value: "weekly", label: "Weekly" }, { value: "monthly", label: "Monthly" }, { value: "yearly", label: "Annual" }]} />
         {!list.length ? <EmptyState title="No budgets for this period" hint="Tap + to add a total budget or a category budget." /> : null}
@@ -94,15 +127,15 @@ export default function BudgetSettings() {
             const ov = b.overrides[key];
             return (
               <SwipeToDelete key={b._id} className="border-b last:border-b-0" {...swipe.row(b._id)} onDelete={() => void del(b._id)}>
-                <Row label={b.categoryId ? categoryById.get(b.categoryId)?.name ?? "(deleted)" : "Total budget"} hint={<>{ov !== undefined ? <>{keyLabel}: <Money amount={ov} /></> : "default"}{b.earlier?.length ? <> · <Money amount={b.earlier[b.earlier.length - 1].amount} muted /> before {periodKeyLabel(period, b.earlier[b.earlier.length - 1].until)}</> : null}{b.rolloverFrom ? " · carries over" : ""}</>} value={<Money amount={b.amount} />}
-                  onClick={() => setDialog({ id: b._id, categoryId: b.categoryId ?? "total", amount: amountInput(b.amount, settings.decimals), override: ov !== undefined ? amountInput(ov, settings.decimals) : "", rollover: !!b.rolloverFrom })} />
+                <Row label={b.categoryId ? categoryById.get(b.categoryId)?.name ?? "(deleted)" : "Total budget"} hint={<>{ov !== undefined ? <>{keyLabel}: <Money amount={ov} /></> : "default"}{b.earlier?.length ? <> · <Money amount={b.earlier[b.earlier.length - 1].amount} muted /> before {periodKeyLabel(period, b.earlier[b.earlier.length - 1].until)}</> : null}{b.rolloverFrom ? " · carries over" : ""}{!b.categoryId && guessed(b).length ? ` · leaves out ${guessed(b).map((c) => categoryById.get(c as Id<"categories">)?.name).filter(Boolean).join(", ")}` : ""}</>} value={<Money amount={b.amount} />}
+                  onClick={() => setDialog({ id: b._id, categoryId: b.categoryId ?? "total", amount: amountInput(b.amount, settings.decimals), override: ov !== undefined ? amountInput(ov, settings.decimals) : "", rollover: !!b.rolloverFrom, exclude: guessed(b) })} />
               </SwipeToDelete>
             );
           })}
         </div>
         <p className="px-4 py-3 text-xs text-muted-foreground">A new default amount applies from this {nextWord} on; earlier {nextWord}s keep the amount they had. Set an amount for just {keyLabel} inside a budget to override it for that period only.</p>
       </Page>
-      <Dialog open={!!dialog} onOpenChange={(o) => { if (!o) { setDialog(null); setError(""); } }}>
+      <Dialog open={!!dialog} onOpenChange={(o) => { if (!o) { setDialog(null); setError(""); setWhy({}); } }}>
         <DialogContent>
           <DialogHeader><DialogTitle>{dialog?.id ? "Edit budget" : "New budget"}</DialogTitle></DialogHeader>
           {dialog ? (
@@ -136,6 +169,29 @@ export default function BudgetSettings() {
                 </span>
                 <Switch checked={dialog.rollover} onCheckedChange={(v) => setDialog({ ...dialog, rollover: v })} aria-label="Carry over" />
               </label>
+              {isTotal && mains.length ? (
+                <div role="group" aria-labelledby="leave-out" className="space-y-1.5 pt-1">
+                  <div className="flex items-center justify-between gap-3">
+                    <span id="leave-out" className="text-sm">Leave out</span>
+                    {user?.ai ? <Button type="button" variant="ghost" size="sm" disabled={asking} onClick={() => void askAi()}><Sparkles className="size-4" />{asking ? "Asking…" : "Suggest with AI"}</Button> : null}
+                  </div>
+                  <p className="text-xs text-muted-foreground">Money that isn’t spending, like investments, savings or paying someone back, doesn’t use up the total.</p>
+                  <div className="max-h-48 overflow-y-auto rounded-md border divide-y">
+                    {mains.map((c) => {
+                      const on = dialog.exclude.includes(c._id);
+                      return (
+                        <label key={c._id} className="flex items-start gap-3 px-3 py-2">
+                          <Checkbox className="mt-0.5" checked={on} onCheckedChange={(v) => setDialog({ ...dialog, exclude: v ? [...dialog.exclude, c._id] : dialog.exclude.filter((x) => x !== c._id) })} />
+                          <span className="min-w-0">
+                            <span className="block text-sm">{c.name}</span>
+                            {on && why[c._id] ? <span className="block text-xs text-muted-foreground">{why[c._id]}</span> : null}
+                          </span>
+                        </label>
+                      );
+                    })}
+                  </div>
+                </div>
+              ) : null}
             </form>
           ) : null}
           {error ? <p className="text-sm text-destructive" role="alert">{error}</p> : null}

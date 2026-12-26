@@ -26,6 +26,7 @@ import {
   SEARCH_MAX_QUESTION, SEARCH_MONTHLY_CAP, SEARCH_RECENT_ENTRIES, buildSearchContext, isRealDate, searchRequest, validateSearch, type SearchResult,
 } from "../shared/searchAi";
 import { QUICK_MAX_SENTENCE, QUICK_MONTHLY_CAP, buildQuickNames, quickRequest, validateQuick, type QuickRead } from "../shared/quickAi";
+import { BUDGET_MONTHLY_CAP, BUDGET_RECENT_ENTRIES, budgetRequest, buildBudgetInput, validateLeaveOut, type LeaveOut } from "../shared/budgetAi";
 import {
   STATEMENT_BATCH, STATEMENT_MAX_LINES, STATEMENT_MONTHLY_CAP, STATEMENT_RECENT_ENTRIES, buildLayoutInput, buildStatementContext, layoutRequest, statementRequest, validateLayout, validateStatement,
   type StatementLayout, type StatementSuggestion,
@@ -308,6 +309,53 @@ export const quickEntry = action({
       console.error("quick-ai failed", e instanceof Error ? e.message : e);
       await reportServerError("ai.quickEntry", e, { userId });
       throw new ConvexError("Couldn't fill that in. Enter it yourself this time.");
+    }
+  },
+});
+
+// ---- which categories a total budget leaves out (shared/budgetAi.ts) ----
+
+/** The person's categories and the notes and shares of their latest entries, built from the database so the prompt can't be inflated. */
+export const prepareBudget = internalQuery({
+  args: { userId: v.id("users") },
+  handler: async (ctx, { userId }) => {
+    const [categories, transactions] = await Promise.all([
+      loadTable(ctx, userId, "categories"),
+      ctx.db.query("transactions").withIndex("by_user_date", (q) => q.eq("userId", userId)).order("desc").take(BUDGET_RECENT_ENTRIES),
+    ]);
+    return { allowed: await aiAllowed(ctx, userId), ...buildBudgetInput(categories, transactions) };
+  },
+});
+
+/**
+ * Ask Claude which main expense categories aren't real spending (investments, savings, repayments),
+ * so a total budget can leave them out. At most BUDGET_MONTHLY_CAP times a month. Nothing is saved:
+ * the picks are ticked in the budget's editor, and the person checks them and saves.
+ */
+export const suggestBudgetLeaveOut = action({
+  args: {},
+  handler: async (ctx): Promise<LeaveOut[]> => {
+    const userId = await getAuthUserId(ctx);
+    if (!userId) throw new ConvexError("Sign in first");
+    const prep = await ctx.runQuery(internal.ai.prepareBudget, { userId });
+    if (!prep.allowed) throw new ConvexError("AI suggestions aren't turned on for your account");
+    if (!process.env.ANTHROPIC_API_KEY) throw new ConvexError("AI suggestions aren't set up yet");
+    if (!prep.input.categories.length) return [];
+    if (!(await ctx.runMutation(internal.usage.claimAi, { userId, feature: "budget", cap: BUDGET_MONTHLY_CAP }))) {
+      throw new ConvexError(`AI has suggested ${BUDGET_MONTHLY_CAP} times this month, the most it does. Tick them yourself this time.`);
+    }
+    const client = new Anthropic({ timeout: 30_000, maxRetries: 1 });
+    try {
+      const res = await client.messages.create(budgetRequest(prep.input));
+      console.log("budget-ai", { userId, categories: prep.input.categories.length, stop: res.stop_reason, input: res.usage.input_tokens, output: res.usage.output_tokens });
+      await recordSpend(ctx, userId, "budget", res, true);
+      if (res.stop_reason === "refusal" || res.stop_reason === "max_tokens") throw new Error(`stopped: ${res.stop_reason}`);
+      const text = res.content.find((b) => b.type === "text");
+      return validateLeaveOut(JSON.parse(text && text.type === "text" ? text.text : "{}").leaveOut, prep.idMap);
+    } catch (e) {
+      console.error("budget-ai failed", e instanceof Error ? e.message : e);
+      await reportServerError("ai.suggestBudgetLeaveOut", e, { userId });
+      throw new ConvexError("Couldn't get AI suggestions. Tick them yourself this time.");
     }
   },
 });
