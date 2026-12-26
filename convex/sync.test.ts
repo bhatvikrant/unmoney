@@ -164,6 +164,38 @@ describe("scoped ops behave as before", () => {
     expect(after.find((d) => d.note === "Other")).toBeTruthy();
   });
 
+  test("a field cleared in an edit is cleared on the server, where its key never arrives", async () => {
+    const { apply, accounts, food, all, as } = await setup();
+    await apply("categories.create", { type: "expense", name: "Chips", parentId: food._id });
+    await apply("categories.create", { type: "expense", name: "Marriage" });
+    const cats = (await as.query(api.sync.table, { table: "categories" })) as Doc<"categories">[];
+    const id = (name: string) => cats.find((c) => c.name === name)!._id;
+    const base = { type: "expense", date: "2026-01-10", accountId: accounts[0]._id, amount: 1200, note: "Saree", tags: [], photoIds: [] };
+    await apply("transactions.create", { ...base, categoryId: food._id, subcategoryId: id("Chips"), time: "19:41", description: "Card alert", subAmount: 15, subCurrency: "EUR", exchangeRate: 0.0125 });
+    const [made] = await all();
+    expect(made.subcategoryId).toBe(id("Chips"));
+
+    // JSON drops the undefined ones, as the trip to the server does
+    const edit = JSON.parse(JSON.stringify({ ...base, id: made._id, categoryId: id("Marriage"), subcategoryId: undefined, time: undefined, description: undefined, subAmount: undefined, subCurrency: undefined, exchangeRate: undefined }));
+    expect((await apply("transactions.update", edit)).status).toBe("applied");
+    const [after] = await all();
+    expect(after.categoryId).toBe(id("Marriage"));
+    for (const k of ["subcategoryId", "time", "description", "subAmount", "subCurrency", "exchangeRate"] as const) expect(after[k], k).toBeUndefined();
+    // and it saves again as it stands
+    expect((await apply("transactions.update", { ...edit, note: "Saree, 2 suits" })).status).toBe("applied");
+  });
+
+  test("a payment method's cleared description is cleared on the server too", async () => {
+    const { apply, accounts, as } = await setup();
+    const { _id: id, name, initialBalance, includeInTotals, hidden, transferAsExpense } = accounts[0];
+    const fields = { id, name, kind: "cash", initialBalance, includeInTotals, hidden, transferAsExpense };
+    const description = async () => ((await as.query(api.sync.table, { table: "accounts" })) as Doc<"accounts">[]).find((a) => a._id === id)!.description;
+    expect((await apply("accounts.update", { ...fields, description: "Wallet" })).status).toBe("applied");
+    expect(await description()).toBe("Wallet");
+    expect((await apply("accounts.update", fields)).status).toBe("applied");
+    expect(await description()).toBeUndefined();
+  });
+
   test("deleting a whole series removes every entry of it and nothing else", async () => {
     const { apply, accounts, food, all } = await setup();
     const base = { type: "expense", accountId: accounts[0]._id, categoryId: food._id, amount: 1200, note: "TV", tags: [], photoIds: [], date: "2026-01-10" };

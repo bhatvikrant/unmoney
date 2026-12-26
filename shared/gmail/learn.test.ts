@@ -5,7 +5,7 @@ import { applyMerchantMemory, learnMerchants, MERCHANT_MAP_MAX, mergeMerchants, 
 const FOOD = "cat-food" as Id<"categories">, TEA = "cat-tea" as Id<"categories">, SALARY = "cat-salary" as Id<"categories">, GONE = "cat-gone" as Id<"categories">;
 const categories = [
   { _id: FOOD, type: "expense" }, { _id: TEA, type: "expense", parentId: FOOD }, { _id: SALARY, type: "income" }, { _id: GONE, type: "expense", deletedAt: 1 },
-] as Pick<Doc<"categories">, "_id" | "type" | "deletedAt">[];
+] as Pick<Doc<"categories">, "_id" | "type" | "parentId" | "deletedAt">[];
 
 const saved = (merchant: string, tx: Partial<Doc<"transactions">>, at = 1, type: "expense" | "income" = "expense") => ({
   draft: { merchant, proposal: { type, note: merchant, date: "2026-10-18", amount: 4000 }, resolvedAt: at } as Pick<Doc<"drafts">, "merchant" | "proposal" | "resolvedAt">,
@@ -43,6 +43,13 @@ test("a new mail from a merchant starts with what was learned; a category of the
   expect(applyMerchantMemory({ ...p, type: "income" as const }, "Paytmqr2812", map, categories)).toEqual({ type: "income", note: "Chai stall", categoryId: undefined, subcategoryId: undefined });
   expect(applyMerchantMemory(p, "Someone else", map, categories)).toBe(p);
   expect(applyMerchantMemory({ ...p, type: "transfer" as const }, "Paytmqr2812", map, categories).note).toBe("Paytmqr2812");
+});
+
+test("a learned subcategory that is not under the learned category is left out", () => {
+  const TRAVEL = "cat-travel" as Id<"categories">;
+  const map = { shop: { note: "Shop", categoryId: TRAVEL, subcategoryId: TEA } };
+  const p = { type: "expense" as const, note: "Shop", categoryId: undefined, subcategoryId: undefined };
+  expect(applyMerchantMemory(p, "Shop", map, [...categories, { _id: TRAVEL, type: "expense" }])).toEqual({ type: "expense", note: "Shop", categoryId: TRAVEL, subcategoryId: undefined });
 });
 
 test("the map keeps the newest merchants up to its cap", () => {

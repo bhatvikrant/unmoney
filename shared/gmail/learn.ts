@@ -49,15 +49,17 @@ export function mergeMerchants(current: Record<string, MerchantMemory>, learned:
 
 /**
  * A proposal with what the user taught for its merchant: their note, and their category when it
- * still exists and is of the proposal's type. Transfers are left alone.
+ * still exists and is of the proposal's type. A subcategory that is not under that category (moved
+ * since, or learned from an entry with a mismatched pair) is left out: the draft could not be saved
+ * with it. Transfers are left alone.
  */
 export function applyMerchantMemory<P extends Pick<Doc<"drafts">["proposal"], "type" | "note" | "categoryId" | "subcategoryId">>(
-  p: P, merchant: string, map: Record<string, MerchantMemory> | undefined, categories: Pick<Doc<"categories">, "_id" | "type" | "deletedAt">[],
+  p: P, merchant: string, map: Record<string, MerchantMemory> | undefined, categories: Pick<Doc<"categories">, "_id" | "type" | "parentId" | "deletedAt">[],
 ): P {
   if (!map || p.type === "transfer") return p;
   const mem = map[merchantKey(merchant)];
   if (!mem) return p;
   const cat = mem.categoryId ? categories.find((c) => c._id === mem.categoryId && !c.deletedAt) : undefined;
-  const sub = cat && mem.subcategoryId ? categories.find((c) => c._id === mem.subcategoryId && !c.deletedAt) : undefined;
+  const sub = cat && mem.subcategoryId ? categories.find((c) => c._id === mem.subcategoryId && c.parentId === cat._id && !c.deletedAt) : undefined;
   return { ...p, note: mem.note || p.note, ...(cat && cat.type === p.type ? { categoryId: cat._id, subcategoryId: sub?._id } : {}) };
 }
