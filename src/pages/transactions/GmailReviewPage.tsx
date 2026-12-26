@@ -119,11 +119,12 @@ export default function GmailReviewPage() {
   // Tidy only clubs new entries: an "already added?" one needs a look of its own
   const canTidy = useMemo(() => tidyGroups(fresh).length > 0, [fresh]);
   // what the strict check missed: a new one that may still be an entry typed in by hand (rounded, a day or two off, another card)
+  const taken = useMemo(() => new Set<string>([...matches.values()]), [matches]);
   const alike = useMemo(() => {
     const txById = new Map(view.transactions.map((t) => [t._id as string, t]));
-    const found = lookAlikes(items.filter((i) => !i.matched).map((i) => i.draft), view.transactions, new Set([...matches.values()]));
+    const found = lookAlikes(items.filter((i) => !i.matched).map((i) => i.draft), view.transactions, taken);
     return new Map([...found].map(([d, t]) => [d as string, txById.get(t)!]));
-  }, [items, view.transactions, matches]);
+  }, [items, view.transactions, taken]);
 
   // A guess by the AI from a sender the user never listed (Purchases, a money word in the subject) is
   // the likeliest to be wrong: it starts unticked, like an "already added?" one.
@@ -162,11 +163,14 @@ export default function GmailReviewPage() {
     [view, selectedKey],
   );
 
-  /** Imports what is ticked, or a group from Tidy (with the category picked for all of it there). */
-  async function importItems(list: Item[], category?: Category) {
+  /** Imports what is ticked, or groups from Tidy (each with the category picked for its group there). */
+  async function importItems(list: Item[], categoryOf?: (i: Item) => Category | undefined) {
     setBusy(true);
     try {
-      const fields = (i: Item) => ({ ...i.ready!.fields, ...(category && i.ready!.fields.type !== "transfer" ? { categoryId: category.categoryId, subcategoryId: category.subcategoryId } : {}) });
+      const fields = (i: Item) => {
+        const c = categoryOf?.(i);
+        return { ...i.ready!.fields, ...(c && i.ready!.fields.type !== "transfer" ? { categoryId: c.categoryId, subcategoryId: c.subcategoryId } : {}) };
+      };
       // one op for the lot: applied, synced and re-rendered once, not once per row
       const { ids: made, accepted, failed } = await acceptMany({ items: list.filter((i) => i.ready && i.draft._id !== openDraft).map((i) => ({ id: i.draft._id, ...fields(i) })) });
       // imported rows leave the list; the ones the user unticked stay unticked
@@ -352,7 +356,7 @@ export default function GmailReviewPage() {
           </div>
         </div>
       ) : null}
-      <TidySheet items={fresh} alike={alike} open={tidy} onOpenChange={setTidy} busy={busy}
+      <TidySheet items={fresh} alike={alike} taken={taken} transactions={view.transactions} open={tidy} onOpenChange={setTidy} busy={busy}
         onImport={importItems} onDismiss={dismissGroup} onMute={mute} onLink={linkGroup} />
     </>
   );

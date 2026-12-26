@@ -7,17 +7,19 @@
  * So nothing is counted twice, a mail that looks like an entry the user typed in themselves
  * (shared/gmail/lookAlike.ts) is shown beside that entry, can be linked to it, and is left out of
  * Import. "Ask AI" (shared/gmail/reviewAi.ts) puts a verdict on each group: import, check first or
- * skip, with why, and the category it would use.
+ * skip, with why, and the category it would use. Once it has, the groups can be narrowed to one
+ * verdict and all of them imported or dismissed at once, and each card's main button is the advice.
  */
 import { useMemo, useState } from "react";
 import { useAction } from "convex/react";
 import { ConvexError } from "convex/values";
-import { BellOff, ChevronDown, Sparkles } from "lucide-react";
+import { BellOff, Check, ChevronDown, Sparkles } from "lucide-react";
 import { api } from "../../../convex/_generated/api";
 import type { Doc, Id } from "../../../convex/_generated/dataModel";
-import { tidyGroups, type TidyGroup } from "../../../shared/gmail/tidy";
+import { merchantName, tidyGroups, type TidyGroup } from "../../../shared/gmail/tidy";
 import { senderAddress } from "../../../shared/gmail/mail";
-import { REVIEW_MAX_GROUPS, type GroupReview } from "../../../shared/gmail/reviewAi";
+import { sameDayAmounts } from "../../../shared/gmail/lookAlike";
+import { REVIEW_MAX_GROUPS, type GroupReview, type Verdict } from "../../../shared/gmail/reviewAi";
 import type { Importable } from "../../../shared/gmail/importable";
 import { useApp } from "@/lib/app";
 import { useStore } from "@/lib/store";
@@ -35,17 +37,23 @@ export type Category = { categoryId: Id<"categories">; subcategoryId?: Id<"categ
 const FIRST_GROUPS = 40;
 const SHOWN_ENTRIES = 50;
 
-const VERDICT: Record<GroupReview["verdict"], { label: string; className: string }> = {
-  import: { label: "Import", className: "text-income" },
-  check: { label: "Check first", className: "text-amber-700 dark:text-amber-400" },
-  skip: { label: "Skip", className: "text-expense" },
+const VERDICT: Record<Verdict, { label: string; text: string; chip: string }> = {
+  import: { label: "Import", text: "text-income", chip: "border-income/40 bg-income/10" },
+  check: { label: "Check first", text: "text-amber-700 dark:text-amber-400", chip: "border-amber-500/40 bg-amber-500/10" },
+  skip: { label: "Skip", text: "text-expense", chip: "border-expense/40 bg-expense/10" },
 };
+const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
-export function TidySheet<T extends Item>({ items, alike, open, onOpenChange, onImport, onDismiss, onMute, onLink, busy }: {
+export function TidySheet<T extends Item>({ items, alike, taken, transactions, open, onOpenChange, onImport, onDismiss, onMute, onLink, busy }: {
   items: T[]; open: boolean; onOpenChange: (o: boolean) => void; busy: boolean;
   /** Draft id → the entry the user saved that it may be. */
   alike: Map<string, Doc<"transactions">>;
-  onImport: (items: T[], category?: Category) => Promise<void>;
+  /** Entries the strict "already added?" check gave to other drafts: not counted again in the hint. */
+  taken: ReadonlySet<string>;
+  /** The ledger, for the "same amount, same day" hint. */
+  transactions: Doc<"transactions">[];
+  /** Imports these, each with the category picked for its group, if any. */
+  onImport: (items: T[], categoryOf: (i: T) => Category | undefined) => Promise<void>;
   onDismiss: (items: T[]) => Promise<void>;
   onMute: (d: Doc<"drafts">) => Promise<void>;
   /** "Same entry": each draft is linked to the entry it looks like, and not imported. */
@@ -57,14 +65,15 @@ export function TidySheet<T extends Item>({ items, alike, open, onOpenChange, on
   const [picked, setPicked] = useState<Record<string, Category>>({});
   const [picking, setPicking] = useState<TidyGroup<T> | null>(null);
   const clubbed = groups.reduce((n, g) => n + g.items.length, 0);
+  const claimed = useMemo(() => new Set([...taken, ...[...alike.values()].map((t) => t._id as string)]), [alike, taken]);
 
   // ---- Ask AI: only for someone the superadmin turned AI on for (convex/lib/auth.ts aiAllowed) ----
   const { user } = useStore();
   const reviewGmail = useAction(api.ai.reviewGmail);
   const [reviews, setReviews] = useState<Record<string, GroupReview>>({});
   const [ai, setAi] = useState<{ kind: "idle" | "running" | "error"; text?: string }>({ kind: "idle" });
-  // the groups on screen it hasn't looked at yet, biggest first
-  const toAsk = groups.slice(0, drawn).filter((g) => !reviews[g.key]).slice(0, REVIEW_MAX_GROUPS);
+  // the groups it hasn't looked at yet, biggest first
+  const toAsk = groups.filter((g) => !reviews[g.key]).slice(0, REVIEW_MAX_GROUPS);
   async function askAi() {
     setAi({ kind: "running" });
     try {
@@ -83,28 +92,72 @@ export function TidySheet<T extends Item>({ items, alike, open, onOpenChange, on
       setAi({ kind: "error", text: e instanceof ConvexError ? String(e.data) : "Couldn’t get AI advice. Check your connection and try again." });
     }
   }
+
+  // ---- narrowing to one verdict, and deciding all of it at once ----
+  const [only, setOnly] = useState<Verdict | null>(null);
+  const counts = { import: 0, check: 0, skip: 0 };
+  for (const g of groups) { const r = reviews[g.key]; if (r) counts[r.verdict]++; }
+  // a verdict with nothing left goes back to all
+  const filter = only && counts[only] ? only : null;
+  const shown = filter ? groups.filter((g) => reviews[g.key]?.verdict === filter) : groups;
+  const importable = (g: TidyGroup<T>) => g.items.filter((i) => i.ready && !alike.has(i.draft._id));
+  const bulkImport = shown.flatMap(importable);
+  const bulkDismiss = shown.flatMap((g) => g.items);
+  const groupOf = useMemo(() => new Map(groups.flatMap((g) => g.items.map((i) => [i.draft._id as string, g.key] as const))), [groups]);
+  const catByDraft = (i: T) => picked[groupOf.get(i.draft._id) ?? ""];
+
   const asked = Object.keys(reviews).length;
-  const aiRow = user?.ai && groups.length ? (
-    <div className="flex items-center gap-2 rounded-md border bg-muted/40 px-3 py-2 text-xs">
-      <Sparkles className="size-4 shrink-0 text-muted-foreground" />
-      <span className={cn("min-w-0 flex-1", ai.kind === "error" ? "text-expense" : "text-muted-foreground")}>
-        {ai.kind === "error" ? ai.text : ai.kind === "running" ? `Looking over ${toAsk.length} groups against what you’ve saved…`
-          : asked ? `AI looked at ${asked} group${asked === 1 ? "" : "s"}. Its advice is on each card.` : "Ask AI which groups to import, check or skip, given what you’ve already saved."}
-      </span>
-      {toAsk.length ? <Button size="sm" variant="outline" disabled={ai.kind === "running"} onClick={() => void askAi()}>{ai.kind === "running" ? "Asking…" : asked ? `Ask about ${toAsk.length} more` : "Ask AI"}</Button> : null}
+  const pinned = groups.length ? (
+    <div className="space-y-2 pb-2">
+      {user?.ai ? (
+        <div className="flex items-center gap-2 rounded-md border bg-muted/40 px-3 py-2 text-xs">
+          <Sparkles className={cn("size-4 shrink-0 text-muted-foreground", ai.kind === "running" && "animate-pulse")} />
+          <span className={cn("min-w-0 flex-1", ai.kind === "error" ? "text-expense" : "text-muted-foreground")}>
+            {ai.kind === "error" ? ai.text : ai.kind === "running" ? `Checking ${plural(toAsk.length, "group")} against what you’ve already saved…`
+              : asked ? `AI has advice on ${asked} of ${plural(groups.length, "group")}.` : "AI can say which groups to import, check or skip, given what you’ve already saved."}
+          </span>
+          {toAsk.length ? <Button size="sm" variant={asked ? "outline" : "default"} disabled={ai.kind === "running"} onClick={() => void askAi()}>{ai.kind === "running" ? "Asking…" : asked ? `Ask about ${toAsk.length} more` : "Ask AI"}</Button> : null}
+        </div>
+      ) : null}
+      {asked ? (
+        <div role="radiogroup" aria-label="Show" className="flex gap-1.5 overflow-x-auto [scrollbar-width:none]">
+          {([null, "import", "check", "skip"] as const).map((v) => (
+            <button key={v ?? "all"} type="button" role="radio" aria-checked={filter === v} disabled={!!v && !counts[v]} onClick={() => setOnly(v)}
+              className={cn("tap-target flex h-7 shrink-0 items-center gap-1 rounded-md border px-2.5 text-xs transition-colors disabled:opacity-40",
+                filter === v ? "border-primary bg-accent/40 text-foreground" : "text-muted-foreground hover:bg-accent/40")}>
+              {v ? VERDICT[v].label : "All"}<span className={cn("tabular", v && VERDICT[v].text)}>{v ? counts[v] : groups.length}</span>
+            </button>
+          ))}
+        </div>
+      ) : null}
     </div>
   ) : null;
+  const footer = filter === "import" && bulkImport.length ? (
+    <Button className="h-11 w-full" disabled={busy} onClick={() => void onImport(bulkImport, catByDraft)}>Import all {plural(shown.length, "group")} · {plural(bulkImport.length, "entry", "entries")}</Button>
+  ) : filter === "skip" ? (
+    <Button variant="outline" className="h-11 w-full" disabled={busy} onClick={() => void onDismiss(bulkDismiss)}>Dismiss all {plural(shown.length, "group")} · {plural(bulkDismiss.length, "entry", "entries")}</Button>
+  ) : undefined;
 
   return (
-    <BottomSheet open={open} onOpenChange={onOpenChange} title={groups.length ? `Tidy · ${groups.length} group${groups.length === 1 ? "" : "s"}` : "Tidy"} pinned={aiRow}
-      description={groups.length ? `${clubbed} of ${items.length} entries clubbed by merchant or sender. Decide a group at once; the rest stay in the list.` : "Nothing left to club together. What is left is one of a kind, so check it in the list."}>
-      <div className="space-y-2 px-2 pt-2">
-        {groups.slice(0, drawn).map((g) => (
-          <GroupCard key={g.key} group={g} busy={busy} category={picked[g.key]} review={reviews[g.key]} alike={alike} onPick={() => setPicking(g)}
-            onImport={(list) => onImport(list, picked[g.key])} onDismiss={() => onDismiss(g.items)} onMute={() => onMute(g.items[0].draft)} onLink={onLink} />
-        ))}
-        {groups.length > drawn ? <Button variant="ghost" className="w-full" onClick={() => setDrawn((n) => n + FIRST_GROUPS)}>Show {Math.min(FIRST_GROUPS, groups.length - drawn)} more groups</Button> : null}
-      </div>
+    <BottomSheet open={open} onOpenChange={onOpenChange} title={groups.length ? `Tidy · ${plural(groups.length, "group")}` : "Tidy"} pinned={pinned} footer={footer}
+      description={groups.length ? `${clubbed} of ${items.length} entries clubbed by merchant or sender. Decide a group at once; the rest stay in the list.` : undefined}>
+      {groups.length ? (
+        <div className="space-y-2 px-2">
+          {shown.slice(0, drawn).map((g) => (
+            <GroupCard key={g.key} group={g} busy={busy} category={picked[g.key]} review={reviews[g.key]} alike={alike} transactions={transactions} claimed={claimed}
+              onPick={() => setPicking(g)} onImport={(list) => onImport(list, () => picked[g.key])} onDismiss={() => onDismiss(g.items)}
+              onMute={() => onMute(g.items[0].draft)} onLink={onLink} />
+          ))}
+          {shown.length > drawn ? <Button variant="ghost" className="w-full" onClick={() => setDrawn((n) => n + FIRST_GROUPS)}>Show {Math.min(FIRST_GROUPS, shown.length - drawn)} more groups</Button> : null}
+        </div>
+      ) : (
+        <div className="flex flex-col items-center gap-2 px-6 py-8 text-center">
+          <span className="flex size-10 items-center justify-center rounded-full bg-income/10 text-income"><Check className="size-5" /></span>
+          <div className="font-medium">All tidy</div>
+          <p className="text-sm text-muted-foreground">{items.length ? `The ${plural(items.length, "entry", "entries")} left are one of a kind. Check ${items.length === 1 ? "it" : "them"} in the list.` : "Nothing from Gmail is waiting."}</p>
+          <Button variant="outline" size="sm" className="mt-2" onClick={() => onOpenChange(false)}>Back to the list</Button>
+        </div>
+      )}
       {picking && picking.type !== "transfer" ? (
         <CategoryPicker open onOpenChange={(o) => !o && setPicking(null)} type={picking.type}
           onPick={(categoryId, subcategoryId) => { setPicked((p) => ({ ...p, [picking.key]: { categoryId, subcategoryId } })); setPicking(null); }} />
@@ -113,8 +166,9 @@ export function TidySheet<T extends Item>({ items, alike, open, onOpenChange, on
   );
 }
 
-function GroupCard<T extends Item>({ group: g, busy, category, review, alike, onPick, onImport, onDismiss, onMute, onLink }: {
+function GroupCard<T extends Item>({ group: g, busy, category, review, alike, transactions, claimed, onPick, onImport, onDismiss, onMute, onLink }: {
   group: TidyGroup<T>; busy: boolean; category?: Category; review?: GroupReview; alike: Map<string, Doc<"transactions">>;
+  transactions: Doc<"transactions">[]; claimed: ReadonlySet<string>;
   onPick: () => void; onImport: (list: T[]) => void; onDismiss: () => void; onMute: () => void; onLink: (list: T[]) => void;
 }) {
   const { categoryLabel, accountName, fmt } = useApp();
@@ -126,37 +180,55 @@ function GroupCard<T extends Item>({ group: g, busy, category, review, alike, on
   const dates = g.items.map((i) => i.draft.proposal.date).sort();
   const span = dates[0] === dates[dates.length - 1] ? dateLabel(dates[0], { year: true }) : `${dateLabel(dates[0], { year: true })} – ${dateLabel(dates[dates.length - 1], { year: true })}`;
   const senders = new Set(g.items.map((i) => senderAddress(i.draft.from)));
+  // a sender's group: the merchants in it, the most frequent first
+  const merchants = useMemo(() => {
+    if (g.by !== "sender") return [];
+    const n = new Map<string, { note: string; count: number }>();
+    for (const i of g.items) { const k = merchantName(i.draft.proposal.note); const e = n.get(k); if (e) e.count++; else n.set(k, { note: i.draft.proposal.note, count: 1 }); }
+    return [...n.values()].sort((a, b) => b.count - a.count).map((e) => e.note);
+  }, [g]);
+  const sameDay = useMemo(() => sameDayAmounts(g.items.filter((i) => !alike.has(i.draft._id)).map((i) => i.draft), transactions, claimed), [g, alike, transactions, claimed]);
   const cats = new Set(ready.map((i) => categoryLabel(i.ready!.fields)));
   const anyFilled = ready.some((i) => i.ready!.filled.includes("category"));
   const catText = category ? categoryLabel(category) : cats.size === 1 ? [...cats][0] : `${cats.size} categories`;
   const notReady = g.items.filter((i) => !i.ready && !alike.has(i.draft._id)).length;
   // the look-alikes first, so the entries they may be are what an opened group shows
   const listed = [...twins, ...g.items.filter((i) => !alike.has(i.draft._id))].slice(0, SHOWN_ENTRIES);
+  // the main button is what AI advised; without advice, Import
+  const lead = review?.verdict ?? "import";
   return (
-    <div className="rounded-lg border text-sm">
+    <div className={cn("rounded-lg border text-sm", review && VERDICT[review.verdict].chip.split(" ")[0])}>
       <button type="button" className="flex w-full items-start gap-3 px-3 pt-2.5 text-left" aria-expanded={open} onClick={() => setOpen(!open)}>
         <span className="min-w-0 flex-1">
           {/* the name gives way, the count never does */}
-          <span className="flex min-w-0 gap-1 font-medium"><span className="truncate">{g.label}</span><span className="shrink-0 tabular font-normal text-muted-foreground">· {g.items.length}</span></span>
-          <span className="block truncate text-xs text-muted-foreground">{span} · {g.by === "sender" ? "different merchants" : senders.size === 1 ? [...senders][0] : `${senders.size} senders`}</span>
+          <span className="flex min-w-0 items-center gap-1 font-medium">
+            <span className="truncate">{g.label}</span><span className="shrink-0 tabular font-normal text-muted-foreground">· {g.items.length}</span>
+            {review ? <span className={cn("ml-1 shrink-0 rounded border px-1.5 py-px text-[11px] font-medium", VERDICT[review.verdict].chip, VERDICT[review.verdict].text)}>{VERDICT[review.verdict].label}</span> : null}
+          </span>
+          <span className="block truncate text-xs text-muted-foreground">
+            {span} · {g.by === "sender" ? `${merchants.slice(0, 2).join(", ")}${merchants.length > 2 ? ` +${merchants.length - 2}` : ""}` : senders.size === 1 ? [...senders][0] : `${senders.size} senders`}
+          </span>
         </span>
         <EntryMoney type={g.type} amount={total} />
         <ChevronDown className={cn("mt-0.5 size-4 shrink-0 text-muted-foreground transition-transform", open && "rotate-180")} />
       </button>
       {review ? (
-        <div className="mx-3 mt-2 flex gap-2 rounded-md bg-muted/40 px-2 py-1.5 text-xs">
-          <Sparkles className="mt-px size-3.5 shrink-0 text-muted-foreground" />
-          <span><span className={cn("font-medium", VERDICT[review.verdict].className)}>{VERDICT[review.verdict].label}</span><span className="text-muted-foreground"> · {review.reason}</span></span>
+        <div className="flex gap-1.5 px-3 pt-1.5 text-xs text-muted-foreground">
+          <Sparkles className="mt-px size-3.5 shrink-0" /><span>{review.reason}</span>
         </div>
       ) : null}
       {twins.length ? (
-        <div className="flex items-start gap-2 px-3 pt-2 text-xs">
+        <div className="mx-3 mt-2 flex items-center gap-2 rounded-md border border-amber-500/40 bg-amber-500/10 px-2.5 py-1.5 text-xs">
           <span className="min-w-0 flex-1 text-amber-700 dark:text-amber-400">
-            {twins.length === g.items.length ? (twins.length === 1 ? "This looks" : "All of these look") : `${twins.length} of these ${twins.length === 1 ? "looks" : "look"}`} like {twins.length === 1 ? "an entry" : "entries"} you already saved, so Import leaves {twins.length === 1 ? "it" : "them"} out.
+            {twins.length === g.items.length ? (twins.length === 1 ? "This looks" : "All of these look") : `${twins.length} of these ${twins.length === 1 ? "looks" : "look"}`} already saved by you, so Import leaves {twins.length === 1 ? "it" : "them"} out.
             {!open ? <> <button type="button" className="underline underline-offset-2" onClick={() => setOpen(true)}>See {twins.length === 1 ? "it" : "them"}</button></> : null}
           </span>
-          <Button variant="link" size="sm" className="h-auto shrink-0 p-0 text-xs" disabled={busy} onClick={() => onLink(twins)}>Same entr{twins.length === 1 ? "y" : "ies"}: link</Button>
+          <Button size="sm" variant="outline" className="h-7 shrink-0 text-xs" disabled={busy} onClick={() => onLink(twins)}>Link {twins.length}</Button>
         </div>
+      ) : null}
+      {/* a hint, not a match: a common amount under another name, the same day */}
+      {sameDay.count >= 2 && sameDay.count * 4 >= g.items.length ? (
+        <div className="px-3 pt-1.5 text-xs text-muted-foreground">{sameDay.count} have an entry of the same amount the same day{sameDay.note ? `, like “${sameDay.note}”` : ""}. Check they aren’t the same.</div>
       ) : null}
       {open ? (
         <div className="mx-3 mt-2 max-h-64 divide-y overflow-y-auto rounded-md border">
@@ -186,8 +258,9 @@ function GroupCard<T extends Item>({ group: g, busy, category, review, alike, on
       ) : null}
       {notReady ? <div className="px-3 pt-1 text-xs text-muted-foreground">{notReady} need opening in the list to fill in a method; Import skips them.</div> : null}
       <div className="flex gap-2 p-3 pt-2">
-        <Button size="sm" className="flex-1" disabled={busy || !ready.length} onClick={() => onImport(ready)}>Import {ready.length}</Button>
-        <Button size="sm" variant="outline" disabled={busy} onClick={onDismiss}>Dismiss {g.items.length}</Button>
+        {lead === "check" && !open ? <Button size="sm" className="flex-1" onClick={() => setOpen(true)}>Look through {g.items.length}</Button> : null}
+        <Button size="sm" variant={lead === "import" ? "default" : "outline"} className={cn((lead === "import" || (lead === "check" && open)) && "flex-1")} disabled={busy || !ready.length} onClick={() => onImport(ready)}>Import {ready.length}</Button>
+        <Button size="sm" variant={lead === "skip" ? "default" : "outline"} className={cn(lead === "skip" && "flex-1")} disabled={busy} onClick={onDismiss}>Dismiss {g.items.length}</Button>
         {senders.size === 1 ? <Button size="sm" variant="ghost" className="text-muted-foreground" disabled={busy} aria-label="Not money mail from this sender" title="Not money mail from this sender" onClick={onMute}><BellOff className="size-4" /></Button> : null}
       </div>
     </div>

@@ -444,9 +444,10 @@ export const prepareGmailReview = internalQuery({
     // the strict "already added?" matches are claimed first, as on the page (shared/views.ts draftMatches)
     const strict = laterMatches(open, transactions, accounts);
     for (const d of open) if (d.matchedTransactionId) strict.set(d._id, d.matchedTransactionId);
-    const alike = lookAlikes(asked.flat().filter((d) => !strict.has(d._id)), transactions, new Set([...strict.values()]));
+    const taken = new Set<string>([...strict.values()]);
+    const alike = lookAlikes(asked.flat().filter((d) => !strict.has(d._id)), transactions, taken);
     const s = settings[0];
-    const input = buildReviewInput({ groups: asked, transactions, categories, accounts, lookAlikes: alike, decimals: s?.decimals ?? 2, currency: s?.mainCurrency ?? "INR" });
+    const input = buildReviewInput({ groups: asked, transactions, categories, accounts, lookAlikes: alike, taken, decimals: s?.decimals ?? 2, currency: s?.mainCurrency ?? "INR" });
     return { allowed: await aiAllowed(ctx, userId), categories, input, kept };
   },
 });

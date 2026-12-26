@@ -11,6 +11,13 @@ import { merchantKey } from "./learn";
 
 /** Days apart a typed-in entry may be dated from the mail. */
 export const LOOK_ALIKE_DAYS = 3;
+/**
+ * An amount is rare enough to match on alone when at most this many saved entries have it within
+ * RARE_DAYS of the mail: a ₹1,50,000 salary or ₹649.00 is, a ₹200 on a busy ledger is not (tested on a
+ * ledger of six round-amount entries a day: matching on the amount alone flagged 60 of 80 new UPI payments).
+ */
+const RARE_MAX = 2;
+const RARE_DAYS = 15;
 
 type Draft = Pick<Doc<"drafts">, "_id" | "proposal">;
 type Tx = Pick<Doc<"transactions">, "_id" | "type" | "amount" | "date" | "note" | "source">;
@@ -28,9 +35,10 @@ const sameName = (a: string, b: string) => {
 };
 
 /**
- * Draft → the saved entry it may be. Of the same type, within three days, and the same amount, or a
- * close one (rounded when typed) under the merchant's name: a close amount alone is too common on a
- * busy day to mean anything. Entries made
+ * Draft → the saved entry it may be. Of the same type, within three days, and either under the
+ * merchant's name with the same or a close amount (rounded when typed), or the very same amount when
+ * that amount is rare in the ledger around then. A common amount under another name ("Paytm QR" ₹20
+ * beside "Chai" ₹20) is not enough here: sameDayAmounts counts those for the AI to weigh. Entries made
  * from Gmail are left out (two mails the reader did not fold are two payments), and so are entries
  * in `taken` (claimed by the strict check). Each entry is claimed once, by the closest draft first.
  */
@@ -41,13 +49,14 @@ export function lookAlikes(drafts: Draft[], transactions: Tx[], taken: ReadonlyS
   // by day: a draft looks only at the week around its own date, not the whole ledger
   const byDate = new Map<string, Tx[]>();
   for (const t of pool) { const l = byDate.get(t.date); if (l) l.push(t); else byDate.set(t.date, [t]); }
+  const rare = rareAmounts(transactions);
   for (const d of drafts) {
     const p = d.proposal;
     for (let k = -LOOK_ALIKE_DAYS; k <= LOOK_ALIKE_DAYS; k++) for (const t of byDate.get(addDays(p.date, k)) ?? []) {
       if (t.type !== p.type || !closeAmount(p.amount, t.amount)) continue;
       const gap = Math.abs(k);
       const named = sameName(p.note, t.note);
-      if (t.amount !== p.amount && !named) continue;
+      if (!named && (t.amount !== p.amount || !rare(p.amount, p.date))) continue;
       pairs.push({ d, t, score: gap * 10 + (t.amount === p.amount ? 0 : 5) + (named ? 0 : 3) });
     }
   }
@@ -60,4 +69,41 @@ export function lookAlikes(drafts: Draft[], transactions: Tx[], taken: ReadonlyS
     used.add(t._id);
   }
   return out;
+}
+
+/** Whether few saved entries (RARE_MAX at most) have exactly this amount within RARE_DAYS of a date. */
+function rareAmounts(transactions: Tx[]): (amount: number, date: string) => boolean {
+  const dates = new Map<number, string[]>();
+  for (const t of transactions) { const l = dates.get(t.amount); if (l) l.push(t.date); else dates.set(t.amount, [t.date]); }
+  return (amount, date) => {
+    const from = addDays(date, -RARE_DAYS), to = addDays(date, RARE_DAYS);
+    let n = 0;
+    for (const d of dates.get(amount) ?? []) if (d >= from && d <= to && ++n > RARE_MAX) return false;
+    return true;
+  };
+}
+
+/**
+ * Of these drafts, how many have a saved entry of exactly their amount on the same day that the
+ * look-alike check did not count (another name, a common amount), and the note most of those have.
+ * Not proof of anything alone; the AI weighs it ("half of these ₹20 Paytm QR mails sit beside a ₹20 Chai").
+ */
+export function sameDayAmounts(drafts: Draft[], transactions: Tx[], skip: ReadonlySet<string>): { count: number; note?: string } {
+  const byKey = new Map<string, Tx[]>();
+  for (const t of transactions) {
+    if (t.source || skip.has(t._id)) continue;
+    const k = `${t.type}|${t.date}|${t.amount}`;
+    const l = byKey.get(k);
+    if (l) l.push(t); else byKey.set(k, [t]);
+  }
+  const notes = new Map<string, number>();
+  let count = 0;
+  for (const d of drafts) {
+    const hit = byKey.get(`${d.proposal.type}|${d.proposal.date}|${d.proposal.amount}`)?.[0];
+    if (!hit) continue;
+    count++;
+    if (hit.note.trim()) notes.set(hit.note.trim(), (notes.get(hit.note.trim()) ?? 0) + 1);
+  }
+  const note = [...notes].sort((a, b) => b[1] - a[1])[0]?.[0];
+  return note ? { count, note } : { count };
 }
