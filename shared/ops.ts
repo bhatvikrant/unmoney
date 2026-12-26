@@ -481,7 +481,7 @@ export const OP_TABLES: Record<OpKind, Table[]> = {
   "budgets.setOverride": ["budgets"],
   "budgets.remove": ["budgets"],
   "budgets.setRollover": ["budgets"],
-  "budgets.setExclude": ["budgets"],
+  "budgets.setExclude": ["categories", "budgets"],
   "notes.upsert": ["notes"],
   "notes.remove": ["notes"],
   "currencies.add": ["currencies"],
