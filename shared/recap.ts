@@ -993,6 +993,9 @@ export type RecapIndexMonthRow = {
   /** "ready": open it; "thin": below RECAP_MIN_ENTRIES; "current": the month is not over yet (`readyOn` is the day after it ends). */
   state: "ready" | "thin" | "current";
   cards?: number;
+  /** Ready months only: spend against the month before, as a fraction (0.2 = 20% more), and that month's name. */
+  change?: number;
+  prevLabel?: string;
   readyOn?: ISODate;
 };
 /** A finished logical year's row, listed before its months. "thin": fewer than RECAP_YEAR_MIN_MONTHS months qualify. */
@@ -1024,7 +1027,10 @@ export function recapIndex(snap: Snapshot, today: ISODate): RecapIndexRow[] {
     .map(([month, m]) => {
       if (month >= current) return { kind: "month", month, ...m, state: "current", readyOn: addDays(monthRange(month, settings.monthStartDay).to, 1) };
       if (m.entries < RECAP_MIN_ENTRIES) return { kind: "month", month, ...m, state: "thin" };
-      return { kind: "month", month, ...m, state: "ready", cards: monthRecap(snap, month)?.cards.length };
+      const cards = monthRecap(snap, month)?.cards;
+      const total = cards?.find((c) => c.kind === "total");
+      const vs = total?.kind === "total" && total.change !== undefined ? { change: total.change, prevLabel: total.prevLabel } : {};
+      return { kind: "month", month, ...m, state: "ready", cards: cards?.length, ...vs };
     });
   const out: RecapIndexRow[] = [];
   let lastYear: number | undefined;

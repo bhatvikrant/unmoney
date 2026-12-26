@@ -6,7 +6,7 @@
  */
 import { useMemo } from "react";
 import { useNavigate } from "react-router";
-import { ChevronRight, Sparkles } from "lucide-react";
+import { CalendarRange, ChevronRight } from "lucide-react";
 import { useView } from "@/lib/store";
 import { useToday } from "@/lib/today";
 import { useApp } from "@/lib/app";
@@ -18,15 +18,17 @@ import { parseMonthKey } from "../../../shared/period";
 import { recapIndex, RECAP_MIN_ENTRIES, RECAP_YEAR_MIN_MONTHS, type RecapIndexMonthRow, type RecapIndexRow, type RecapIndexYearRow } from "../../../shared/recap";
 import { longMonth } from "./cards";
 
+const entriesLabel = (n: number) => `${n} ${n === 1 ? "entry" : "entries"}`;
+
 /** The year's row: a filled icon square so it stands apart from the months; muted when the year is too thin. */
 export function YearRecapRow({ row, onOpen }: { row: RecapIndexYearRow; onOpen: () => void }) {
   const { fmt } = useApp();
   const open = row.state === "ready";
   return (
     <Row
-      icon={<Sparkles />}
-      label={<span className={cn("font-medium", !open && "text-muted-foreground")}>{row.year} recap</span>}
-      hint={open ? `The whole year · ${row.cards} cards · ${fmt(row.spent)} spent` : `Needs ${RECAP_YEAR_MIN_MONTHS} months with a recap`}
+      icon={<CalendarRange />}
+      label={<span className={cn("font-medium", !open && "text-muted-foreground")}>{row.year}, the whole year</span>}
+      hint={open ? `${entriesLabel(row.entries)} · ${fmt(row.spent)} spent` : `Needs ${RECAP_YEAR_MIN_MONTHS} months with a recap`}
       onClick={open ? onOpen : undefined}
       right={open ? <ChevronRight className="size-4 text-muted-foreground" /> : undefined}
       iconClassName="bg-primary text-primary-foreground"
@@ -53,9 +55,17 @@ export default function RecapsPage() {
   }, [rows]);
   const ready = rows.filter((r) => r.state === "ready").length;
   const hint = (r: RecapIndexMonthRow) => {
-    if (r.state === "current") return r.entries ? `${r.entries} ${r.entries === 1 ? "entry" : "entries"} so far · ready on ${dateLabel(r.readyOn!)}` : `Ready on ${dateLabel(r.readyOn!)}`;
-    if (r.state === "thin") return `${r.entries} ${r.entries === 1 ? "entry" : "entries"} · a recap needs ${RECAP_MIN_ENTRIES}`;
-    return `${r.cards} cards · ${fmt(r.spent)} spent`;
+    if (r.state === "current") return r.entries ? `${entriesLabel(r.entries)} so far · ready on ${dateLabel(r.readyOn!)}` : `Ready on ${dateLabel(r.readyOn!)}`;
+    if (r.state === "thin") return `${entriesLabel(r.entries)} · a recap needs ${RECAP_MIN_ENTRIES}`;
+    return (
+      <>
+        {entriesLabel(r.entries)} · {fmt(r.spent)} spent
+        {r.change !== undefined && r.prevLabel ? (
+          // more spend than the month before is red, less is green
+          <> · <span className={r.change > 0 ? "text-destructive" : "text-emerald-600 dark:text-emerald-400"}>{r.change > 0 ? "↑" : "↓"} {Math.round(Math.abs(r.change) * 100)}% vs {r.prevLabel.slice(0, 3)}</span></>
+        ) : null}
+      </>
+    );
   };
   return (
     <>
@@ -72,8 +82,10 @@ export default function RecapsPage() {
               return (
                 <Row
                   key={r.month}
-                  icon={<Sparkles />}
-                  label={<span className={open ? undefined : "text-muted-foreground"}>{longMonth(r.month)} recap</span>}
+                  // the month's number in the year, two digits so the column lines up
+                  icon={<span aria-hidden="true">{String(parseMonthKey(r.month).m).padStart(2, "0")}</span>}
+                  iconClassName="text-xs font-medium tracking-wide tabular-nums text-muted-foreground"
+                  label={<span className={open ? "font-medium" : "text-muted-foreground"}>{longMonth(r.month)}</span>}
                   hint={hint(r)}
                   onClick={open ? () => nav(`/recap/${r.month}`) : undefined}
                   right={open ? <ChevronRight className="size-4 text-muted-foreground" /> : undefined}
