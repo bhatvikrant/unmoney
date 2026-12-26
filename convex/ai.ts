@@ -7,9 +7,9 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { ConvexError, v } from "convex/values";
 import { getAuthUserId } from "@convex-dev/auth/server";
-import { action, internalMutation, internalQuery, query } from "./_generated/server";
+import { action, internalMutation, internalQuery, query, type ActionCtx } from "./_generated/server";
 import { internal } from "./_generated/api";
-import type { Doc } from "./_generated/dataModel";
+import type { Doc, Id } from "./_generated/dataModel";
 import schema from "./schema";
 import { loadSnapshot, loadTable } from "./lib/snapshot";
 import { toB64 } from "./lib/gmailCrypto";
@@ -430,17 +430,47 @@ export const readLayout = action({
 export const prepareGmailReview = internalQuery({
   args: { userId: v.id("users") },
   handler: async (ctx, { userId }) => {
-    const [settings, categories, accounts, transactions, open] = await Promise.all([
+    const [settings, categories, accounts] = await Promise.all([
       loadTable(ctx, userId, "settings"),
       loadTable(ctx, userId, "categories"),
       loadTable(ctx, userId, "accounts"),
-      loadTable(ctx, userId, "transactions"),
-      ctx.db.query("drafts").withIndex("by_user_status", (q) => q.eq("userId", userId).eq("status", "open")).collect(),
     ]);
-    // only reads: the matching runs in the action, as a query has a second and a big Gmail backlog needs more
-    return { allowed: await aiAllowed(ctx, userId), settings: settings[0] ?? null, categories, accounts, transactions, open };
+    return { allowed: await aiAllowed(ctx, userId), settings: settings[0] ?? null, categories, accounts };
   },
 });
+
+/** Entries or waiting drafts read a page at a time. A query gets a second, and a big ledger read in one go ran past it. */
+const REVIEW_PAGE = 1000;
+export const reviewPage = internalQuery({
+  args: { userId: v.id("users"), table: v.union(v.literal("transactions"), v.literal("drafts")), cursor: v.union(v.string(), v.null()) },
+  handler: async (ctx, { userId, table, cursor }) => {
+    const page = table === "transactions"
+      ? await ctx.db.query("transactions").withIndex("by_user_date", (q) => q.eq("userId", userId)).paginate({ numItems: REVIEW_PAGE, cursor })
+      : await ctx.db.query("drafts").withIndex("by_user_status", (q) => q.eq("userId", userId).eq("status", "open")).paginate({ numItems: REVIEW_PAGE, cursor });
+    return { page: page.page as (Doc<"transactions"> | Doc<"drafts">)[], cursor: page.isDone ? null : page.continueCursor };
+  },
+});
+
+async function readAll<T extends "transactions" | "drafts">(ctx: ActionCtx, userId: Id<"users">, table: T): Promise<Doc<T>[]> {
+  const out: Doc<T>[] = [];
+  let cursor: string | null = null;
+  do {
+    const r: { page: unknown[]; cursor: string | null } = await ctx.runQuery(internal.ai.reviewPage, { userId, table, cursor });
+    out.push(...(r.page as Doc<T>[]));
+    cursor = r.cursor;
+  } while (cursor);
+  return out;
+}
+
+/** Everything the Gmail review actions look at: the lists in one query, the entries and open drafts in pages. */
+async function reviewData(ctx: ActionCtx, userId: Id<"users">) {
+  const [base, transactions, open] = await Promise.all([
+    ctx.runQuery(internal.ai.prepareGmailReview, { userId }),
+    readAll(ctx, userId, "transactions"),
+    readAll(ctx, userId, "drafts"),
+  ]);
+  return { ...base, transactions, open };
+}
 
 /** The request for the groups asked about, and which of them are sent: a group whose drafts were all decided meanwhile is not. */
 function reviewInputFor(groups: string[][], data: { settings: Doc<"settings"> | null; categories: Doc<"categories">[]; accounts: Doc<"accounts">[]; transactions: Doc<"transactions">[]; open: Doc<"drafts">[] }) {
@@ -472,7 +502,7 @@ export const reviewGmail = action({
     if (!groups.length || groups.length > REVIEW_MAX_GROUPS || groups.reduce((n, g) => n + g.length, 0) > REVIEW_MAX_DRAFTS) {
       throw new ConvexError(`AI looks at up to ${REVIEW_MAX_GROUPS} groups at a time`);
     }
-    const data = await ctx.runQuery(internal.ai.prepareGmailReview, { userId });
+    const data = await reviewData(ctx, userId);
     if (!data.allowed) throw new ConvexError("AI suggestions aren't turned on for your account");
     if (!process.env.ANTHROPIC_API_KEY) throw new ConvexError("AI suggestions aren't set up yet");
     const prep = { ...reviewInputFor(groups, data), categories: data.categories };
@@ -513,7 +543,7 @@ export const suggestGmailFields = action({
     const userId = await getAuthUserId(ctx);
     if (!userId) throw new ConvexError("Sign in first");
     if (!ids.length || ids.length > FIELDS_MAX_ENTRIES) throw new ConvexError(`AI picks for up to ${FIELDS_MAX_ENTRIES} entries at a time`);
-    const data = await ctx.runQuery(internal.ai.prepareGmailReview, { userId });
+    const data = await reviewData(ctx, userId);
     if (!data.allowed) throw new ConvexError("AI suggestions aren't turned on for your account");
     if (!process.env.ANTHROPIC_API_KEY) throw new ConvexError("AI suggestions aren't set up yet");
     const byId = new Map(data.open.map((d) => [d._id as string, d]));
