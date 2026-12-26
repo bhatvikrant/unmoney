@@ -376,16 +376,20 @@ test("recapIndex lists every month with expenses, newest first, with the current
   f.expense("2026-06-03", 500, "Food", "Snack");
   f.expense("2026-06-10", 700, "Food", "Snack");
   f.income("2026-07-01", 100000); // income only: no row
+  f.expense("2026-08-05", 1000, "Food", "Snack");
   f.expense("2026-10-02", 620, "Food", "Groceries");
   const rows = recapIndex(f.snap, "2026-10-19");
   expect(rows.map((r) => [r.kind === "month" ? r.month : r.year, r.state, r.entries])).toEqual([
     ["2026-10", "current", 1],
     ["2026-09", "ready", 8],
+    ["2026-08", "thin", 1],
     ["2026-06", "thin", 2],
   ]);
   expect(rows[0].readyOn).toBe("2026-11-01");
   expect(rows[1].cards).toBe(monthRecap(f.snap, "2026-09")!.cards.length);
   expect(rows[1].spent).toBe(269100);
+  // a ready month says how its spend moved against the month before (here August's ₹10)
+  expect(rows[1]).toMatchObject({ change: (269100 - 1000) / 1000, prevLabel: "August" });
   // an empty ledger still shows the current month, so the page can say when the first recap comes
   expect(recapIndex(fresh().snap, "2026-10-19")).toEqual([{ kind: "month", month: "2026-10", entries: 0, spent: 0, state: "current", readyOn: "2026-11-01" }]);
   // with monthStartDay 25 the current month's recap is ready the day after its logical end
