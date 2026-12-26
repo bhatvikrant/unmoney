@@ -17,7 +17,7 @@ import { matchesSender } from "../../../shared/gmail/query";
 import { senderAddress } from "../../../shared/gmail/mail";
 import { toast } from "sonner";
 import type { Doc, Id } from "../../../convex/_generated/dataModel";
-import { useOp, useView } from "@/lib/store";
+import { useOp, useStore, useView } from "@/lib/store";
 import { useApp } from "@/lib/app";
 import { useOpenEntry } from "@/lib/nav";
 import { offerUndo } from "@/lib/undo";
@@ -42,6 +42,7 @@ import { cn } from "@/lib/utils";
 import { MethodName, MethodRoute } from "@/components/BankLogo";
 import { TidySheet, type Category } from "./TidySheet";
 import { tidyGroups } from "../../../shared/gmail/tidy";
+import { lookAlikes } from "../../../shared/gmail/lookAlike";
 
 type Draft = Doc<"drafts">;
 type Item = { draft: Draft; ready: Importable | null; matched?: Doc<"transactions"> };
@@ -84,6 +85,7 @@ export default function GmailReviewPage() {
   const openDraft = entryOpen ? new URLSearchParams(search).get("draft") : null;
   const [busy, setBusy] = useState(false);
   const [tidy, setTidy] = useState(false);
+  const { user } = useStore();
   // what the mail saved to a payment method says it is, where it has no type, bank or digits; closed ones stay closed until the mail says something else
   const [hidden, setHidden] = useState(readHidden);
   const hints = useMemo(() => suggestMethods(view).filter((s) => !hidden.includes(`${s.accountId}|${s.looks}`)), [view, hidden]);
@@ -116,6 +118,13 @@ export default function GmailReviewPage() {
   const maybeAdded = useMemo(() => shown.filter((i) => i.matched), [shown]);
   // Tidy only clubs new entries: an "already added?" one needs a look of its own
   const canTidy = useMemo(() => tidyGroups(fresh).length > 0, [fresh]);
+  // what the strict check missed: a new one that may still be an entry typed in by hand (rounded, a day or two off, another card)
+  const taken = useMemo(() => new Set<string>([...matches.values()]), [matches]);
+  const alike = useMemo(() => {
+    const txById = new Map(view.transactions.map((t) => [t._id as string, t]));
+    const found = lookAlikes(items.filter((i) => !i.matched).map((i) => i.draft), view.transactions, taken);
+    return new Map([...found].map(([d, t]) => [d as string, txById.get(t)!]));
+  }, [items, view.transactions, taken]);
 
   // A guess by the AI from a sender the user never listed (Purchases, a money word in the subject) is
   // the likeliest to be wrong: it starts unticked, like an "already added?" one.
@@ -154,11 +163,14 @@ export default function GmailReviewPage() {
     [view, selectedKey],
   );
 
-  /** Imports what is ticked, or a group from Tidy (with the category picked for all of it there). */
-  async function importItems(list: Item[], category?: Category) {
+  /** Imports what is ticked, or groups from Tidy (each with the category picked for its group there). */
+  async function importItems(list: Item[], categoryOf?: (i: Item) => Category | undefined) {
     setBusy(true);
     try {
-      const fields = (i: Item) => ({ ...i.ready!.fields, ...(category && i.ready!.fields.type !== "transfer" ? { categoryId: category.categoryId, subcategoryId: category.subcategoryId } : {}) });
+      const fields = (i: Item) => {
+        const c = categoryOf?.(i);
+        return { ...i.ready!.fields, ...(c && i.ready!.fields.type !== "transfer" ? { categoryId: c.categoryId, subcategoryId: c.subcategoryId } : {}) };
+      };
       // one op for the lot: applied, synced and re-rendered once, not once per row
       const { ids: made, accepted, failed } = await acceptMany({ items: list.filter((i) => i.ready && i.draft._id !== openDraft).map((i) => ({ id: i.draft._id, ...fields(i) })) });
       // imported rows leave the list; the ones the user unticked stay unticked
@@ -187,6 +199,19 @@ export default function GmailReviewPage() {
     if (!(await confirm({ title: "Dismiss this entry?", description: "It won’t be imported, and this mail won’t be offered again.", action: "Dismiss" }))) return;
     await dismiss({ ids: [d._id] });
     offerUndo("Dismissed. This mail won’t be offered again.", () => reopen({ ids: [d._id] }));
+  }
+  /** Tidy's "Same entry: link": each look-alike is joined to the entry the user typed in, instead of becoming a second one. */
+  async function linkGroup(list: Item[]) {
+    setBusy(true);
+    try {
+      const ids = list.map((i) => i.draft._id);
+      for (const i of list) await link({ id: i.draft._id, transactionId: alike.get(i.draft._id)!._id });
+      offerUndo(`Linked ${plural(ids.length, "entry", "entries")} to the ones you saved`, () => reopen({ ids }));
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Could not link them");
+    } finally {
+      setBusy(false);
+    }
   }
   /** "Not money mail from this sender": it is never read again, and what it sent that is still waiting goes. */
   async function mute(d: Draft) {
@@ -266,7 +291,7 @@ export default function GmailReviewPage() {
             <div className="px-4 pt-4 text-sm">
               <div className="flex items-center gap-2">
                 <div className="flex-1 font-medium">{plural(items.length, "entry", "entries")} found in your Gmail</div>
-                {canTidy ? <Button variant="outline" size="sm" onClick={() => setTidy(true)}><Sparkles className="size-4" />Tidy</Button> : null}
+                {canTidy ? <Button variant="outline" size="sm" onClick={() => setTidy(true)}><Sparkles className="size-4" />{user?.ai ? "Tidy up with AI" : "Tidy"}</Button> : null}
               </div>
               <div className="mt-0.5 text-xs text-muted-foreground">{items.some((i) => !i.matched) ? "Untick any you don’t want, then import the rest." : "Tick any you still want to import, or link them to the entries you have."} Tap a row to check or change it first.</div>
             </div>
@@ -331,8 +356,8 @@ export default function GmailReviewPage() {
           </div>
         </div>
       ) : null}
-      <TidySheet items={fresh} open={tidy} onOpenChange={setTidy} busy={busy}
-        onImport={importItems} onDismiss={dismissGroup} onMute={mute} />
+      <TidySheet items={fresh} alike={alike} taken={taken} transactions={view.transactions} open={tidy} onOpenChange={setTidy} busy={busy}
+        onImport={importItems} onDismiss={dismissGroup} onMute={mute} onLink={linkGroup} />
     </>
   );
 }

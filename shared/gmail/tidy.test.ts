@@ -21,3 +21,8 @@ test("clubs by merchant and type first, then leftovers by sender; one of a kind 
   expect(clubbed).not.toContain(items[3].draft._id);
   expect(clubbed).not.toContain(items[6].draft._id);
 });
+
+test("a merchant's name variants club together, named the plainest way", () => {
+  const items = [item("Uber", "a@uber.com"), item("UBER *TRIP", "a@hdfc.net"), item("Uber India", "a@uber.com"), item("Amazon.in", "a@amazon.in"), item("Amazon", "b@axis.in"), item("Swiggy Limited", "x@swiggy.in"), item("SWIGGY", "y@hdfc.net")];
+  expect(tidyGroups(items).map((g) => [g.label, g.items.length])).toEqual([["Uber", 3], ["Amazon", 2], ["Swiggy", 2]]);
+});
