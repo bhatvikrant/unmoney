@@ -71,7 +71,8 @@ function GroupCard<T extends Item>({ group: g, busy, category, onPick, onImport,
     <div className="rounded-lg border text-sm">
       <button type="button" className="flex w-full items-start gap-3 px-3 pt-2.5 text-left" aria-expanded={open} onClick={() => setOpen(!open)}>
         <span className="min-w-0 flex-1">
-          <span className="block truncate font-medium">{g.label} <span className="tabular font-normal text-muted-foreground">· {g.items.length}</span></span>
+          {/* the name gives way, the count never does */}
+          <span className="flex min-w-0 gap-1 font-medium"><span className="truncate">{g.label}</span><span className="shrink-0 tabular font-normal text-muted-foreground">· {g.items.length}</span></span>
           <span className="block truncate text-xs text-muted-foreground">{span} · {g.by === "sender" ? "different merchants" : senders.size === 1 ? [...senders][0] : `${senders.size} senders`}</span>
         </span>
         <EntryMoney type={g.type} amount={total} />
