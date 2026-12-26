@@ -9,7 +9,7 @@
  */
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router";
-import { BellOff, Link2, Mail, Settings, X } from "lucide-react";
+import { BellOff, Link2, Mail, Settings, Sparkles, X } from "lucide-react";
 import { useMutation, useQuery } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
 import { api } from "../../../convex/_generated/api";
@@ -39,6 +39,8 @@ import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { useConfirm } from "@/components/ConfirmDialog";
 import { cn } from "@/lib/utils";
+import { TidySheet, type Category } from "./TidySheet";
+import { tidyGroups } from "../../../shared/gmail/tidy";
 
 type Draft = Doc<"drafts">;
 type Item = { draft: Draft; ready: Importable | null; matched?: Doc<"transactions"> };
@@ -80,6 +82,7 @@ export default function GmailReviewPage() {
   // the draft open in the form beside the list (wide screens): Import must not save it from under the user's edits
   const openDraft = entryOpen ? new URLSearchParams(search).get("draft") : null;
   const [busy, setBusy] = useState(false);
+  const [tidy, setTidy] = useState(false);
   // what the mail saved to a payment method says it is, where it has no type, bank or digits; closed ones stay closed until the mail says something else
   const [hidden, setHidden] = useState(readHidden);
   const hints = useMemo(() => suggestMethods(view).filter((s) => !hidden.includes(`${s.accountId}|${s.looks}`)), [view, hidden]);
@@ -110,6 +113,8 @@ export default function GmailReviewPage() {
   const shown = useMemo(() => (show === "all" ? items : items.filter((i) => kindOf(i.draft) === show)), [items, show]);
   const fresh = useMemo(() => shown.filter((i) => !i.matched), [shown]);
   const maybeAdded = useMemo(() => shown.filter((i) => i.matched), [shown]);
+  // Tidy only clubs new entries: an "already added?" one needs a look of its own
+  const canTidy = useMemo(() => tidyGroups(fresh).length > 0, [fresh]);
 
   // A guess by the AI from a sender the user never listed (Purchases, a money word in the subject) is
   // the likeliest to be wrong: it starts unticked, like an "already added?" one.
@@ -148,11 +153,13 @@ export default function GmailReviewPage() {
     [view, selectedKey],
   );
 
-  async function importSelected() {
+  /** Imports what is ticked, or a group from Tidy (with the category picked for all of it there). */
+  async function importItems(list: Item[], category?: Category) {
     setBusy(true);
     try {
+      const fields = (i: Item) => ({ ...i.ready!.fields, ...(category && i.ready!.fields.type !== "transfer" ? { categoryId: category.categoryId, subcategoryId: category.subcategoryId } : {}) });
       // one op for the lot: applied, synced and re-rendered once, not once per row
-      const { ids: made, accepted, failed } = await acceptMany({ items: selected.map((i) => ({ id: i.draft._id, ...i.ready!.fields })) });
+      const { ids: made, accepted, failed } = await acceptMany({ items: list.filter((i) => i.ready && i.draft._id !== openDraft).map((i) => ({ id: i.draft._id, ...fields(i) })) });
       // imported rows leave the list; the ones the user unticked stay unticked
       if (accepted.length) offerUndo(`Imported ${plural(accepted.length, "entry", "entries")}`, () => reopen({ ids: accepted, transactionIds: made }));
       if (failed) toast.error(`${plural(failed, "entry", "entries")} could not be imported. Open ${failed === 1 ? "it" : "them"} to check.`);
@@ -168,6 +175,12 @@ export default function GmailReviewPage() {
     const ids = selected.map((i) => i.draft._id);
     await dismiss({ ids });
     offerUndo(`Dismissed ${plural(n, "entry", "entries")}`, () => reopen({ ids }));
+  }
+  // Tidy's Dismiss: no confirm, a group is one tap to decide and Undo brings it back
+  async function dismissGroup(list: Item[]) {
+    const ids = list.map((i) => i.draft._id);
+    await dismiss({ ids });
+    offerUndo(`Dismissed ${plural(ids.length, "entry", "entries")}`, () => reopen({ ids }));
   }
   async function dismissOne(d: Draft) {
     if (!(await confirm({ title: "Dismiss this entry?", description: "It won’t be imported, and this mail won’t be offered again.", action: "Dismiss" }))) return;
@@ -250,7 +263,10 @@ export default function GmailReviewPage() {
         ) : (
           <>
             <div className="px-4 pt-4 text-sm">
-              <div className="font-medium">{plural(items.length, "entry", "entries")} found in your Gmail</div>
+              <div className="flex items-center gap-2">
+                <div className="flex-1 font-medium">{plural(items.length, "entry", "entries")} found in your Gmail</div>
+                {canTidy ? <Button variant="outline" size="sm" onClick={() => setTidy(true)}><Sparkles className="size-4" />Tidy</Button> : null}
+              </div>
               <div className="mt-0.5 text-xs text-muted-foreground">{items.some((i) => !i.matched) ? "Untick any you don’t want, then import the rest." : "Tick any you still want to import, or link them to the entries you have."} Tap a row to check or change it first.</div>
             </div>
             <div role="radiogroup" aria-label="Show" className="-mb-1.5 flex gap-2 overflow-x-auto px-4 pt-3 pb-1.5 [scrollbar-width:none]">
@@ -308,12 +324,14 @@ export default function GmailReviewPage() {
               </div>
             ) : null}
             <div className="flex gap-2">
-              <Button className="h-11 flex-1 text-base" disabled={busy || !selected.length} onClick={() => void importSelected()}>{importLabel}</Button>
+              <Button className="h-11 flex-1 text-base" disabled={busy || !selected.length} onClick={() => void importItems(selected)}>{importLabel}</Button>
               <Button variant="outline" className="h-11 text-base" disabled={busy || !selected.length} onClick={() => void dismissSelected()}>Dismiss</Button>
             </div>
           </div>
         </div>
       ) : null}
+      <TidySheet items={fresh} open={tidy} onOpenChange={setTidy} busy={busy}
+        onImport={importItems} onDismiss={dismissGroup} onMute={mute} />
     </>
   );
 }
