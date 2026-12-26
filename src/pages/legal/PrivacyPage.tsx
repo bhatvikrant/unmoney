@@ -13,7 +13,7 @@ import { applyTheme, savedTheme } from "@/lib/theme";
 
 /** Also the support and developer contact on Google's consent screen (docs/google-verification.md). */
 const CONTACT_EMAIL = "vik.bhat223@gmail.com";
-const UPDATED = "4 December 2026";
+const UPDATED = "27 December 2026";
 const USER_DATA_POLICY = "https://developers.google.com/terms/api-services-user-data-policy";
 const LIMITED_USE = "https://developers.google.com/terms/api-services-user-data-policy#additional_requirements_for_specific_api_scopes";
 
@@ -203,6 +203,16 @@ export default function PrivacyPage() {
             which column of a statement is which and you tap “Match the columns with AI”, the file’s header row and the
             first 5 rows under it (as they are, amounts and dates included, each cell cut to 40 characters) are sent so Claude
             can say which column holds the date, the description and the amount. The rest of the file is read on your device.
+          </p>
+          <p className="mt-3">
+            On the From Gmail page, Tidy groups the entries read from your mail, and “Ask AI” there (nothing is sent until
+            you tap it) asks Claude whether to import, check or skip each group, for up to 25 groups at a time. For each group
+            it sends the merchant or sender name, the senders’ addresses, its dates, count and total, the date, amount, note
+            and one-line summary of up to 6 of its mails, up to 3 entries from your ledger that look like the same payments
+            (their date, amount, note, payment method name and category), and how you saved that name before (how many
+            entries, when the last one was, a typical amount and the category you usually use). With them go the names of
+            your categories, your main currency and the first and last dates in your ledger. The answer only shows on the
+            groups: nothing is imported, linked or dismissed until you do it.
           </p>
           <p className="mt-3">
             Anthropic processes this only to return the answer to UnMoney. Under Anthropic’s commercial terms, data sent

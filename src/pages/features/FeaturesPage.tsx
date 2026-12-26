@@ -25,6 +25,7 @@ import { applyTheme, savedTheme } from "@/lib/theme";
 import { cn } from "@/lib/utils";
 import { AI_FEATURES, type AiFeature } from "../../../shared/aiCost";
 import { SPLIT_MONTHLY_CAP } from "../../../shared/billSplit";
+import { REVIEW_MAX_GROUPS, REVIEW_MONTHLY_CAP, REVIEW_SAMPLES } from "../../../shared/gmail/reviewAi";
 import { AI_MAX_TEXT, AI_MONTHLY_CAP as GMAIL_MONTHLY_CAP } from "../../../shared/gmail/ai";
 import { QUICK_MONTHLY_CAP } from "../../../shared/quickAi";
 import { RECAP_MONTHLY_CAP } from "../../../shared/recapAi";
@@ -87,6 +88,16 @@ const FEATURES: Record<AiFeature, Feature> = {
     stat: { lead: "At most", value: num(AI_MAX_TEXT), label: "characters of a mail reach Claude" },
     where: "More › Gmail",
     limit: `${num(GMAIL_MONTHLY_CAP)} AI reads a month; mail the rules can read keeps coming past that.`,
+  },
+  review: {
+    lead: "Import, check or skip.", rest: "Each group of Gmail entries in Tidy gets a verdict and a reason before you decide.",
+    Picture: GmailPicture,
+    steps: ["Open Tidy on From Gmail", "Tap Ask AI", "Read the advice on each group, then decide"],
+    sent: ["Each group’s name, dates, count and total", `Up to ${REVIEW_SAMPLES} of its mails’ dates, amounts and notes`, "Entries you saved that look like them", "How you saved that name before", "Category names", "Your ledger’s first and last dates"],
+    kept: { icon: Smartphone, lead: "Nothing is saved by it.", rest: "The advice shows on each card; you still import, link or dismiss yourself." },
+    stat: { lead: "At most", value: num(REVIEW_MAX_GROUPS), label: "groups looked at per tap" },
+    where: "From Gmail › Tidy",
+    limit: `${num(REVIEW_MONTHLY_CAP)} runs a month.`,
   },
   statement: {
     lead: "Statements, named and filed.", rest: "Each new row gets a note and a category before you import it.",

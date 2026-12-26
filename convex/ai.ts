@@ -31,6 +31,9 @@ import {
   type StatementLayout, type StatementSuggestion,
 } from "../shared/statementAi";
 import { SPLIT_MONTHLY_CAP, splitRequest, validateBill, type BillRead } from "../shared/billSplit";
+import { REVIEW_MAX_DRAFTS, REVIEW_MAX_GROUPS, REVIEW_MONTHLY_CAP, buildReviewInput, reviewRequest, validateReview, type GroupReview } from "../shared/gmail/reviewAi";
+import { lookAlikes } from "../shared/gmail/lookAlike";
+import { laterMatches } from "../shared/gmail/dedup";
 
 type Usage = Doc<"aiUsage">;
 export type SuggestResult = { suggestions: AiSuggestion[]; lastRunAt: number; cached: boolean };
@@ -414,6 +417,79 @@ export const readLayout = action({
     }
     if (!layout) throw new ConvexError("AI couldn't work out this file's columns. Match them yourself.");
     return layout;
+  },
+});
+
+// ---- advice on the groups in Tidy on the Gmail review page (shared/gmail/reviewAi.ts) ----
+
+/**
+ * The groups as the person's own open drafts (ids that aren't theirs, or no longer waiting, are
+ * dropped), with what they already have, built from the database so the prompt can't be inflated.
+ */
+export const prepareGmailReview = internalQuery({
+  args: { userId: v.id("users"), groups: v.array(v.array(v.string())) },
+  handler: async (ctx, { userId, groups }) => {
+    const [settings, categories, accounts, transactions, open] = await Promise.all([
+      loadTable(ctx, userId, "settings"),
+      loadTable(ctx, userId, "categories"),
+      loadTable(ctx, userId, "accounts"),
+      loadTable(ctx, userId, "transactions"),
+      ctx.db.query("drafts").withIndex("by_user_status", (q) => q.eq("userId", userId).eq("status", "open")).collect(),
+    ]);
+    const byId = new Map(open.map((d) => [d._id as string, d]));
+    const found = groups.map((ids) => ids.flatMap((id) => byId.get(id) ?? []));
+    // which of the groups asked about are sent: a group whose drafts were all decided meanwhile is not
+    const kept = found.flatMap((g, i) => (g.length ? [i] : []));
+    const asked = kept.map((i) => found[i]);
+    // the strict "already added?" matches are claimed first, as on the page (shared/views.ts draftMatches)
+    const strict = laterMatches(open, transactions, accounts);
+    for (const d of open) if (d.matchedTransactionId) strict.set(d._id, d.matchedTransactionId);
+    const alike = lookAlikes(asked.flat().filter((d) => !strict.has(d._id)), transactions, new Set([...strict.values()]));
+    const s = settings[0];
+    const input = buildReviewInput({ groups: asked, transactions, categories, accounts, lookAlikes: alike, decimals: s?.decimals ?? 2, currency: s?.mainCurrency ?? "INR" });
+    return { allowed: await aiAllowed(ctx, userId), categories, input, kept };
+  },
+});
+
+/**
+ * Ask Claude whether to import each group of waiting Gmail entries in Tidy, check it first, or skip
+ * it, with a reason and a category: one call for up to REVIEW_MAX_GROUPS groups, at most
+ * REVIEW_MONTHLY_CAP a month. Nothing is saved: the answers show on the groups' cards. One answer
+ * per group sent, in order; null where a group was dropped or got no usable answer.
+ */
+export const reviewGmail = action({
+  args: { groups: v.array(v.array(v.string())) },
+  handler: async (ctx, { groups }): Promise<(GroupReview | null)[]> => {
+    const userId = await getAuthUserId(ctx);
+    if (!userId) throw new ConvexError("Sign in first");
+    if (!groups.length || groups.length > REVIEW_MAX_GROUPS || groups.reduce((n, g) => n + g.length, 0) > REVIEW_MAX_DRAFTS) {
+      throw new ConvexError(`AI looks at up to ${REVIEW_MAX_GROUPS} groups at a time`);
+    }
+    const prep = await ctx.runQuery(internal.ai.prepareGmailReview, { userId, groups });
+    if (!prep.allowed) throw new ConvexError("AI suggestions aren't turned on for your account");
+    if (!process.env.ANTHROPIC_API_KEY) throw new ConvexError("AI suggestions aren't set up yet");
+    if (!prep.input.groups.length) return groups.map(() => null);
+    if (!(await ctx.runMutation(internal.usage.claimAi, { userId, feature: "review", cap: REVIEW_MONTHLY_CAP }))) {
+      throw new ConvexError("AI has given as much advice as it does in a month. It starts again next month.");
+    }
+    const client = new Anthropic({ timeout: 60_000, maxRetries: 1 });
+    let answers: (GroupReview | null)[];
+    try {
+      const res = await client.messages.create(reviewRequest(prep.input));
+      console.log("review-ai", { userId, groups: prep.input.groups.length, stop: res.stop_reason, input: res.usage.input_tokens, cacheRead: res.usage.cache_read_input_tokens, output: res.usage.output_tokens });
+      await recordSpend(ctx, userId, "review", res, true);
+      if (res.stop_reason === "refusal" || res.stop_reason === "max_tokens") throw new Error(`stopped: ${res.stop_reason}`);
+      const text = res.content.find((b) => b.type === "text");
+      answers = validateReview(JSON.parse(text && text.type === "text" ? text.text : "{}").groups, prep.input, prep.categories);
+    } catch (e) {
+      console.error("review-ai failed", e instanceof Error ? e.message : e);
+      await reportServerError("ai.reviewGmail", e, { userId, context: { groups: prep.input.groups.length } });
+      throw new ConvexError("Couldn't get AI advice. You can still decide the groups yourself.");
+    }
+    // back in the order asked, with nothing for the groups that were not sent
+    const out: (GroupReview | null)[] = groups.map(() => null);
+    prep.kept.forEach((i, j) => { out[i] = answers[j]; });
+    return out;
   },
 });
 
