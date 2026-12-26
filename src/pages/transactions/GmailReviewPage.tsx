@@ -17,7 +17,7 @@ import { matchesSender } from "../../../shared/gmail/query";
 import { senderAddress } from "../../../shared/gmail/mail";
 import { toast } from "sonner";
 import type { Doc, Id } from "../../../convex/_generated/dataModel";
-import { useOp, useView } from "@/lib/store";
+import { useOp, useStore, useView } from "@/lib/store";
 import { useApp } from "@/lib/app";
 import { useOpenEntry } from "@/lib/nav";
 import { offerUndo } from "@/lib/undo";
@@ -85,6 +85,7 @@ export default function GmailReviewPage() {
   const openDraft = entryOpen ? new URLSearchParams(search).get("draft") : null;
   const [busy, setBusy] = useState(false);
   const [tidy, setTidy] = useState(false);
+  const { user } = useStore();
   // what the mail saved to a payment method says it is, where it has no type, bank or digits; closed ones stay closed until the mail says something else
   const [hidden, setHidden] = useState(readHidden);
   const hints = useMemo(() => suggestMethods(view).filter((s) => !hidden.includes(`${s.accountId}|${s.looks}`)), [view, hidden]);
@@ -286,7 +287,7 @@ export default function GmailReviewPage() {
             <div className="px-4 pt-4 text-sm">
               <div className="flex items-center gap-2">
                 <div className="flex-1 font-medium">{plural(items.length, "entry", "entries")} found in your Gmail</div>
-                {canTidy ? <Button variant="outline" size="sm" onClick={() => setTidy(true)}><Sparkles className="size-4" />Tidy</Button> : null}
+                {canTidy ? <Button variant="outline" size="sm" onClick={() => setTidy(true)}><Sparkles className="size-4" />{user?.ai ? "Tidy up with AI" : "Tidy"}</Button> : null}
               </div>
               <div className="mt-0.5 text-xs text-muted-foreground">{items.some((i) => !i.matched) ? "Untick any you don’t want, then import the rest." : "Tick any you still want to import, or link them to the entries you have."} Tap a row to check or change it first.</div>
             </div>
