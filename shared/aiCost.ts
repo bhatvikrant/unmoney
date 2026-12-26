@@ -10,6 +10,7 @@
  * totals, columns and charts (src/pages/admin) are all built from this list.
  */
 export const AI_FEATURES = {
+  budget: "Total budget exclusions",
   gmail: "Gmail reading",
   review: "Gmail review advice",
   fields: "Gmail category and method picks",

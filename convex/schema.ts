@@ -326,6 +326,8 @@ export default defineSchema({
     since: v.optional(v.string()),
     /** Carrying over is on from this period key: each period's leftover (or overspend) adds to the next one. */
     rolloverFrom: v.optional(v.string()),
+    /** A total budget's main categories that aren't counted in it (investments, savings…). Unset: shared/budgetAi.ts guessLeftOut decides. */
+    exclude: v.optional(v.array(v.id("categories"))),
   }).index("by_user", ["userId"]).index("by_user_rev", ["userId", "rev"]),
 
   notes: defineTable({

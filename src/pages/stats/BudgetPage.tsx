@@ -1,7 +1,7 @@
 import { useMemo } from "react";
 import { useNavigate, useSearchParams } from "react-router";
 import { useView } from "@/lib/store";
-import { budgetEntries, budgetHistory, budgetStatus, statsTrend } from "../../../shared/views";
+import { budgetEntries, budgetHistory, budgetStatus, leftOutOf, statsTrend } from "../../../shared/views";
 import { periodKeyLabel } from "@/lib/budgetText";
 import { useApp } from "@/lib/app";
 import { PageHeader, Page } from "@/components/shell/PageHeader";
@@ -56,9 +56,11 @@ export default function BudgetPage() {
   const bar = ranges[picked];
   const barLabel = !bar ? "" : period === "weekly" ? `${dateLabel(bar.from)} – ${dateLabel(bar.to)}` : period === "yearly" ? bar.key : monthLabel(bar.key);
   const barFrom = bar?.from, barTo = bar?.to;
-  const entries = useMemo(() => (detail && barFrom && barTo ? budgetEntries(view, detail.item.budget.categoryId, barFrom, barTo) : []), [view, detail, barFrom, barTo]);
+  // what the open total leaves out (investments, savings…): the chart and the list count as its bar does
+  const skip = useMemo(() => leftOutOf(view, view.budgets.find((b) => b._id === openId)), [view, openId]);
+  const entries = useMemo(() => (detail && barFrom && barTo ? budgetEntries(view, detail.item.budget.categoryId, barFrom, barTo, skip) : []), [view, detail, barFrom, barTo, skip]);
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  const trend = useMemo(() => (detail ? statsTrend(view, "expense", detail.item.budget.categoryId, ranges) : undefined), [view, detail, rangeKey]);
+  const trend = useMemo(() => (detail ? statsTrend(view, "expense", detail.item.budget.categoryId, ranges, skip) : undefined), [view, detail, rangeKey, skip]);
   // each bar against its own period's limit (its override and carry), not this period's
   const limits = useMemo(() => {
     if (!detail) return undefined;

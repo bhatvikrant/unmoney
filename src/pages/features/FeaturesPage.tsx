@@ -29,6 +29,7 @@ import { REVIEW_MAX_GROUPS, REVIEW_MONTHLY_CAP, REVIEW_SAMPLES } from "../../../
 import { FIELDS_MAX_ENTRIES, FIELDS_MONTHLY_CAP, FIELDS_RECENT } from "../../../shared/gmail/fieldsAi";
 import { AI_MAX_TEXT, AI_MONTHLY_CAP as GMAIL_MONTHLY_CAP } from "../../../shared/gmail/ai";
 import { QUICK_MONTHLY_CAP } from "../../../shared/quickAi";
+import { BUDGET_MONTHLY_CAP, BUDGET_NOTES } from "../../../shared/budgetAi";
 import { RECAP_MONTHLY_CAP } from "../../../shared/recapAi";
 import { RECEIPT_MONTHLY_CAP } from "../../../shared/receiptAi";
 import { SEARCH_MONTHLY_CAP } from "../../../shared/searchAi";
@@ -158,6 +159,16 @@ const FEATURES: Record<AiFeature, Feature> = {
     kept: { icon: EyeOff, lead: "No entries, amounts or notes.", rest: "Only the names of your categories. It runs once, for the first service." },
     stat: { lead: "Just", value: "once", label: "for the first service" },
     where: "More › UnFuel",
+  },
+  budget: {
+    lead: "A total budget for real spending.", rest: "Investments, savings and repayments stay out of it.",
+    Picture: TidyPicture,
+    steps: ["Open Budget settings, then the total budget", "Tap Suggest with AI", "Check the ticks, then save"],
+    sent: ["Main expense category names", "Their subcategory names", "Each one’s share of your spending", `Up to ${BUDGET_NOTES} recent notes in each`],
+    kept: { icon: CircleCheck, lead: "Nothing changes until you save.", rest: "No amounts, dates, payment methods or photos are sent." },
+    stat: { lead: "Only your", value: "main", label: "expense categories go out, by name and share" },
+    where: "Budget › Budget settings › Total budget",
+    limit: `${num(BUDGET_MONTHLY_CAP)} runs a month.`,
   },
 };
 const KEYS = Object.keys(FEATURES) as AiFeature[];

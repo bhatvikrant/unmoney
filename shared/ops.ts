@@ -353,6 +353,8 @@ export interface Ops {
   "budgets.remove": { args: { id: Id<"budgets"> }; result: void };
   /** Carry each period's leftover (or overspend) into the next one, from the period `from` on; null turns it off. */
   "budgets.setRollover": { args: { id: Id<"budgets">; from: string | null }; result: void };
+  /** The main categories a total budget leaves out; null goes back to the guess from their names. */
+  "budgets.setExclude": { args: { id: Id<"budgets">; categoryIds: Id<"categories">[] | null }; result: void };
 
   "notes.upsert": { args: { id?: Id<"notes">; date: string; text: string; color: string }; result: Id<"notes"> };
   "notes.remove": { args: { id: Id<"notes"> }; result: void };
@@ -479,6 +481,7 @@ export const OP_TABLES: Record<OpKind, Table[]> = {
   "budgets.setOverride": ["budgets"],
   "budgets.remove": ["budgets"],
   "budgets.setRollover": ["budgets"],
+  "budgets.setExclude": ["budgets"],
   "notes.upsert": ["notes"],
   "notes.remove": ["notes"],
   "currencies.add": ["currencies"],
@@ -2413,6 +2416,15 @@ const handlers: Handlers = {
     w.must("budgets", id, "That budget is gone");
     if (from !== null && !PERIOD_KEY.test(from)) throw new Error("Bad period");
     w.patch("budgets", id, { rolloverFrom: from ?? undefined });
+  },
+  "budgets.setExclude": (w, { id, categoryIds }) => {
+    const b = w.must("budgets", id, "That budget is gone");
+    if (b.categoryId) throw new Error("Only a total budget leaves categories out");
+    if (categoryIds) for (const c of categoryIds) {
+      const cat = w.must("categories", c, "Pick a category");
+      if (cat.type !== "expense" || cat.parentId) throw new Error("Leave out main expense categories");
+    }
+    w.patch("budgets", id, { exclude: categoryIds ? [...new Set(categoryIds)] : undefined });
   },
 
   "notes.upsert": (w, { id, date, text, color }) => {
