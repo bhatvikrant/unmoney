@@ -40,7 +40,8 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { useConfirm } from "@/components/ConfirmDialog";
 import { cn } from "@/lib/utils";
 import { MethodName, MethodRoute } from "@/components/BankLogo";
-import { TidySheet, type Category } from "./TidySheet";
+import { TidySheet } from "./TidySheet";
+import type { ImportFields } from "../../../shared/gmail/fieldsAi";
 import { tidyGroups } from "../../../shared/gmail/tidy";
 import { lookAlikes } from "../../../shared/gmail/lookAlike";
 
@@ -164,12 +165,13 @@ export default function GmailReviewPage() {
   );
 
   /** Imports what is ticked, or groups from Tidy (each with the category picked for its group there). */
-  async function importItems(list: Item[], categoryOf?: (i: Item) => Category | undefined) {
+  async function importItems(list: Item[], fieldsOf?: (i: Item) => ImportFields | undefined) {
     setBusy(true);
     try {
+      // Tidy's picks for the entry: a category (with its subcategory, or none) and a method
       const fields = (i: Item) => {
-        const c = categoryOf?.(i);
-        return { ...i.ready!.fields, ...(c && i.ready!.fields.type !== "transfer" ? { categoryId: c.categoryId, subcategoryId: c.subcategoryId } : {}) };
+        const f = i.ready!.fields.type !== "transfer" ? fieldsOf?.(i) : undefined;
+        return { ...i.ready!.fields, ...(f?.categoryId ? { categoryId: f.categoryId, subcategoryId: f.subcategoryId } : {}), ...(f?.accountId ? { accountId: f.accountId } : {}) };
       };
       // one op for the lot: applied, synced and re-rendered once, not once per row
       const { ids: made, accepted, failed } = await acceptMany({ items: list.filter((i) => i.ready && i.draft._id !== openDraft).map((i) => ({ id: i.draft._id, ...fields(i) })) });

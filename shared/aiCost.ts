@@ -12,6 +12,7 @@
 export const AI_FEATURES = {
   gmail: "Gmail reading",
   review: "Gmail review advice",
+  fields: "Gmail category and method picks",
   quick: "Typed entries",
   recap: "Recap insights",
   receipt: "Photo reading",

@@ -26,6 +26,7 @@ import { cn } from "@/lib/utils";
 import { AI_FEATURES, type AiFeature } from "../../../shared/aiCost";
 import { SPLIT_MONTHLY_CAP } from "../../../shared/billSplit";
 import { REVIEW_MAX_GROUPS, REVIEW_MONTHLY_CAP, REVIEW_SAMPLES } from "../../../shared/gmail/reviewAi";
+import { FIELDS_MAX_ENTRIES, FIELDS_MONTHLY_CAP, FIELDS_RECENT } from "../../../shared/gmail/fieldsAi";
 import { AI_MAX_TEXT, AI_MONTHLY_CAP as GMAIL_MONTHLY_CAP } from "../../../shared/gmail/ai";
 import { QUICK_MONTHLY_CAP } from "../../../shared/quickAi";
 import { RECAP_MONTHLY_CAP } from "../../../shared/recapAi";
@@ -98,6 +99,16 @@ const FEATURES: Record<AiFeature, Feature> = {
     stat: { lead: "At most", value: num(REVIEW_MAX_GROUPS), label: "groups looked at per tap" },
     where: "From Gmail › Tidy",
     limit: `${num(REVIEW_MONTHLY_CAP)} runs a month.`,
+  },
+  fields: {
+    lead: "The right category and method.", rest: "Gmail entries in Tidy that the mail didn’t file get a category and payment method from your own lists.",
+    Picture: GmailPicture,
+    steps: ["Open a group in Tidy on From Gmail", "Tap Pick with AI", "Tap any entry to change its pick, then import"],
+    sent: ["Each entry’s date, amount, note and sender", "The bank or card the mail named", "Up to 3 similar entries you saved", `Your ${num(FIELDS_RECENT)} latest entries’ notes, categories and methods`, "Category and payment method names"],
+    kept: { icon: Smartphone, lead: "Nothing is saved by it.", rest: "The picks show on the entries until you import them." },
+    stat: { lead: "At most", value: num(FIELDS_MAX_ENTRIES), label: "entries picked for per tap" },
+    where: "From Gmail › Tidy › a group",
+    limit: `${num(FIELDS_MONTHLY_CAP)} runs a month.`,
   },
   statement: {
     lead: "Statements, named and filed.", rest: "Each new row gets a note and a category before you import it.",

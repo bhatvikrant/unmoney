@@ -9,11 +9,15 @@
  * Import. "Ask AI" (shared/gmail/reviewAi.ts) puts a verdict on each group: import, check first or
  * skip, with why, and the category it would use. Once it has, the groups can be narrowed to one
  * verdict and all of them imported or dismissed at once, and each card's main button is the advice.
+ *
+ * Each entry imports with its own category and payment method (shared/gmail/fieldsAi.ts): what the
+ * mail said, else what the person's saved entries under that name say, else, after "Pick with AI",
+ * the AI's pick. Tapping an entry in an opened group changes just those two.
  */
 import { useMemo, useState } from "react";
 import { useAction } from "convex/react";
 import { ConvexError } from "convex/values";
-import { BellOff, Check, ChevronDown, Sparkles } from "lucide-react";
+import { BellOff, Check, ChevronDown, ChevronRight, History, Sparkles } from "lucide-react";
 import { api } from "../../../convex/_generated/api";
 import type { Doc, Id } from "../../../convex/_generated/dataModel";
 import { merchantName, tidyGroups, type TidyGroup } from "../../../shared/gmail/tidy";
@@ -21,13 +25,14 @@ import { senderAddress } from "../../../shared/gmail/mail";
 import { sameDayAmounts } from "../../../shared/gmail/lookAlike";
 import { REVIEW_MAX_GROUPS, type GroupReview, type Verdict } from "../../../shared/gmail/reviewAi";
 import type { Importable } from "../../../shared/gmail/importable";
+import { FIELDS_MAX_ENTRIES, guessFromHistory, resolveFields, type Fields, type ImportFields, type Resolved, type Source } from "../../../shared/gmail/fieldsAi";
 import { useApp } from "@/lib/app";
 import { useStore } from "@/lib/store";
 import { dateLabel } from "@/lib/format";
 import { BottomSheet } from "@/components/shell/BottomSheet";
 import { EntryMoney } from "@/components/shell/Money";
 import { Button } from "@/components/ui/button";
-import { CategoryPicker } from "@/components/tx/pickers";
+import { AccountPicker, CategoryPicker } from "@/components/tx/pickers";
 import { cn } from "@/lib/utils";
 
 type Item = { draft: Doc<"drafts">; ready: Importable | null };
@@ -43,6 +48,8 @@ const VERDICT: Record<Verdict, { label: string; text: string; chip: string }> = 
   skip: { label: "Skip", text: "text-expense", chip: "border-expense/40 bg-expense/10" },
 };
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
+const unfiled = (r: Resolved) => r.category === "fallback" || r.method === "fallback";
+const SOURCE: Record<Source, string> = { mail: "From the mail", fallback: "Not filed by the mail: your default", history: "Like your saved entries", ai: "AI’s pick", group: "Picked for the group", you: "Your pick" };
 
 export function TidySheet<T extends Item>({ items, alike, taken, transactions, open, onOpenChange, onImport, onDismiss, onMute, onLink, busy }: {
   items: T[]; open: boolean; onOpenChange: (o: boolean) => void; busy: boolean;
@@ -52,8 +59,8 @@ export function TidySheet<T extends Item>({ items, alike, taken, transactions, o
   taken: ReadonlySet<string>;
   /** The ledger, for the "same amount, same day" hint. */
   transactions: Doc<"transactions">[];
-  /** Imports these, each with the category picked for its group, if any. */
-  onImport: (items: T[], categoryOf: (i: T) => Category | undefined) => Promise<void>;
+  /** Imports these, each with the category and method picked for it here. */
+  onImport: (items: T[], fieldsOf: (i: T) => ImportFields | undefined) => Promise<void>;
   onDismiss: (items: T[]) => Promise<void>;
   onMute: (d: Doc<"drafts">) => Promise<void>;
   /** "Same entry": each draft is linked to the entry it looks like, and not imported. */
@@ -89,7 +96,7 @@ export function TidySheet<T extends Item>({ items, alike, taken, transactions, o
       });
       setAi({ kind: "idle" });
     } catch (e) {
-      setAi({ kind: "error", text: e instanceof ConvexError ? String(e.data) : "Couldn’t get AI advice. Check your connection and try again." });
+      setAi({ kind: "error", text: e instanceof ConvexError ? String(e.data) : "Couldn’t get AI advice. Try again in a minute." });
     }
   }
 
@@ -104,7 +111,28 @@ export function TidySheet<T extends Item>({ items, alike, taken, transactions, o
   const bulkImport = shown.flatMap(importable);
   const bulkDismiss = shown.flatMap((g) => g.items);
   const groupOf = useMemo(() => new Map(groups.flatMap((g) => g.items.map((i) => [i.draft._id as string, g.key] as const))), [groups]);
-  const catByDraft = (i: T) => picked[groupOf.get(i.draft._id) ?? ""];
+
+  // ---- each entry's category and method ----
+  const { categories, accounts } = useApp();
+  const history = useMemo(() => guessFromHistory(items.map((i) => i.draft), transactions, categories, accounts), [items, transactions, categories, accounts]);
+  const [aiFields, setAiFields] = useState<Record<string, Fields>>({});
+  // what the person picked for one entry, by draft id
+  const [mine, setMine] = useState<Record<string, ImportFields>>({});
+  const [editing, setEditing] = useState<{ item: T; pick?: "category" | "method" } | null>(null);
+  const resolve = (i: T): Resolved => resolveFields(i.ready!, { mine: mine[i.draft._id], ai: aiFields[i.draft._id], history: history.get(i.draft._id), group: picked[groupOf.get(i.draft._id) ?? ""] });
+  const suggestFields = useAction(api.ai.suggestGmailFields);
+  const [filing, setFiling] = useState<Record<string, { running?: boolean; error?: string }>>({});
+  async function pickWithAi(g: TidyGroup<T>, list: T[]) {
+    setFiling((f) => ({ ...f, [g.key]: { running: true } }));
+    const chunks: T[][] = [];
+    for (let k = 0; k < list.length; k += FIELDS_MAX_ENTRIES) chunks.push(list.slice(k, k + FIELDS_MAX_ENTRIES));
+    const done = await Promise.allSettled(chunks.map((c) => suggestFields({ ids: c.map((i) => i.draft._id as string) })));
+    const got: Record<string, Fields> = {};
+    done.forEach((d, k) => { if (d.status === "fulfilled") chunks[k].forEach((i, j) => { const f = d.value[j]; if (f) got[i.draft._id] = f; }); });
+    setAiFields((a) => ({ ...a, ...got }));
+    const failed = done.find((d) => d.status === "rejected");
+    setFiling((f) => ({ ...f, [g.key]: failed ? { error: failed.reason instanceof ConvexError ? String(failed.reason.data) : "Couldn’t get AI picks. Try again in a minute." } : {} }));
+  }
 
   const asked = Object.keys(reviews).length;
   const pinned = groups.length ? (
@@ -133,7 +161,7 @@ export function TidySheet<T extends Item>({ items, alike, taken, transactions, o
     </div>
   ) : null;
   const footer = filter === "import" && bulkImport.length ? (
-    <Button className="h-11 w-full" disabled={busy} onClick={() => void onImport(bulkImport, catByDraft)}>Import all {plural(shown.length, "group")} · {plural(bulkImport.length, "entry", "entries")}</Button>
+    <Button className="h-11 w-full" disabled={busy} onClick={() => void onImport(bulkImport, resolve)}>Import all {plural(shown.length, "group")} · {plural(bulkImport.length, "entry", "entries")}</Button>
   ) : filter === "skip" ? (
     <Button variant="outline" className="h-11 w-full" disabled={busy} onClick={() => void onDismiss(bulkDismiss)}>Dismiss all {plural(shown.length, "group")} · {plural(bulkDismiss.length, "entry", "entries")}</Button>
   ) : undefined;
@@ -145,7 +173,8 @@ export function TidySheet<T extends Item>({ items, alike, taken, transactions, o
         <div className="space-y-2 px-2">
           {shown.slice(0, drawn).map((g) => (
             <GroupCard key={g.key} group={g} busy={busy} category={picked[g.key]} review={reviews[g.key]} alike={alike} transactions={transactions} claimed={claimed}
-              onPick={() => setPicking(g)} onImport={(list) => onImport(list, () => picked[g.key])} onDismiss={() => onDismiss(g.items)}
+              resolve={resolve} filing={filing[g.key]} canAi={!!user?.ai} onPickAi={(list) => void pickWithAi(g, list)} onEdit={(item) => setEditing({ item })}
+              onPick={() => setPicking(g)} onImport={(list) => onImport(list, resolve)} onDismiss={() => onDismiss(g.items)}
               onMute={() => onMute(g.items[0].draft)} onLink={onLink} />
           ))}
           {shown.length > drawn ? <Button variant="ghost" className="w-full" onClick={() => setDrawn((n) => n + FIRST_GROUPS)}>Show {Math.min(FIRST_GROUPS, shown.length - drawn)} more groups</Button> : null}
@@ -162,13 +191,25 @@ export function TidySheet<T extends Item>({ items, alike, taken, transactions, o
         <CategoryPicker open onOpenChange={(o) => !o && setPicking(null)} type={picking.type}
           onPick={(categoryId, subcategoryId) => { setPicked((p) => ({ ...p, [picking.key]: { categoryId, subcategoryId } })); setPicking(null); }} />
       ) : null}
+      {editing ? (
+        <EntryFields item={editing.item} r={resolve(editing.item)} onClose={() => setEditing(null)} onChoose={(pick) => setEditing({ ...editing, pick })} />
+      ) : null}
+      {editing?.pick === "category" && editing.item.draft.proposal.type !== "transfer" ? (
+        <CategoryPicker open onOpenChange={(o) => !o && setEditing({ item: editing.item })} type={editing.item.draft.proposal.type}
+          onPick={(categoryId, subcategoryId) => { const id = editing.item.draft._id; setMine((m) => ({ ...m, [id]: { ...m[id], categoryId, subcategoryId } })); setEditing({ item: editing.item }); }} />
+      ) : null}
+      {editing?.pick === "method" ? (
+        <AccountPicker open onOpenChange={(o) => !o && setEditing({ item: editing.item })}
+          onPick={(accountId) => { const id = editing.item.draft._id; setMine((m) => ({ ...m, [id]: { ...m[id], accountId } })); setEditing({ item: editing.item }); }} />
+      ) : null}
     </BottomSheet>
   );
 }
 
-function GroupCard<T extends Item>({ group: g, busy, category, review, alike, transactions, claimed, onPick, onImport, onDismiss, onMute, onLink }: {
+function GroupCard<T extends Item>({ group: g, busy, category, review, alike, transactions, claimed, resolve, filing, canAi, onPickAi, onEdit, onPick, onImport, onDismiss, onMute, onLink }: {
   group: TidyGroup<T>; busy: boolean; category?: Category; review?: GroupReview; alike: Map<string, Doc<"transactions">>;
   transactions: Doc<"transactions">[]; claimed: ReadonlySet<string>;
+  resolve: (i: T) => Resolved; filing?: { running?: boolean; error?: string }; canAi: boolean; onPickAi: (list: T[]) => void; onEdit: (i: T) => void;
   onPick: () => void; onImport: (list: T[]) => void; onDismiss: () => void; onMute: () => void; onLink: (list: T[]) => void;
 }) {
   const { categoryLabel, accountName, fmt } = useApp();
@@ -188,9 +229,12 @@ function GroupCard<T extends Item>({ group: g, busy, category, review, alike, tr
     return [...n.values()].sort((a, b) => b.count - a.count).map((e) => e.note);
   }, [g]);
   const sameDay = useMemo(() => sameDayAmounts(g.items.filter((i) => !alike.has(i.draft._id)).map((i) => i.draft), transactions, claimed), [g, alike, transactions, claimed]);
-  const cats = new Set(ready.map((i) => categoryLabel(i.ready!.fields)));
-  const anyFilled = ready.some((i) => i.ready!.filled.includes("category"));
-  const catText = category ? categoryLabel(category) : cats.size === 1 ? [...cats][0] : `${cats.size} categories`;
+  const resolved = new Map(ready.map((i) => [i.draft._id as string, resolve(i)]));
+  const cats = new Set([...resolved.values()].map((r) => categoryLabel(r)));
+  const methods = new Set([...resolved.values()].map((r) => r.accountId as string));
+  const toFile = ready.filter((i) => unfiled(resolved.get(i.draft._id)!));
+  const catText = cats.size === 1 ? [...cats][0] : `${cats.size} categories`;
+  const methodText = methods.size === 1 ? accountName([...methods][0]) : `${methods.size} methods`;
   const notReady = g.items.filter((i) => !i.ready && !alike.has(i.draft._id)).length;
   // the look-alikes first, so the entries they may be are what an opened group shows
   const listed = [...twins, ...g.items.filter((i) => !alike.has(i.draft._id))].slice(0, SHOWN_ENTRIES);
@@ -234,13 +278,27 @@ function GroupCard<T extends Item>({ group: g, busy, category, review, alike, tr
         <div className="mx-3 mt-2 max-h-64 divide-y overflow-y-auto rounded-md border">
           {listed.map((i) => {
             const t = alike.get(i.draft._id);
-            return (
+            const r = resolved.get(i.draft._id);
+            const head = (
+              <div className="flex items-center gap-3">
+                <span className="w-20 shrink-0 text-muted-foreground">{dateLabel(i.draft.proposal.date, { year: true })}</span>
+                <span className="min-w-0 flex-1 truncate">{i.draft.proposal.note}{i.draft.summary ? <span className="text-muted-foreground"> · {i.draft.summary}</span> : null}</span>
+                <EntryMoney type={i.draft.proposal.type} amount={i.draft.proposal.amount} />
+              </div>
+            );
+            // what it imports with, tap to change: only for the ones Import takes
+            return r ? (
+              <button key={i.draft._id} type="button" className="block w-full px-2 py-1.5 text-left text-xs hover:bg-accent/40" onClick={() => onEdit(i)}>
+                {head}
+                <span className="mt-0.5 flex items-center gap-1 pl-[5.75rem] text-muted-foreground">
+                  {r.category === "ai" || r.method === "ai" ? <Sparkles className="size-3 shrink-0" aria-label="AI’s pick" /> : r.category === "history" || r.method === "history" ? <History className="size-3 shrink-0" aria-label="Like your saved entries" /> : null}
+                  <span className={cn("min-w-0 truncate", unfiled(r) && "text-amber-700 dark:text-amber-400")}>{r.categoryId ? `${categoryLabel(r)} · ` : ""}{accountName(r.accountId)}</span>
+                  <ChevronRight className="ml-auto size-3.5 shrink-0" />
+                </span>
+              </button>
+            ) : (
               <div key={i.draft._id} className="px-2 py-1.5 text-xs">
-                <div className="flex items-center gap-3">
-                  <span className="w-20 shrink-0 text-muted-foreground">{dateLabel(i.draft.proposal.date, { year: true })}</span>
-                  <span className="min-w-0 flex-1 truncate">{i.draft.proposal.note}{i.draft.summary ? <span className="text-muted-foreground"> · {i.draft.summary}</span> : null}</span>
-                  <EntryMoney type={i.draft.proposal.type} amount={i.draft.proposal.amount} />
-                </div>
+                {head}
                 {t ? <div className="mt-0.5 truncate pl-[5.75rem] text-amber-700 dark:text-amber-400">You saved {dateLabel(t.date, { year: true })}: {t.note || categoryLabel(t)} · {fmt(Math.abs(t.amount))} · {accountName(t.accountId)}</div> : null}
               </div>
             );
@@ -249,12 +307,22 @@ function GroupCard<T extends Item>({ group: g, busy, category, review, alike, tr
         </div>
       ) : null}
       {g.type !== "transfer" && ready.length ? (
-        <div className="flex items-center gap-2 px-3 pt-2 text-xs">
-          <span className="text-muted-foreground">Imports as</span>
-          <span className={cn("min-w-0 truncate", !category && anyFilled && "text-amber-700 dark:text-amber-400")}>{catText}</span>
-          {category?.ai ? <span className="shrink-0 text-muted-foreground">· AI’s pick</span> : null}
-          <Button variant="link" size="sm" className="h-auto p-0 text-xs" onClick={onPick}>Change</Button>
-        </div>
+        <>
+          <div className="flex items-center gap-2 px-3 pt-2 text-xs">
+            <span className="shrink-0 text-muted-foreground">Imports as</span>
+            <span className="min-w-0 truncate">{catText} · {methodText}</span>
+            {category?.ai && cats.size === 1 ? <span className="shrink-0 text-muted-foreground">· AI’s pick</span> : null}
+            <Button variant="link" size="sm" className="h-auto shrink-0 p-0 text-xs" onClick={onPick}>Change</Button>
+          </div>
+          {toFile.length ? (
+            <div className="flex items-center gap-2 px-3 pt-1 text-xs">
+              <span className={cn("min-w-0 flex-1", filing?.error ? "text-expense" : "text-amber-700 dark:text-amber-400")}>
+                {filing?.error ?? `${toFile.length === ready.length ? (toFile.length === 1 ? "It isn’t" : "None are") : `${toFile.length} aren’t`} filed by the mail or your saved entries, so ${toFile.length === 1 ? "it goes" : "they go"} under your defaults. ${open ? "Tap one to change it." : ""}`}
+              </span>
+              {canAi ? <Button size="sm" variant="outline" className="h-7 shrink-0 text-xs" disabled={busy || filing?.running} onClick={() => onPickAi(toFile)}><Sparkles className={cn("size-3.5", filing?.running && "animate-pulse")} />{filing?.running ? "Picking…" : `Pick with AI`}</Button> : null}
+            </div>
+          ) : null}
+        </>
       ) : null}
       {notReady ? <div className="px-3 pt-1 text-xs text-muted-foreground">{notReady} need opening in the list to fill in a method; Import skips them.</div> : null}
       <div className="flex gap-2 p-3 pt-2">
@@ -264,5 +332,35 @@ function GroupCard<T extends Item>({ group: g, busy, category, review, alike, tr
         {senders.size === 1 ? <Button size="sm" variant="ghost" className="text-muted-foreground" disabled={busy} aria-label="Not money mail from this sender" title="Not money mail from this sender" onClick={onMute}><BellOff className="size-4" /></Button> : null}
       </div>
     </div>
+  );
+}
+
+/** One entry's category and payment method, each with where it came from; tap one to change it. */
+function EntryFields<T extends Item>({ item, r, onClose, onChoose }: { item: T; r: Resolved; onClose: () => void; onChoose: (pick: "category" | "method") => void }) {
+  const { categoryLabel, accountName } = useApp();
+  const p = item.draft.proposal;
+  const why = (s: Source) => (s === "history" && r.like ? `Like your “${r.like.note}” on ${dateLabel(r.like.date, { year: true })}` : SOURCE[s]);
+  const row = (label: string, value: string, s: Source, pick: "category" | "method") => (
+    <button type="button" className="flex w-full items-center gap-3 rounded-md border px-3 py-2.5 text-left hover:bg-accent/40" onClick={() => onChoose(pick)}>
+      <span className="min-w-0 flex-1">
+        <span className="block text-xs text-muted-foreground">{label}</span>
+        <span className="block truncate font-medium">{value}</span>
+        <span className={cn("flex items-center gap-1 text-xs", s === "fallback" ? "text-amber-700 dark:text-amber-400" : "text-muted-foreground")}>
+          {s === "ai" ? <Sparkles className="size-3" /> : s === "history" ? <History className="size-3" /> : null}{why(s)}
+        </span>
+      </span>
+      <ChevronRight className="size-4 shrink-0 text-muted-foreground" />
+    </button>
+  );
+  return (
+    <BottomSheet open onOpenChange={(o) => !o && onClose()} title={p.note || "Entry"} description={`${dateLabel(p.date, { year: true })}${item.draft.summary ? ` · ${item.draft.summary}` : ""}`}
+      footer={<Button className="h-11 w-full" onClick={onClose}>Done</Button>}>
+      <div className="space-y-2 px-2">
+        <div className="flex justify-end"><EntryMoney type={p.type} amount={p.amount} /></div>
+        {p.type !== "transfer" ? row("Category", categoryLabel(r), r.category, "category") : null}
+        {row("Payment method", accountName(r.accountId), r.method, "method")}
+        <p className="px-1 text-xs text-muted-foreground">Only this entry changes. It imports with these when you import its group.</p>
+      </div>
+    </BottomSheet>
   );
 }
