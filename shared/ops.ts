@@ -115,6 +115,16 @@ export type TxFields = {
   feeAmount?: number;
   photoIds: Id<"_storage">[];
 };
+/**
+ * Every field an entry can be saved without, as unset. An edit sends the whole entry, but a field the
+ * user cleared is `undefined`, and that key does not survive the trip to the server: laid under the edit,
+ * this clears it there too. (Otherwise the server kept the old one: an entry moved from Family / Kid to
+ * Travel came back as Travel / Kid.) The type makes a new optional field get listed here.
+ */
+const TX_UNSET: Record<{ [K in keyof TxFields]-?: undefined extends TxFields[K] ? K : never }[keyof TxFields], undefined> = {
+  time: undefined, toAccountId: undefined, categoryId: undefined, subcategoryId: undefined, subAmount: undefined,
+  subCurrency: undefined, exchangeRate: undefined, description: undefined, feeAmount: undefined,
+};
 export type AccountFields = {
   name: string;
   kind: AccountKind;
@@ -1509,7 +1519,9 @@ const handlers: Handlers = {
     w.patch("accounts", id, {
       ...a,
       kind,
+      // named even when unset: a cleared field's key does not reach the server
       groupId: a.groupId,
+      description: a.description,
       name: a.name.trim(),
       billingAccountId: kind === "card" ? a.billingAccountId : undefined,
       settlementDay: kind === "card" ? a.settlementDay : undefined,
@@ -1786,7 +1798,7 @@ const handlers: Handlers = {
   "transactions.update": (w, { id, scope, ...input }) => {
     const existing = w.must("transactions", id);
     const t = validateTx(w, input, existing);
-    w.patch("transactions", id, { ...t });
+    w.patch("transactions", id, { ...TX_UNSET, ...t });
     if (scope === "future" && existing.repeatId) {
       const rep = w.get("repeats", existing.repeatId);
       // a new date moves the rest of the series with it: each later entry, and the schedule's next
