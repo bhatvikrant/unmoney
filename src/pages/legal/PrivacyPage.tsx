@@ -215,6 +215,15 @@ export default function PrivacyPage() {
             groups: nothing is imported, linked or dismissed until you do it.
           </p>
           <p className="mt-3">
+            In an opened Tidy group, “Pick with AI” (nothing is sent until you tap it) asks Claude for the category and
+            payment method of the entries the mail and your saved entries left on a fallback, up to 120 at a time. For each
+            it sends the date, amount, note, sender’s address and one-line summary, the bank, last four digits and channel
+            the mail named, and up to 3 entries from your ledger with a similar name (their date, amount, note, category and
+            payment method). With them go your category names, your payment methods’ names, kinds, banks and last four
+            digits, your main currency, and your 60 latest entries’ date, amount, note, category and payment method. The
+            picks only show on the entries until you import them.
+          </p>
+          <p className="mt-3">
             Anthropic processes this only to return the answer to UnMoney. Under Anthropic’s commercial terms, data sent
             through its API is not used to train its models, and it is deleted after a limited retention period. UnMoney checks
             every answer against your real categories and payment methods before it becomes a draft or fills in a form.

@@ -33,6 +33,7 @@ import {
 import { SPLIT_MONTHLY_CAP, splitRequest, validateBill, type BillRead } from "../shared/billSplit";
 import { REVIEW_MAX_DRAFTS, REVIEW_MAX_GROUPS, REVIEW_MONTHLY_CAP, buildReviewInput, reviewRequest, validateReview, type GroupReview } from "../shared/gmail/reviewAi";
 import { lookAlikes } from "../shared/gmail/lookAlike";
+import { FIELDS_MAX_ENTRIES, FIELDS_MONTHLY_CAP, buildFieldsInput, fieldsRequest, validateFields, type Fields } from "../shared/gmail/fieldsAi";
 import { laterMatches } from "../shared/gmail/dedup";
 
 type Usage = Doc<"aiUsage">;
@@ -496,6 +497,49 @@ export const reviewGmail = action({
     // back in the order asked, with nothing for the groups that were not sent
     const out: (GroupReview | null)[] = groups.map(() => null);
     prep.kept.forEach((i, j) => { out[i] = answers[j]; });
+    return out;
+  },
+});
+
+/**
+ * Ask Claude for the category and payment method of each of these waiting Gmail entries (Tidy, for
+ * the ones the mail and the person's history left on a fallback), from their own lists. At most
+ * FIELDS_MAX_ENTRIES a call and FIELDS_MONTHLY_CAP calls a month. Nothing is saved: the picks show
+ * on the entries until they import. One answer per id, in order; null where there is none.
+ */
+export const suggestGmailFields = action({
+  args: { ids: v.array(v.string()) },
+  handler: async (ctx, { ids }): Promise<(Fields | null)[]> => {
+    const userId = await getAuthUserId(ctx);
+    if (!userId) throw new ConvexError("Sign in first");
+    if (!ids.length || ids.length > FIELDS_MAX_ENTRIES) throw new ConvexError(`AI picks for up to ${FIELDS_MAX_ENTRIES} entries at a time`);
+    const data = await ctx.runQuery(internal.ai.prepareGmailReview, { userId });
+    if (!data.allowed) throw new ConvexError("AI suggestions aren't turned on for your account");
+    if (!process.env.ANTHROPIC_API_KEY) throw new ConvexError("AI suggestions aren't set up yet");
+    const byId = new Map(data.open.map((d) => [d._id as string, d]));
+    // only the ones still waiting, and not transfers (they have two methods and no category)
+    const kept = ids.flatMap((id, i) => { const d = byId.get(id); return d && d.proposal.type !== "transfer" ? [i] : []; });
+    if (!kept.length) return ids.map(() => null);
+    const input = buildFieldsInput({ drafts: kept.map((i) => byId.get(ids[i])!), transactions: data.transactions, categories: data.categories, accounts: data.accounts, decimals: data.settings?.decimals ?? 2, currency: data.settings?.mainCurrency ?? "INR" });
+    if (!(await ctx.runMutation(internal.usage.claimAi, { userId, feature: "fields", cap: FIELDS_MONTHLY_CAP }))) {
+      throw new ConvexError("AI has picked as many categories as it does in a month. It starts again next month.");
+    }
+    const client = new Anthropic({ timeout: 90_000, maxRetries: 1 });
+    let answers: (Fields | null)[];
+    try {
+      const res = await client.messages.create(fieldsRequest(input));
+      console.log("fields-ai", { userId, entries: input.entries.length, stop: res.stop_reason, input: res.usage.input_tokens, cacheRead: res.usage.cache_read_input_tokens, output: res.usage.output_tokens });
+      await recordSpend(ctx, userId, "fields", res, true);
+      if (res.stop_reason === "refusal" || res.stop_reason === "max_tokens") throw new Error(`stopped: ${res.stop_reason}`);
+      const text = res.content.find((b) => b.type === "text");
+      answers = validateFields(JSON.parse(text && text.type === "text" ? text.text : "{}").entries, input, data.categories);
+    } catch (e) {
+      console.error("fields-ai failed", e instanceof Error ? e.message : e);
+      await reportServerError("ai.suggestGmailFields", e, { userId, context: { entries: input.entries.length } });
+      throw new ConvexError("Couldn't get AI picks. You can still pick them yourself.");
+    }
+    const out: (Fields | null)[] = ids.map(() => null);
+    kept.forEach((i, j) => { out[i] = answers[j]; });
     return out;
   },
 });
