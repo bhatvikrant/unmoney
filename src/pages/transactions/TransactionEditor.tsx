@@ -955,10 +955,10 @@ function Editor({ initial, id, existing, draft, panel }: { initial: Form; id?: I
         </div>
       </div>
 
-      <AccountPicker open={sheet === "account"} onOpenChange={(o) => !o && setSheet(null)} onPick={(a) => { chosen.current.account = true; set("accountId", a); }} title={f.type === "transfer" ? "From" : "Payment method"} exclude={f.type === "transfer" ? f.toAccountId : undefined} />
-      <AccountPicker open={sheet === "to"} onOpenChange={(o) => !o && setSheet(null)} onPick={(a) => set("toAccountId", a)} title="To" exclude={f.accountId} />
+      <AccountPicker open={sheet === "account"} onOpenChange={(o) => !o && setSheet(null)} selected={f.accountId} onPick={(a) => { chosen.current.account = true; set("accountId", a); }} title={f.type === "transfer" ? "From" : "Payment method"} exclude={f.type === "transfer" ? f.toAccountId : undefined} />
+      <AccountPicker open={sheet === "to"} onOpenChange={(o) => !o && setSheet(null)} selected={f.toAccountId} onPick={(a) => set("toAccountId", a)} title="To" exclude={f.accountId} />
       {f.type !== "transfer" ? (
-        <CategoryPicker open={sheet === "category"} onOpenChange={(o) => !o && setSheet(null)} type={f.type} budgets={budgets.byCategory} onPick={(c, s) => { chosen.current.category = true; setF((p) => ({ ...p, categoryId: c, subcategoryId: s })); }} />
+        <CategoryPicker open={sheet === "category"} onOpenChange={(o) => !o && setSheet(null)} type={f.type} budgets={budgets.byCategory} selected={f} onPick={(c, s) => { chosen.current.category = true; setF((p) => ({ ...p, categoryId: c, subcategoryId: s })); }} />
       ) : null}
       {sheet === "keypad" ? (
         <AmountKeypad open onOpenChange={(o) => !o && setSheet(null)} initial={sub ? f.subAmount : f.amount} currencyLabel={sub ? sub.code : settings.mainCurrency} onDone={(v) => set(sub ? "subAmount" : "amount", v)} />
