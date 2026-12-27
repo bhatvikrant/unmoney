@@ -62,6 +62,16 @@ export function resolveFields(ready: Importable, o: { mine?: ImportFields; ai?: 
   return out;
 }
 
+/**
+ * The fields an entry is imported with: the mail's, with Tidy's pick for it on top (a category with
+ * its subcategory, or none, and a method). A transfer keeps the mail's: it has no category, and its
+ * accounts are both ends of it.
+ */
+export function withFields<F extends Importable["fields"]>(fields: F, pick?: ImportFields): F {
+  if (fields.type === "transfer" || !pick) return fields;
+  return { ...fields, ...(pick.categoryId ? { categoryId: pick.categoryId, subcategoryId: pick.subcategoryId } : {}), ...(pick.accountId ? { accountId: pick.accountId } : {}) };
+}
+
 type Draft = Pick<Doc<"drafts">, "_id" | "from" | "proposal" | "summary">;
 type Tx = Pick<Doc<"transactions">, "_id" | "type" | "amount" | "date" | "note" | "categoryId" | "subcategoryId" | "accountId">;
 type Cat = Pick<Doc<"categories">, "_id" | "name" | "type" | "parentId" | "order" | "archivedAt" | "deletedAt">;

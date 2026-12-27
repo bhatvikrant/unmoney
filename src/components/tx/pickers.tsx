@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { useLeaveTo } from "@/lib/nav";
-import { Pencil, Eye, EyeOff, Search, X, ArrowDownAZ, ArrowDownZA } from "lucide-react";
+import { Check, Pencil, Eye, EyeOff, Search, X, ArrowDownAZ, ArrowDownZA } from "lucide-react";
 import type { Id } from "../../../convex/_generated/dataModel";
 import { useApp } from "@/lib/app";
 import { BottomSheet } from "@/components/shell/BottomSheet";
@@ -10,8 +10,14 @@ import { Input } from "@/components/ui/input";
 import { useOverText, useShortMoney } from "@/lib/budgetText";
 import { MethodLogo } from "@/components/BankLogo";
 
-export function AccountPicker({ open, onOpenChange, onPick, title = "Payment method", exclude }: {
+/** The tile of what is picked now: outlined, with a tick. */
+const current = "border-primary bg-accent/40";
+const Tick = () => <Check className="ml-auto size-3.5 shrink-0 text-primary" aria-hidden />;
+
+export function AccountPicker({ open, onOpenChange, onPick, title = "Payment method", exclude, selected }: {
   open: boolean; onOpenChange: (o: boolean) => void; onPick: (id: Id<"accounts">) => void; title?: string; exclude?: string;
+  /** The method picked now, ticked. */
+  selected?: string;
 }) {
   const { accountGroups } = useApp();
   const [showHidden, setShowHidden] = useState(false);
@@ -32,8 +38,8 @@ export function AccountPicker({ open, onOpenChange, onPick, title = "Payment met
             <div className="px-2 text-xs text-muted-foreground py-1">{g.name}</div>
             <div className="grid grid-cols-3 gap-1.5">
               {g.accounts.map((a) => (
-                <button key={a._id} type="button" onClick={() => { onPick(a._id); onOpenChange(false); }} className="flex min-w-0 items-center gap-1.5 rounded-md border px-2 py-2 text-sm text-left hover:bg-accent active:bg-accent pointer-coarse:min-h-11">
-                  <MethodLogo account={a} /><span className="truncate">{a.name}</span>
+                <button key={a._id} type="button" aria-current={a._id === selected || undefined} onClick={() => { onPick(a._id); onOpenChange(false); }} className={cn("flex min-w-0 items-center gap-1.5 rounded-md border px-2 py-2 text-sm text-left hover:bg-accent active:bg-accent pointer-coarse:min-h-11", a._id === selected && current)}>
+                  <MethodLogo account={a} /><span className="truncate">{a.name}</span>{a._id === selected ? <Tick /> : null}
                 </button>
               ))}
             </div>
@@ -42,7 +48,7 @@ export function AccountPicker({ open, onOpenChange, onPick, title = "Payment met
       ) : (
         <div className="grid grid-cols-3 gap-1.5">
           {flat.map((a) => (
-            <button key={a._id} type="button" onClick={() => { onPick(a._id); onOpenChange(false); }} className="flex min-w-0 items-center gap-1.5 rounded-md border px-2 py-2 text-sm text-left hover:bg-accent active:bg-accent pointer-coarse:min-h-11"><MethodLogo account={a} /><span className="truncate">{a.name}</span></button>
+            <button key={a._id} type="button" aria-current={a._id === selected || undefined} onClick={() => { onPick(a._id); onOpenChange(false); }} className={cn("flex min-w-0 items-center gap-1.5 rounded-md border px-2 py-2 text-sm text-left hover:bg-accent active:bg-accent pointer-coarse:min-h-11", a._id === selected && current)}><MethodLogo account={a} /><span className="truncate">{a.name}</span>{a._id === selected ? <Tick /> : null}</button>
           ))}
         </div>
       )}
@@ -51,10 +57,12 @@ export function AccountPicker({ open, onOpenChange, onPick, title = "Payment met
   );
 }
 
-export function CategoryPicker({ open, onOpenChange, type, onPick, budgets }: {
+export function CategoryPicker({ open, onOpenChange, type, onPick, budgets, selected }: {
   open: boolean; onOpenChange: (o: boolean) => void; type: "income" | "expense"; onPick: (categoryId: Id<"categories">, subcategoryId?: Id<"categories">) => void;
   /** Each main category's budget in the entry's period, to show what it has left under its name. */
   budgets?: Map<string, { limit: number; spent: number }>;
+  /** The category picked now: its tile, and its subcategory's (or "no subcategory") inside it, are ticked. */
+  selected?: { categoryId?: string; subcategoryId?: string };
 }) {
   const { categories, settings } = useApp();
   const short = useShortMoney();
@@ -87,13 +95,15 @@ export function CategoryPicker({ open, onOpenChange, type, onPick, budgets }: {
   const nameOf = (id: Id<"categories">) => categories.find((c) => c._id === id)?.name;
   const tile = "rounded-md border px-2 py-2 text-sm text-left truncate hover:bg-accent active:bg-accent pointer-coarse:min-h-11";
   const shownSubs = q ? subs.filter((s) => matches(s.name)) : subs;
+  const on = (id: string) => id === selected?.categoryId;
+  const onSub = (id?: string) => !!selected?.categoryId && selected.subcategoryId === id;
   // a main category's tile: its name (with › when it opens subcategories) and, with a budget, what is left of it
   const mainTile = (c: (typeof mains)[number]) => {
     const b = budgets?.get(c._id);
     const left = b ? b.limit - b.spent : 0;
     return (
-      <button key={c._id} type="button" onClick={() => pickMain(c._id)} className={tile}>
-        <span className="flex gap-1"><span className="flex-1 truncate">{c.name}</span>{hasSubs(c._id) ? <span className="text-muted-foreground">›</span> : null}</span>
+      <button key={c._id} type="button" aria-current={on(c._id) || undefined} onClick={() => pickMain(c._id)} className={cn(tile, on(c._id) && current)}>
+        <span className="flex items-center gap-1"><span className="flex-1 truncate">{c.name}</span>{on(c._id) ? <Tick /> : null}{hasSubs(c._id) ? <span className="text-muted-foreground">›</span> : null}</span>
         {b ? <span className={cn("block truncate text-[11px] leading-tight tabular", left < 0 ? "text-expense" : "text-budget-left")}>{left < 0 ? overText(b) : `${short(left)} left`}</span> : null}
       </button>
     );
@@ -120,17 +130,17 @@ export function CategoryPicker({ open, onOpenChange, type, onPick, budgets }: {
       </div>
       {main ? (
         <div className="grid grid-cols-3 gap-1.5">
-          {!q ? <button type="button" onClick={() => { onPick(main); close(); }} className={cn(tile, "text-muted-foreground")}>(no subcategory)</button> : null}
+          {!q ? <button type="button" aria-current={(on(main) && onSub(undefined)) || undefined} onClick={() => { onPick(main); close(); }} className={cn(tile, "flex items-center text-muted-foreground", on(main) && onSub(undefined) && current)}><span className="truncate">(no subcategory)</span>{on(main) && onSub(undefined) ? <Tick /> : null}</button> : null}
           {shownSubs.map((s) => (
-            <button key={s._id} type="button" onClick={() => { onPick(main, s._id); close(); }} className={tile}>{s.name}</button>
+            <button key={s._id} type="button" aria-current={onSub(s._id) || undefined} onClick={() => { onPick(main, s._id); close(); }} className={cn(tile, "flex items-center", onSub(s._id) && current)}><span className="truncate">{s.name}</span>{onSub(s._id) ? <Tick /> : null}</button>
           ))}
         </div>
       ) : q ? (
         <div className="grid grid-cols-3 gap-1.5">
           {results.map((c) => c.parentId ? (
-            <button key={c._id} type="button" onClick={() => { onPick(c.parentId!, c._id); close(); }} className={tile} title={`${nameOf(c.parentId)} › ${c.name}`}>
+            <button key={c._id} type="button" aria-current={onSub(c._id) || undefined} onClick={() => { onPick(c.parentId!, c._id); close(); }} className={cn(tile, onSub(c._id) && current)} title={`${nameOf(c.parentId)} › ${c.name}`}>
               <span className="block truncate text-[11px] leading-tight text-muted-foreground">{nameOf(c.parentId)} ›</span>
-              <span className="block truncate">{c.name}</span>
+              <span className="flex items-center gap-1"><span className="truncate">{c.name}</span>{onSub(c._id) ? <Tick /> : null}</span>
             </button>
           ) : mainTile(c))}
         </div>

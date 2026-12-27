@@ -12,12 +12,13 @@
  *
  * Each entry imports with its own category and payment method (shared/gmail/fieldsAi.ts): what the
  * mail said, else what the person's saved entries under that name say, else, after "Pick with AI",
- * the AI's pick. Tapping an entry in an opened group changes just those two.
+ * the AI's pick. Tapping an entry in an opened group shows all of it: the mail, the entry it may be,
+ * and the two it imports with, each of which can be changed for just that entry.
  */
 import { useEffect, useMemo, useState } from "react";
-import { useAction } from "convex/react";
+import { useAction, useQuery } from "convex/react";
 import { ConvexError } from "convex/values";
-import { BellOff, Check, ChevronDown, ChevronRight, History, Sparkles } from "lucide-react";
+import { BellOff, Check, ChevronDown, ExternalLink, History, Sparkles } from "lucide-react";
 import { api } from "../../../convex/_generated/api";
 import type { Doc, Id } from "../../../convex/_generated/dataModel";
 import { merchantName, tidyGroups, type TidyGroup } from "../../../shared/gmail/tidy";
@@ -36,8 +37,10 @@ import { EntryMoney } from "@/components/shell/Money";
 import { Button } from "@/components/ui/button";
 import { AccountPicker, CategoryPicker } from "@/components/tx/pickers";
 import { cn } from "@/lib/utils";
+import { gmailUrl } from "@/lib/gmail";
 
 type Item = { draft: Doc<"drafts">; ready: Importable | null };
+type Field = "category" | "method";
 /** A category and payment method for a whole group, either or both; `ai`: AI suggested the category and the user hasn't changed it. */
 export type Category = { categoryId?: Id<"categories">; subcategoryId?: Id<"categories">; accountId?: Id<"accounts">; ai?: boolean };
 
@@ -72,7 +75,8 @@ export function TidySheet<T extends Item>({ items, alike, taken, transactions, o
   const [drawn, setDrawn] = useState(FIRST_GROUPS);
   // a category or method picked for a group, by group key, until it is imported
   const [picked, setPicked] = useState<Record<string, Category>>({});
-  const [picking, setPicking] = useState<{ group: TidyGroup<T>; pick: "category" | "method" } | null>(null);
+  // `selected`: what the whole group imports with now, when it is one, for the picker to tick
+  const [picking, setPicking] = useState<{ group: TidyGroup<T>; pick: Field; selected?: ImportFields } | null>(null);
   const clubbed = groups.reduce((n, g) => n + g.items.length, 0);
   const claimed = useMemo(() => new Set([...taken, ...[...alike.values()].map((t) => t._id as string)]), [alike, taken]);
 
@@ -122,7 +126,9 @@ export function TidySheet<T extends Item>({ items, alike, taken, transactions, o
   const tried = (i: T) => i.draft._id in aiFields;
   // what the person picked for one entry, by draft id
   const [mine, setMine] = useState<Record<string, ImportFields>>({});
-  const [editing, setEditing] = useState<{ item: T; pick?: "category" | "method" } | null>(null);
+  const [editing, setEditing] = useState<{ item: T; pick: Field } | null>(null);
+  // the connected mailbox, so "Open in Gmail" opens there
+  const email = useQuery(api.gmail.status)?.email;
   const resolve = (i: T): Resolved => resolveFields(i.ready!, { mine: mine[i.draft._id], ai: aiFields[i.draft._id] ?? undefined, history: history.get(i.draft._id), group: picked[groupOf.get(i.draft._id) ?? ""] });
   const suggestFields = useAction(api.ai.suggestGmailFields);
   // a run of picks, by group key, or "all" for every group at once
@@ -218,8 +224,8 @@ export function TidySheet<T extends Item>({ items, alike, taken, transactions, o
         <div className="space-y-2 px-2">
           {shown.slice(0, drawn).map((g) => (
             <GroupCard key={g.key} group={g} busy={busy} category={picked[g.key]} review={reviews[g.key]} alike={alike} transactions={transactions} claimed={claimed}
-              resolve={resolve} filing={allRun?.running ? { running: true } : filing[g.key]} canAi={!!user?.ai} tried={tried} onPickAi={(list) => void pickWithAi(g.key, list)} onEdit={(item) => setEditing({ item })}
-              onPick={(pick) => setPicking({ group: g, pick })} onImport={(list) => onImport(list, resolve)} onDismiss={() => onDismiss(g.items)}
+              resolve={resolve} filing={allRun?.running ? { running: true } : filing[g.key]} canAi={!!user?.ai} tried={tried} onPickAi={(list) => void pickWithAi(g.key, list)} onEdit={(item, pick) => setEditing({ item, pick })}
+              email={email} onPick={(pick, selected) => setPicking({ group: g, pick, selected })} onImport={(list) => onImport(list, resolve)} onDismiss={() => onDismiss(g.items)}
               onMute={() => onMute(g.items[0].draft)} onLink={onLink} />
           ))}
           {shown.length > drawn ? <Button variant="ghost" className="w-full" onClick={() => setDrawn((n) => n + FIRST_GROUPS)}>Show {Math.min(FIRST_GROUPS, shown.length - drawn)} more groups</Button> : null}
@@ -233,37 +239,39 @@ export function TidySheet<T extends Item>({ items, alike, taken, transactions, o
         </div>
       )}
       {picking?.pick === "category" && picking.group.type !== "transfer" ? (
-        <CategoryPicker open onOpenChange={(o) => !o && setPicking(null)} type={picking.group.type}
+        <CategoryPicker open onOpenChange={(o) => !o && setPicking(null)} type={picking.group.type} selected={picking.selected}
           onPick={(categoryId, subcategoryId) => { const key = picking.group.key; setPicked((p) => ({ ...p, [key]: { ...p[key], categoryId, subcategoryId, ai: undefined } })); setPicking(null); }} />
       ) : null}
       {picking?.pick === "method" ? (
-        <AccountPicker open onOpenChange={(o) => !o && setPicking(null)}
+        <AccountPicker open onOpenChange={(o) => !o && setPicking(null)} selected={picking.selected?.accountId}
           onPick={(accountId) => { const key = picking.group.key; setPicked((p) => ({ ...p, [key]: { ...p[key], accountId } })); setPicking(null); }} />
       ) : null}
-      {editing ? (
-        <EntryFields item={editing.item} r={resolve(editing.item)} onClose={() => setEditing(null)} onChoose={(pick) => setEditing({ ...editing, pick })} />
-      ) : null}
+      {/* one entry's own pick, over the group's: the same pickers, the same path to Import (resolveFields' `mine`) */}
       {editing?.pick === "category" && editing.item.draft.proposal.type !== "transfer" ? (
-        <CategoryPicker open onOpenChange={(o) => !o && setEditing({ item: editing.item })} type={editing.item.draft.proposal.type}
-          onPick={(categoryId, subcategoryId) => { const id = editing.item.draft._id; setMine((m) => ({ ...m, [id]: { ...m[id], categoryId, subcategoryId } })); setEditing({ item: editing.item }); }} />
+        <CategoryPicker open onOpenChange={(o) => !o && setEditing(null)} type={editing.item.draft.proposal.type} selected={resolve(editing.item)}
+          onPick={(categoryId, subcategoryId) => { const id = editing.item.draft._id; setMine((m) => ({ ...m, [id]: { ...m[id], categoryId, subcategoryId } })); setEditing(null); }} />
       ) : null}
-      {editing?.pick === "method" ? (
-        <AccountPicker open onOpenChange={(o) => !o && setEditing({ item: editing.item })}
-          onPick={(accountId) => { const id = editing.item.draft._id; setMine((m) => ({ ...m, [id]: { ...m[id], accountId } })); setEditing({ item: editing.item }); }} />
+      {editing?.pick === "method" && editing.item.draft.proposal.type !== "transfer" ? (
+        <AccountPicker open onOpenChange={(o) => !o && setEditing(null)} selected={resolve(editing.item).accountId}
+          onPick={(accountId) => { const id = editing.item.draft._id; setMine((m) => ({ ...m, [id]: { ...m[id], accountId } })); setEditing(null); }} />
       ) : null}
     </BottomSheet>
   );
 }
 
-function GroupCard<T extends Item>({ group: g, busy, category, review, alike, transactions, claimed, resolve, filing, canAi, tried, onPickAi, onEdit, onPick, onImport, onDismiss, onMute, onLink }: {
+function GroupCard<T extends Item>({ group: g, busy, category, review, alike, transactions, claimed, resolve, filing, canAi, tried, email, onPickAi, onEdit, onPick, onImport, onDismiss, onMute, onLink }: {
   group: TidyGroup<T>; busy: boolean; category?: Category; review?: GroupReview; alike: Map<string, Doc<"transactions">>;
   transactions: Doc<"transactions">[]; claimed: ReadonlySet<string>;
-  resolve: (i: T) => Resolved; filing?: { running?: boolean; error?: string }; canAi: boolean; tried: (i: T) => boolean; onPickAi: (list: T[]) => void; onEdit: (i: T) => void;
-  /** Change the category or the payment method every entry in the group imports with. */
-  onPick: (pick: "category" | "method") => void; onImport: (list: T[]) => void; onDismiss: () => void; onMute: () => void; onLink: (list: T[]) => void;
+  resolve: (i: T) => Resolved; filing?: { running?: boolean; error?: string }; canAi: boolean; tried: (i: T) => boolean; email?: string | null; onPickAi: (list: T[]) => void;
+  /** Change one entry's category or payment method. */
+  onEdit: (i: T, pick: Field) => void;
+  /** Change the category or the payment method every entry in the group imports with; `selected`: what they all import with now, when it is one. */
+  onPick: (pick: Field, selected?: ImportFields) => void; onImport: (list: T[]) => void; onDismiss: () => void; onMute: () => void; onLink: (list: T[]) => void;
 }) {
   const { categoryLabel, accountName, fmt } = useApp();
   const [open, setOpen] = useState(false);
+  // the entry opened to show all of it
+  const [shownRow, setShownRow] = useState<string | null>(null);
   const twins = g.items.filter((i) => alike.has(i.draft._id));
   // a look-alike is never imported from here: link it, or import it from the list if it really is new
   const ready = g.items.filter((i) => i.ready && !alike.has(i.draft._id));
@@ -325,31 +333,32 @@ function GroupCard<T extends Item>({ group: g, busy, category, review, alike, tr
         <div className="px-3 pt-1.5 text-xs text-muted-foreground">{sameDay.count} have an entry of the same amount the same day{sameDay.note ? `, like “${sameDay.note}”` : ""}. Check they aren’t the same.</div>
       ) : null}
       {open ? (
-        <div className="mx-3 mt-2 max-h-64 divide-y overflow-y-auto rounded-md border">
+        <div className="mx-3 mt-2 max-h-96 divide-y overflow-y-auto rounded-md border">
           {listed.map((i) => {
             const t = alike.get(i.draft._id);
             const r = resolved.get(i.draft._id);
-            const head = (
-              <div className="flex items-center gap-3">
-                <span className="w-20 shrink-0 text-muted-foreground">{dateLabel(i.draft.proposal.date, { year: true })}</span>
-                <span className="min-w-0 flex-1 truncate">{i.draft.proposal.note}{i.draft.summary ? <span className="text-muted-foreground"> · {i.draft.summary}</span> : null}</span>
-                <EntryMoney type={i.draft.proposal.type} amount={i.draft.proposal.amount} />
-              </div>
-            );
-            // what it imports with, tap to change: only for the ones Import takes
-            return r ? (
-              <button key={i.draft._id} type="button" className="block w-full px-2 py-1.5 text-left text-xs hover:bg-accent/40" onClick={() => onEdit(i)}>
-                {head}
-                <span className="mt-0.5 flex items-center gap-1 pl-[5.75rem] text-muted-foreground">
-                  {r.category === "ai" || r.method === "ai" ? <Sparkles className="size-3 shrink-0" aria-label="AI’s pick" /> : r.category === "history" || r.method === "history" ? <History className="size-3 shrink-0" aria-label="Like your saved entries" /> : null}
-                  <span className={cn("min-w-0 truncate", unfiled(r) && "text-amber-700 dark:text-amber-400")}>{r.categoryId ? `${categoryLabel(r)} · ` : ""}{accountName(r.accountId)}</span>
-                  <ChevronRight className="ml-auto size-3.5 shrink-0" />
-                </span>
-              </button>
-            ) : (
-              <div key={i.draft._id} className="px-2 py-1.5 text-xs">
-                {head}
-                {t ? <div className="mt-0.5 truncate pl-[5.75rem] text-amber-700 dark:text-amber-400">You saved {dateLabel(t.date, { year: true })}: {t.note || categoryLabel(t)} · {fmt(Math.abs(t.amount))} · {accountName(t.accountId)}</div> : null}
+            const shown = shownRow === i.draft._id;
+            const saved = t ? `You saved ${dateLabel(t.date, { year: true })}: ${t.note ? `${t.note} · ` : ""}${categoryLabel(t)} · ${fmt(Math.abs(t.amount))} · ${accountName(t.accountId)}` : "";
+            const fields = r ? `${r.categoryId ? `${categoryLabel(r)} · ` : ""}${accountName(r.accountId)}` : "";
+            const what = `${i.draft.proposal.note}${i.draft.summary ? ` · ${i.draft.summary}` : ""}`;
+            return (
+              <div key={i.draft._id} className={cn(shown && "bg-accent/20")}>
+                {/* a tap opens it (touch has no hover); the title gives the whole line on hover */}
+                <button type="button" aria-expanded={shown} title={shown ? undefined : [what, saved || fields].filter(Boolean).join("\n")} className="block w-full px-2 py-1.5 text-left text-xs hover:bg-accent/40" onClick={() => setShownRow(shown ? null : i.draft._id)}>
+                  <div className="flex items-center gap-3">
+                    <span className="w-20 shrink-0 text-muted-foreground">{dateLabel(i.draft.proposal.date, { year: true })}</span>
+                    <span className={cn("min-w-0 flex-1", shown ? "break-words" : "truncate")}>{i.draft.proposal.note}{i.draft.summary && !shown ? <span className="text-muted-foreground"> · {i.draft.summary}</span> : null}</span>
+                    <EntryMoney type={i.draft.proposal.type} amount={i.draft.proposal.amount} />
+                  </div>
+                  {shown ? null : t ? <div className="mt-0.5 truncate pl-[5.75rem] text-amber-700 dark:text-amber-400">{saved}</div> : r ? (
+                    <span className="mt-0.5 flex items-center gap-1 pl-[5.75rem] text-muted-foreground">
+                      {r.category === "ai" || r.method === "ai" ? <Sparkles className="size-3 shrink-0" aria-label="AI’s pick" /> : r.category === "history" || r.method === "history" ? <History className="size-3 shrink-0" aria-label="Like your saved entries" /> : null}
+                      <span className={cn("min-w-0 truncate", unfiled(r) && "text-amber-700 dark:text-amber-400")}>{fields}</span>
+                      <ChevronDown className="ml-auto size-3.5 shrink-0" />
+                    </span>
+                  ) : null}
+                </button>
+                {shown ? <EntryDetails item={i} saved={t ? saved : undefined} r={r} email={email} onChoose={(pick) => onEdit(i, pick)} /> : null}
               </div>
             );
           })}
@@ -362,9 +371,9 @@ function GroupCard<T extends Item>({ group: g, busy, category, review, alike, tr
             <span className="shrink-0 text-muted-foreground">Imports as</span>
             {/* each half changes for the whole group: the category, or the payment method */}
             <span className="flex min-w-0 items-center gap-1">
-              <Button variant="link" size="sm" className="h-auto min-w-0 shrink p-0 text-xs" aria-label={`Category: ${catText}. Change it for the group`} onClick={() => onPick("category")}><span className="truncate">{catText}</span></Button>
+              <Button variant="link" size="sm" className="h-auto min-w-0 shrink p-0 text-xs" aria-label={`Category: ${catText}. Change it for the group`} onClick={() => onPick("category", cats.size === 1 ? [...resolved.values()][0] : undefined)}><span className="truncate">{catText}</span></Button>
               <span className="text-muted-foreground">·</span>
-              <Button variant="link" size="sm" className="h-auto min-w-0 shrink p-0 text-xs" aria-label={`Payment method: ${methodText}. Change it for the group`} onClick={() => onPick("method")}><span className="truncate">{methodText}</span></Button>
+              <Button variant="link" size="sm" className="h-auto min-w-0 shrink p-0 text-xs" aria-label={`Payment method: ${methodText}. Change it for the group`} onClick={() => onPick("method", methods.size === 1 ? { accountId: [...resolved.values()][0].accountId } : undefined)}><span className="truncate">{methodText}</span></Button>
             </span>
             {category?.ai && cats.size === 1 ? <span className="shrink-0 text-muted-foreground">· AI’s pick</span> : null}
           </div>
@@ -389,32 +398,52 @@ function GroupCard<T extends Item>({ group: g, busy, category, review, alike, tr
   );
 }
 
-/** One entry's category and payment method, each with where it came from; tap one to change it. */
-function EntryFields<T extends Item>({ item, r, onClose, onChoose }: { item: T; r: Resolved; onClose: () => void; onChoose: (pick: "category" | "method") => void }) {
+/**
+ * All of one entry, under its row: the mail it came from, the entry the user saved that it may be,
+ * and the category and payment method it imports with, each with where it came from and a way to
+ * change it for just this entry.
+ */
+function EntryDetails<T extends Item>({ item, saved, r, email, onChoose }: { item: T; saved?: string; r?: Resolved; email?: string | null; onChoose: (pick: Field) => void }) {
   const { categoryLabel, accountName } = useApp();
-  const p = item.draft.proposal;
-  const why = (s: Source) => (s === "history" && r.like ? `Like your “${r.like.note}” on ${dateLabel(r.like.date, { year: true })}` : SOURCE[s]);
-  const row = (label: string, value: string, s: Source, pick: "category" | "method") => (
-    <button type="button" className="flex w-full items-center gap-3 rounded-md border px-3 py-2.5 text-left hover:bg-accent/40" onClick={() => onChoose(pick)}>
+  const d = item.draft;
+  const p = d.proposal;
+  const who = d.from.replace(/<[^>]*>/, "").replace(/"/g, "").trim() || senderAddress(d.from);
+  const when = new Date(d.receivedAt).toLocaleString(undefined, { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
+  const why = (s: Source) => (s === "history" && r?.like ? `Like your “${r.like.note}” on ${dateLabel(r.like.date, { year: true })}` : SOURCE[s]);
+  // a transfer imports with the mail's accounts: Import takes no pick for it (shared/gmail/fieldsAi.ts withFields)
+  const row = (label: string, value: string, s: Source, pick: Field) => (
+    <div className="flex items-center gap-2">
       <span className="min-w-0 flex-1">
-        <span className="block text-xs text-muted-foreground">{label}</span>
-        <span className="block truncate font-medium">{value}</span>
-        <span className={cn("flex items-center gap-1 text-xs", s === "fallback" ? "text-amber-700 dark:text-amber-400" : "text-muted-foreground")}>
-          {s === "ai" ? <Sparkles className="size-3" /> : s === "history" ? <History className="size-3" /> : null}{why(s)}
+        <span className="text-muted-foreground">{label}</span> <span className="font-medium">{value}</span>
+        <span className={cn("flex items-center gap-1", s === "fallback" ? "text-amber-700 dark:text-amber-400" : "text-muted-foreground")}>
+          {s === "ai" ? <Sparkles className="size-3 shrink-0" /> : s === "history" ? <History className="size-3 shrink-0" /> : null}{why(s)}
         </span>
       </span>
-      <ChevronRight className="size-4 shrink-0 text-muted-foreground" />
-    </button>
+      {p.type !== "transfer" ? <Button size="sm" variant="outline" className="h-7 shrink-0 text-xs" aria-label={`Change the ${label.toLowerCase()} for this entry`} onClick={() => onChoose(pick)}>Change</Button> : null}
+    </div>
   );
   return (
-    <BottomSheet open onOpenChange={(o) => !o && onClose()} title={p.note || "Entry"} description={`${dateLabel(p.date, { year: true })}${item.draft.summary ? ` · ${item.draft.summary}` : ""}`}
-      footer={<Button className="h-11 w-full" onClick={onClose}>Done</Button>}>
-      <div className="space-y-2 px-2">
-        <div className="flex justify-end"><EntryMoney type={p.type} amount={p.amount} /></div>
-        {p.type !== "transfer" ? row("Category", categoryLabel(r), r.category, "category") : null}
-        {row("Payment method", accountName(r.accountId), r.method, "method")}
-        <p className="px-1 text-xs text-muted-foreground">Only this entry changes. It imports with these when you import its group.</p>
+    <div className="space-y-2 px-2 pb-2 text-xs">
+      <div className="space-y-0.5 rounded-md border bg-muted/40 px-2.5 py-1.5 break-words">
+        <div>From <span className="font-medium">{who}</span><span className="text-muted-foreground"> · {when}</span></div>
+        {d.subject ? <div className="text-muted-foreground">{d.subject}</div> : null}
+        {d.summary ? <div>{d.summary}</div> : null}
+        {p.description ? <div className="text-muted-foreground">{p.description}</div> : null}
+        <a href={gmailUrl(d.messageId, email)} target="_blank" rel="noopener" className="inline-flex items-center gap-1 underline-offset-4 hover:underline">Open in Gmail <ExternalLink className="size-3" /></a>
       </div>
-    </BottomSheet>
+      {saved ? (
+        <div className="rounded-md border border-amber-500/40 bg-amber-500/10 px-2.5 py-1.5 break-words text-amber-700 dark:text-amber-400">
+          {saved}. Import leaves this one out: link it with the group’s Link, or import it from the list if it’s new.
+        </div>
+      ) : r ? (
+        <>
+          {p.type !== "transfer" ? row("Category", categoryLabel(r), r.category, "category") : null}
+          {row(p.type === "transfer" ? "From" : "Payment method", accountName(r.accountId), r.method, "method")}
+          {p.type !== "transfer" ? <p className="text-muted-foreground">A change here is only for this entry, over the group’s pick.</p> : null}
+        </>
+      ) : (
+        <p className="text-muted-foreground">It needs opening in the list to fill in a method, so Import skips it.</p>
+      )}
+    </div>
   );
 }

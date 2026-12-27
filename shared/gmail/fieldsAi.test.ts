@@ -91,4 +91,18 @@ test("an entry's own pick wins, then the group's; a field the mail filled is kep
   expect(resolveFields(ready([]), { mine: { accountId: a("cash") }, group: { categoryId: c("rent"), accountId: a("hdfc") } })).toMatchObject({ categoryId: "rent", accountId: "cash", method: "you" });
   // still unfiled
   expect(resolveFields(ready(["category", "method"]), {})).toMatchObject({ category: "fallback", method: "fallback" });
+  // one entry's pick for both over the group's both, history and AI
+  expect(resolveFields(ready(["category", "method"]), { mine: { categoryId: c("gift"), accountId: a("cash") }, group: { categoryId: c("rent"), accountId: a("hdfc") }, history, ai })).toMatchObject({ categoryId: "gift", accountId: "cash", category: "you", method: "you" });
+});
+
+test("Import puts an entry's pick on the mail's fields; a transfer keeps the mail's", async () => {
+  const { withFields } = await import("./fieldsAi");
+  const c = (x: string) => x as Id<"categories">, a = (x: string) => x as Id<"accounts">;
+  const exp = { type: "expense" as const, date: "2026-12-01", accountId: a("default"), categoryId: c("food"), subcategoryId: c("lunch"), amount: 100, note: "x", tags: [], photoIds: [] };
+  expect(withFields(exp, undefined)).toBe(exp);
+  expect(withFields(exp, { accountId: a("cash") })).toMatchObject({ accountId: "cash", categoryId: "food", subcategoryId: "lunch" });
+  // a category without a subcategory clears the mail's subcategory
+  expect(withFields(exp, { categoryId: c("gift") })).toMatchObject({ categoryId: "gift", subcategoryId: undefined, accountId: "default" });
+  const tr = { type: "transfer" as const, date: "2026-12-01", accountId: a("hdfc"), toAccountId: a("cash"), amount: 100, note: "x", tags: [], photoIds: [] };
+  expect(withFields(tr, { categoryId: c("gift"), accountId: a("upi") })).toBe(tr);
 });
