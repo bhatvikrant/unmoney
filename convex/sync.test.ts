@@ -361,3 +361,17 @@ describe("a budget's amounts over time", () => {
     expect((await apply("budgets.upsert", { id, period: "monthly", categoryId: food._id, amount: 1, from: "November" })).status).toBe("rejected");
   });
 });
+
+describe("what a total budget leaves out", () => {
+  test("the server saves the categories, checked against the person's own", async () => {
+    const { t, apply, food } = await setup();
+    expect((await apply("budgets.upsert", { period: "monthly", amount: 3000000, from: "2026-11" })).status).toBe("applied");
+    const total = () => t.run(async (ctx) => (await ctx.db.query("budgets").collect()).find((b) => !b.categoryId)!);
+    const id = (await total())._id;
+    // the op reads categories to check them: the server must load that table for it
+    expect((await apply("budgets.setExclude", { id, categoryIds: [food._id] })).status).toBe("applied");
+    expect((await total()).exclude).toEqual([food._id]);
+    expect((await apply("budgets.setExclude", { id, categoryIds: null })).status).toBe("applied");
+    expect("exclude" in (await total())).toBe(false);
+  });
+});
