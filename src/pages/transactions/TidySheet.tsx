@@ -45,7 +45,8 @@ type Field = "category" | "method";
 export type Category = { categoryId?: Id<"categories">; subcategoryId?: Id<"categories">; accountId?: Id<"accounts">; ai?: boolean };
 
 const FIRST_GROUPS = 40;
-const SHOWN_ENTRIES = 50;
+/** Entries an opened group lists at first, and adds each time "Show more" is tapped. */
+const ENTRY_PAGE = 50;
 
 const VERDICT: Record<Verdict, { label: string; text: string; chip: string }> = {
   import: { label: "Import", text: "text-income", chip: "border-income/40 bg-income/10" },
@@ -272,6 +273,7 @@ function GroupCard<T extends Item>({ group: g, busy, category, review, alike, tr
   const [open, setOpen] = useState(false);
   // the entry opened to show all of it
   const [shownRow, setShownRow] = useState<string | null>(null);
+  const [drawnRows, setDrawnRows] = useState(ENTRY_PAGE);
   const twins = g.items.filter((i) => alike.has(i.draft._id));
   // a look-alike is never imported from here: link it, or import it from the list if it really is new
   const ready = g.items.filter((i) => i.ready && !alike.has(i.draft._id));
@@ -295,7 +297,7 @@ function GroupCard<T extends Item>({ group: g, busy, category, review, alike, tr
   const methodText = methods.size === 1 ? accountName([...methods][0]) : `${methods.size} methods`;
   const notReady = g.items.filter((i) => !i.ready && !alike.has(i.draft._id)).length;
   // the look-alikes first, so the entries they may be are what an opened group shows
-  const listed = [...twins, ...g.items.filter((i) => !alike.has(i.draft._id))].slice(0, SHOWN_ENTRIES);
+  const listed = [...twins, ...g.items.filter((i) => !alike.has(i.draft._id))].slice(0, drawnRows);
   // the main button is what AI advised; without advice, Import
   const lead = review?.verdict ?? "import";
   return (
@@ -362,7 +364,11 @@ function GroupCard<T extends Item>({ group: g, busy, category, review, alike, tr
               </div>
             );
           })}
-          {g.items.length > SHOWN_ENTRIES ? <div className="px-2 py-1.5 text-xs text-muted-foreground">and {g.items.length - SHOWN_ENTRIES} more</div> : null}
+          {g.items.length > drawnRows ? (
+            <button type="button" className="block w-full px-2 py-2 text-left text-xs text-primary hover:bg-accent/40" onClick={() => setDrawnRows((n) => n + ENTRY_PAGE)}>
+              Show {Math.min(ENTRY_PAGE, g.items.length - drawnRows)} more · <span className="tabular">{g.items.length - drawnRows}</span> left
+            </button>
+          ) : null}
         </div>
       ) : null}
       {g.type !== "transfer" && ready.length ? (
