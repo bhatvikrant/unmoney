@@ -85,6 +85,10 @@ test("an entry's own pick wins, then the group's; a field the mail filled is kep
   // their own pick for the entry over everything, even a field the mail filled
   expect(resolveFields(ready([]), { mine: { accountId: a("cash") }, group: { categoryId: c("rent") } })).toMatchObject({ categoryId: "rent", accountId: "cash", category: "group", method: "you" });
   expect(resolveFields(ready(["category"]), { mine: { categoryId: c("gift") }, group: { categoryId: c("rent") }, history })).toMatchObject({ categoryId: "gift", category: "you" });
+  // a method picked for the group: over the mail's and history's, under the entry's own; a method-only pick leaves the category alone
+  expect(resolveFields(ready([]), { group: { accountId: a("hdfc") } })).toMatchObject({ categoryId: "other", category: "mail", accountId: "hdfc", method: "group" });
+  expect(resolveFields(ready(["method"]), { history, group: { accountId: a("hdfc") } })).toMatchObject({ accountId: "hdfc", method: "group" });
+  expect(resolveFields(ready([]), { mine: { accountId: a("cash") }, group: { categoryId: c("rent"), accountId: a("hdfc") } })).toMatchObject({ categoryId: "rent", accountId: "cash", method: "you" });
   // still unfiled
   expect(resolveFields(ready(["category", "method"]), {})).toMatchObject({ category: "fallback", method: "fallback" });
 });

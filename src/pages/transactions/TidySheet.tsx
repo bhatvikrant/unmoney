@@ -1,7 +1,7 @@
 /**
  * Tidy, from the "From Gmail" list: the waiting entries clubbed by merchant (then by sender), biggest
  * group first, so a long list is decided a group at a time. A group imports in one tap, with one
- * category for all of it if picked here, or is dismissed, or its sender muted. Every action has Undo,
+ * category and payment method for all of it if picked here, or is dismissed, or its sender muted. Every action has Undo,
  * and a decided group leaves the sheet as its entries leave the list.
  *
  * So nothing is counted twice, a mail that looks like an entry the user typed in themselves
@@ -36,8 +36,8 @@ import { AccountPicker, CategoryPicker } from "@/components/tx/pickers";
 import { cn } from "@/lib/utils";
 
 type Item = { draft: Doc<"drafts">; ready: Importable | null };
-/** A category for a whole group; `ai`: AI suggested it and the user hasn't changed it. */
-export type Category = { categoryId: Id<"categories">; subcategoryId?: Id<"categories">; ai?: boolean };
+/** A category and payment method for a whole group, either or both; `ai`: AI suggested the category and the user hasn't changed it. */
+export type Category = { categoryId?: Id<"categories">; subcategoryId?: Id<"categories">; accountId?: Id<"accounts">; ai?: boolean };
 
 const FIRST_GROUPS = 40;
 const SHOWN_ENTRIES = 50;
@@ -68,9 +68,9 @@ export function TidySheet<T extends Item>({ items, alike, taken, transactions, o
 }) {
   const groups = useMemo(() => tidyGroups(items), [items]);
   const [drawn, setDrawn] = useState(FIRST_GROUPS);
-  // a category picked for a group, by group key, until it is imported
+  // a category or method picked for a group, by group key, until it is imported
   const [picked, setPicked] = useState<Record<string, Category>>({});
-  const [picking, setPicking] = useState<TidyGroup<T> | null>(null);
+  const [picking, setPicking] = useState<{ group: TidyGroup<T>; pick: "category" | "method" } | null>(null);
   const clubbed = groups.reduce((n, g) => n + g.items.length, 0);
   const claimed = useMemo(() => new Set([...taken, ...[...alike.values()].map((t) => t._id as string)]), [alike, taken]);
 
@@ -91,7 +91,7 @@ export function TidySheet<T extends Item>({ items, alike, taken, transactions, o
       // its category goes on a group the user hasn't picked one for; Change still changes it
       setPicked((p) => {
         const n = { ...p };
-        for (const [key, r] of Object.entries(got)) if (!n[key] && r.categoryId) n[key] = { categoryId: r.categoryId, subcategoryId: r.subcategoryId, ai: true };
+        for (const [key, r] of Object.entries(got)) if (!n[key]?.categoryId && r.categoryId) n[key] = { ...n[key], categoryId: r.categoryId, subcategoryId: r.subcategoryId, ai: true };
         return n;
       });
       setAi({ kind: "idle" });
@@ -204,7 +204,7 @@ export function TidySheet<T extends Item>({ items, alike, taken, transactions, o
           {shown.slice(0, drawn).map((g) => (
             <GroupCard key={g.key} group={g} busy={busy} category={picked[g.key]} review={reviews[g.key]} alike={alike} transactions={transactions} claimed={claimed}
               resolve={resolve} filing={allRun?.running ? { running: true } : filing[g.key]} canAi={!!user?.ai} tried={tried} onPickAi={(list) => void pickWithAi(g.key, list)} onEdit={(item) => setEditing({ item })}
-              onPick={() => setPicking(g)} onImport={(list) => onImport(list, resolve)} onDismiss={() => onDismiss(g.items)}
+              onPick={(pick) => setPicking({ group: g, pick })} onImport={(list) => onImport(list, resolve)} onDismiss={() => onDismiss(g.items)}
               onMute={() => onMute(g.items[0].draft)} onLink={onLink} />
           ))}
           {shown.length > drawn ? <Button variant="ghost" className="w-full" onClick={() => setDrawn((n) => n + FIRST_GROUPS)}>Show {Math.min(FIRST_GROUPS, shown.length - drawn)} more groups</Button> : null}
@@ -217,9 +217,13 @@ export function TidySheet<T extends Item>({ items, alike, taken, transactions, o
           <Button variant="outline" size="sm" className="mt-2" onClick={() => onOpenChange(false)}>Back to the list</Button>
         </div>
       )}
-      {picking && picking.type !== "transfer" ? (
-        <CategoryPicker open onOpenChange={(o) => !o && setPicking(null)} type={picking.type}
-          onPick={(categoryId, subcategoryId) => { setPicked((p) => ({ ...p, [picking.key]: { categoryId, subcategoryId } })); setPicking(null); }} />
+      {picking?.pick === "category" && picking.group.type !== "transfer" ? (
+        <CategoryPicker open onOpenChange={(o) => !o && setPicking(null)} type={picking.group.type}
+          onPick={(categoryId, subcategoryId) => { const key = picking.group.key; setPicked((p) => ({ ...p, [key]: { ...p[key], categoryId, subcategoryId, ai: undefined } })); setPicking(null); }} />
+      ) : null}
+      {picking?.pick === "method" ? (
+        <AccountPicker open onOpenChange={(o) => !o && setPicking(null)}
+          onPick={(accountId) => { const key = picking.group.key; setPicked((p) => ({ ...p, [key]: { ...p[key], accountId } })); setPicking(null); }} />
       ) : null}
       {editing ? (
         <EntryFields item={editing.item} r={resolve(editing.item)} onClose={() => setEditing(null)} onChoose={(pick) => setEditing({ ...editing, pick })} />
@@ -240,7 +244,8 @@ function GroupCard<T extends Item>({ group: g, busy, category, review, alike, tr
   group: TidyGroup<T>; busy: boolean; category?: Category; review?: GroupReview; alike: Map<string, Doc<"transactions">>;
   transactions: Doc<"transactions">[]; claimed: ReadonlySet<string>;
   resolve: (i: T) => Resolved; filing?: { running?: boolean; error?: string }; canAi: boolean; tried: (i: T) => boolean; onPickAi: (list: T[]) => void; onEdit: (i: T) => void;
-  onPick: () => void; onImport: (list: T[]) => void; onDismiss: () => void; onMute: () => void; onLink: (list: T[]) => void;
+  /** Change the category or the payment method every entry in the group imports with. */
+  onPick: (pick: "category" | "method") => void; onImport: (list: T[]) => void; onDismiss: () => void; onMute: () => void; onLink: (list: T[]) => void;
 }) {
   const { categoryLabel, accountName, fmt } = useApp();
   const [open, setOpen] = useState(false);
@@ -340,9 +345,13 @@ function GroupCard<T extends Item>({ group: g, busy, category, review, alike, tr
         <>
           <div className="flex items-center gap-2 px-3 pt-2 text-xs">
             <span className="shrink-0 text-muted-foreground">Imports as</span>
-            <span className="min-w-0 truncate">{catText} · {methodText}</span>
+            {/* each half changes for the whole group: the category, or the payment method */}
+            <span className="flex min-w-0 items-center gap-1">
+              <Button variant="link" size="sm" className="h-auto min-w-0 shrink p-0 text-xs" aria-label={`Category: ${catText}. Change it for the group`} onClick={() => onPick("category")}><span className="truncate">{catText}</span></Button>
+              <span className="text-muted-foreground">·</span>
+              <Button variant="link" size="sm" className="h-auto min-w-0 shrink p-0 text-xs" aria-label={`Payment method: ${methodText}. Change it for the group`} onClick={() => onPick("method")}><span className="truncate">{methodText}</span></Button>
+            </span>
             {category?.ai && cats.size === 1 ? <span className="shrink-0 text-muted-foreground">· AI’s pick</span> : null}
-            <Button variant="link" size="sm" className="h-auto shrink-0 p-0 text-xs" onClick={onPick}>Change</Button>
           </div>
           {toFile.length ? (
             <div className="flex items-center gap-2 px-3 pt-1 text-xs">
