@@ -15,7 +15,7 @@
  * the AI's pick. Tapping an entry in an opened group shows all of it: the mail, the entry it may be,
  * and the two it imports with, each of which can be changed for just that entry.
  */
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useAction, useQuery } from "convex/react";
 import { ConvexError } from "convex/values";
 import { BellOff, Check, ChevronDown, ExternalLink, History, Sparkles } from "lucide-react";
@@ -29,6 +29,8 @@ import type { Importable } from "../../../shared/gmail/importable";
 import { FIELDS_MAX_ENTRIES, guessFromHistory, resolveFields, type Fields, type ImportFields, type Resolved, type Source } from "../../../shared/gmail/fieldsAi";
 import { useApp } from "@/lib/app";
 import { useStore } from "@/lib/store";
+import { clearLeaveGuard, setLeaveGuard } from "@/lib/nav";
+import { useConfirm } from "@/components/ConfirmDialog";
 import { dateLabel } from "@/lib/format";
 import { BottomSheet } from "@/components/shell/BottomSheet";
 import { EntryMoney } from "@/components/shell/Money";
@@ -157,6 +159,19 @@ export function TidySheet<T extends Item>({ items, alike, taken, transactions, o
   }
   // every group's entries still on a fallback that AI hasn't been asked about
   const toFileAll = groups.flatMap(importable).filter((i) => !tried(i) && unfiled(resolve(i)));
+
+  // Picks live only while this page is open (closing the sheet keeps them): leaving the page or
+  // reloading with some on entries still waiting asks first, like an unsaved entry form
+  const confirm = useConfirm();
+  const unsaved = items.filter((i) => { const g = picked[groupOf.get(i.draft._id) ?? ""]; return !!mine[i.draft._id] || (!!g && (!g.ai || !!g.accountId)); }).length;
+  useEffect(() => {
+    if (!unsaved) return;
+    const guard = () => confirm({ title: "Leave without importing?", description: `Your picks for ${plural(unsaved, "entry", "entries")} in Tidy haven’t been imported, and will be lost.`, action: "Leave" });
+    setLeaveGuard(guard);
+    const unload = (e: BeforeUnloadEvent) => e.preventDefault();
+    window.addEventListener("beforeunload", unload);
+    return () => { clearLeaveGuard(guard); window.removeEventListener("beforeunload", unload); };
+  }, [unsaved, confirm]);
   const allRun = filing.all;
 
   const asked = Object.keys(reviews).length;
