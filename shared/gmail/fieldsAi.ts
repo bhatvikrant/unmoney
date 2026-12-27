@@ -36,23 +36,25 @@ export type Resolved = ImportFields & { category: Source; method: Source; like?:
 
 /**
  * What one entry imports with, and why. The person's own pick for the entry wins, then a category
- * they picked for its whole group. A field the mail filled stays as it is; one left on a fallback
- * takes, in order, what their saved entries under the name say, the AI's pick for the entry, and
- * the AI's category for the group.
+ * they picked for its whole group (a category, a payment method or both). A field the mail filled
+ * stays as it is; one left on a fallback takes, in order, what their saved entries under the name
+ * say, the AI's pick for the entry, and the AI's category for the group.
  */
-export function resolveFields(ready: Importable, o: { mine?: ImportFields; ai?: Fields; history?: Fields; group?: { categoryId: Id<"categories">; subcategoryId?: Id<"categories">; ai?: boolean } }): Resolved {
+export function resolveFields(ready: Importable, o: { mine?: ImportFields; ai?: Fields; history?: Fields; group?: { categoryId?: Id<"categories">; subcategoryId?: Id<"categories">; accountId?: Id<"accounts">; ai?: boolean } }): Resolved {
   const f = ready.fields;
   if (f.type === "transfer") return { accountId: f.accountId, category: "mail", method: "mail" };
   const out: Resolved = { categoryId: f.categoryId, subcategoryId: f.subcategoryId, accountId: f.accountId, category: ready.filled.includes("category") ? "fallback" : "mail", method: ready.filled.includes("method") ? "fallback" : "mail" };
   const cat = (c: { categoryId?: Id<"categories">; subcategoryId?: Id<"categories"> }, by: Source) => { out.categoryId = c.categoryId; out.subcategoryId = c.subcategoryId; out.category = by; };
+  const group = o.group?.categoryId ? o.group : undefined;
   if (o.mine?.categoryId) cat(o.mine, "you");
-  else if (o.group && !o.group.ai) cat(o.group, "group");
+  else if (group && !group.ai) cat(group, "group");
   else if (out.category === "fallback") {
     if (o.history?.categoryId) { cat(o.history, "history"); out.like = o.history.like; }
     else if (o.ai?.categoryId) cat(o.ai, "ai");
-    else if (o.group) cat(o.group, "ai");
+    else if (group) cat(group, "ai");
   }
   if (o.mine?.accountId) { out.accountId = o.mine.accountId; out.method = "you"; }
+  else if (o.group?.accountId) { out.accountId = o.group.accountId; out.method = "group"; }
   else if (out.method === "fallback") {
     if (o.history?.accountId) { out.accountId = o.history.accountId; out.method = "history"; out.like ??= o.history.like; }
     else if (o.ai?.accountId) { out.accountId = o.ai.accountId; out.method = "ai"; }
