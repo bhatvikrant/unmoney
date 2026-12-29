@@ -10,10 +10,11 @@ import { Logo } from "@/components/shell/Logo";
 import { Button } from "@/components/ui/button";
 import { useGoBack } from "@/lib/nav";
 import { applyTheme, savedTheme } from "@/lib/theme";
+import { ASK_MAX_ROWS } from "../../../shared/askAi";
 
 /** Also the support and developer contact on Google's consent screen (docs/google-verification.md). */
 const CONTACT_EMAIL = "vik.bhat223@gmail.com";
-const UPDATED = "27 December 2026";
+const UPDATED = "29 December 2026";
 const USER_DATA_POLICY = "https://developers.google.com/terms/api-services-user-data-policy";
 const LIMITED_USE = "https://developers.google.com/terms/api-services-user-data-policy#additional_requirements_for_specific_api_scopes";
 
@@ -179,10 +180,13 @@ export default function PrivacyPage() {
           </p>
           <p className="mt-3">
             Search runs on your device. Only when you type a question in Search and tap Ask AI is that question sent to the
-            same API, to turn it into the search’s filters (dates, type, category, payment method, tag and amount range).
-            With it go today’s date, your currency, the days your month and week start on, and the names of your categories,
-            payment methods and tags. None of your entries, amounts or notes are sent: the filters come back and the search
-            itself still runs on your device. Typing in Search without tapping Ask AI sends nothing.
+            same API, to be answered from your entries. With it go today’s date, your currency, the days your month and week
+            start on, and the names of your categories, payment methods and tags. To answer, Claude asks UnMoney’s server to
+            look entries up, and is sent what each lookup finds: totals, and up to {ASK_MAX_ROWS} entries with their date,
+            amount (and the amount in the currency paid, when another), category, payment method, note, description and tags.
+            Asked about regular payments, it is also sent your SIPs and repeating entries. Photos are never sent. UnMoney
+            works out every amount in the answer; a line with an amount Claude wrote itself is left out. The answer is not
+            kept. Typing in Search without tapping Ask AI sends nothing.
           </p>
           <p className="mt-3">
             A new entry can be filled in from a sentence you type or dictate, such as “450 swiggy dinner hdfc yesterday”.

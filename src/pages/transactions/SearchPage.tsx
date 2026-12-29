@@ -1,14 +1,13 @@
-import { useSearchParams } from "react-router";
+import { useLocation, useSearchParams } from "react-router";
 import { useMemo, useRef, useState } from "react";
 import { useAction } from "convex/react";
 import { ConvexError } from "convex/values";
 import { SlidersHorizontal, CheckSquare, Loader2, Sparkles } from "lucide-react";
 import { api } from "../../../convex/_generated/api";
 import { useStore, useView } from "@/lib/store";
-import { txSearch, txTags } from "../../../shared/views";
+import { byDateDesc, txSearch, txTags } from "../../../shared/views";
 import { todayISO } from "../../../shared/dates";
-import { SEARCH_TIMEOUT_MS, validateAnswer } from "../../../shared/searchAi";
-import { answerSearch } from "../../../shared/searchAnswer";
+import { ASK_TIMEOUT_MS, type AskAnswer } from "../../../shared/askAi";
 import { useApp } from "@/lib/app";
 import { PageHeader, Page } from "@/components/shell/PageHeader";
 import { TransactionList } from "@/components/tx/TransactionList";
@@ -28,7 +27,7 @@ const FILTERS = ["from", "to", "type", "account", "category", "tag", "min", "max
 const amountOf = (s: string) => (s.trim() && Number(s) >= 0 ? Number(s) : undefined);
 
 export default function SearchPage() {
-  const { accounts, categories, ledger, fmt } = useApp();
+  const { accounts, categories, ledger } = useApp();
   // Kept in the URL, so opening a result and coming back finds the same search.
   const [sp, setSp] = useSearchParams();
   const param = <T extends string>(key: string, fallback: T) => [
@@ -49,10 +48,10 @@ export default function SearchPage() {
   // driven from there would lose keystrokes and its caret. The URL just mirrors it.
   const [urlQ, setUrlQ] = param("q", "");
   const [q, setQState] = useState<string>(urlQ);
-  // How Ask AI said to work out an answer to the question, as "spent.total.category.highest.5" (shared/searchAi.ts
-  // SearchAnswer). It belongs to the question, so typing drops it; the filters below can change and it is worked out again.
-  const [answerParam, setAnswerParam] = param("answer", "");
-  const setQ = (v: string) => { setQState(v); setUrlQ(v); if (answerParam) setAnswerParam(""); setAiNote(""); asked.current = ""; };
+  // What Ask AI answered, kept in this history entry's state, so opening an entry and coming back finds it
+  // again. Any change to the search replaces the URL without it: the answer belongs to the question as asked.
+  const answer = (useLocation().state as { ask?: AskAnswer & { question: string } } | null)?.ask;
+  const setQ = (v: string) => { setQState(v); setUrlQ(v); setAiNote(""); asked.current = ""; };
   const [showFilters, setShowFilters] = useState(() => FILTERS.some((k) => sp.has(k)));
   const [from, setFrom] = param("from", "");
   const [to, setTo] = param("to", "");
@@ -67,64 +66,56 @@ export default function SearchPage() {
   // Ask AI shows only for someone the superadmin turned AI on for (convex/lib/auth.ts aiAllowed)
   const { user } = useStore();
   const tags = useMemo(() => txTags(view), [view]);
-  // checked again here: the URL can be typed into
-  const answer = useMemo(() => {
-    const [of, measure, by, order, limit] = answerParam.split(".");
-    return validateAnswer({ of, measure, by, order, limit: Number(limit) });
-  }, [answerParam]);
-  // a question about everything ("how much did I save") has an answer and no filters
   const active = !!(q.trim() || from || to || type !== "any" || account !== "any" || category !== "any" || tag !== "any" || min || max || answer);
   const args = useMemo(() => ({
     q: q.trim() || undefined, from: from || undefined, to: to || undefined, type: type === "any" ? undefined : type,
     accountIds: account === "any" ? undefined : account.split(","), categoryIds: category === "any" ? undefined : category.split(","), tag: tag === "any" ? undefined : tag,
     min: amountOf(min), max: amountOf(max),
   }), [q, from, to, type, account, category, tag, min, max]);
-  const results = useMemo(() => (active ? txSearch(view, args) : undefined), [view, active, args]);
-  // The answer is worked out here, from the entries listed under it, so a changed filter changes it too.
-  const answered = useMemo(() => (answer && results ? answerSearch(view, results, answer, args, fmt, todayISO()) : null), [view, results, answer, args, fmt]);
+  // with an answer, the list is the entries it rests on, as they are now on this device (one deleted since is gone)
+  const results = useMemo(() => {
+    if (answer) {
+      const ids = new Set<string>(answer.ids);
+      return view.transactions.filter((t) => ids.has(t._id)).sort(byDateDesc);
+    }
+    return active ? txSearch(view, args) : undefined;
+  }, [view, active, args, answer]);
   const bulk = useBulkSelect();
   // every match counts in the totals and Select all; the list itself draws a page at a time (TransactionList)
   const totals = useMemo(() => sumKinds(results ?? [], ledger), [results, ledger]);
 
   /**
-   * Ask AI: Claude turns the typed question into the filters above (convex/ai.ts askSearch) and the
-   * search itself still runs here, on the device. For a question that wants a figure it also says how
-   * to work one out, and that too is done here. Nothing is sent until the button is tapped. Offline,
-   * on a slow or failed answer, or when no filter comes back, the typed text stays as it is and is
-   * searched the plain way, with one line saying so.
+   * Ask AI: Claude answers the typed question from the person's entries (convex/ai.ts askMoney), in a
+   * few lines whose every amount the server worked out, and names the entries it used; they are listed
+   * under the answer. Nothing is sent until the button is tapped. Offline, on a slow or failed answer,
+   * the typed text stays as it is and is searched the plain way, with one line saying so.
    */
-  const askSearch = useAction(api.ai.askSearch);
+  const askMoney = useAction(api.ai.askMoney);
   const [asking, setAsking] = useState(false);
   async function ask() {
     const question = q.trim();
     const plain = (why: string) => setAiNote(`${why.replace(/\.?$/, ".")} Showing matches for the typed text.`);
-    // what it says back, and the filters it sets, are at the top of the page
+    // the answer is at the top of the page
     window.scrollTo(0, 0);
     if (!navigator.onLine) return plain("You’re offline");
     setAsking(true);
+    setAiNote("");
     asked.current = question;
     try {
-      const f = await Promise.race([
-        askSearch({ question, today: todayISO() }),
-        new Promise<null>((done) => setTimeout(() => done(null), SEARCH_TIMEOUT_MS)),
+      const a = await Promise.race([
+        askMoney({ question, today: todayISO() }),
+        new Promise<null>((done) => setTimeout(() => done(null), ASK_TIMEOUT_MS)),
       ]);
       if (asked.current !== question) return;
-      if (!f) return plain("AI took too long");
-      if (!Object.keys(f).length) return plain("AI found no filters in that");
-      // The answer replaces the whole search, in one change to the URL.
+      if (!a) return plain("AI took too long");
+      // the question stays in the box; the filters would only hide entries the answer rests on
       const n = new URLSearchParams();
-      const put = (key: string, v?: string) => { if (v) n.set(key, v); };
-      put("q", f.text); put("from", f.from); put("to", f.to); put("type", f.type);
-      put("account", f.accountIds?.join(",")); put("category", f.categoryIds?.join(",")); put("tag", f.tag);
-      put("min", f.min?.toString()); put("max", f.max?.toString());
-      put("answer", f.answer && [f.answer.of, f.answer.measure, f.answer.by, f.answer.order, f.answer.limit].join("."));
-      setSp(n, { replace: true });
-      setQState(f.text ?? "");
-      setShowFilters(true);
-      setAiNote(f.answer ? `Answered “${question}” from the entries below. Change any filter and it is worked out again.` : `Filters set from “${question}”. Change any of them below.`);
+      n.set("q", question);
+      setSp(n, { replace: true, state: { ask: { ...a, question } } });
+      setShowFilters(false);
     } catch (e) {
       // a sentence meant for the person (the month's limit, too long, not set up), or the call never got through
-      plain(e instanceof ConvexError ? String(e.data) : "AI couldn’t be reached");
+      if (asked.current === question) plain(e instanceof ConvexError ? String(e.data) : "AI couldn’t be reached");
     } finally {
       setAsking(false);
     }
@@ -152,7 +143,8 @@ export default function SearchPage() {
           <div className="space-y-2 px-3 py-2">
             {user?.ai ? (
               <p role="status" className="text-xs text-muted-foreground">
-                {aiNote || <>Ask AI turns a question into filters. It sends what you typed and the names of your categories, payment methods and tags to Anthropic’s Claude. <AiHow feature="search" /></>}
+                {asking ? <span className="inline-flex items-center gap-1.5"><Loader2 className="size-3 animate-spin" />Reading your entries…</span>
+                  : aiNote || (answer ? null : <>Ask AI answers a question about your money, like “how much did I spend on my Goa trip”. It sends the question, and the entries it looks up, to Anthropic’s Claude. <AiHow feature="search" /></>)}
               </p>
             ) : null}
             {showFilters ? (
@@ -169,21 +161,18 @@ export default function SearchPage() {
             ) : null}
           </div>
         ) : null}
-        {!active ? <div className="p-10 text-center text-sm text-muted-foreground">Type to search, or open the filters.{user?.ai ? ` Or type a question, like “food over 500 last month”, and tap Ask AI.` : ""}</div> : null}
+        {!active ? <div className="p-10 text-center text-sm text-muted-foreground">Type to search, or open the filters.{user?.ai ? ` Or type a question, like “how many SIPs do I have”, and tap Ask AI.` : ""}</div> : null}
         {active && results === undefined ? <div className="p-8 text-center text-sm text-muted-foreground">Searching…</div> : null}
-        {answered ? (
-          <div className="bg-card border-b text-sm">
-            <p role="status" className="px-4 py-3">{answered.text}</p>
-            {/* a single row is already in the sentence */}
-            {answered.rows.length > 1 ? answered.rows.map((r) => (
-              <div key={r.key} className="flex justify-between gap-3 px-4 py-2 border-t">
-                <span className="min-w-0 truncate">{r.label}</span>
-                {answered.kind === "count" ? <span className="tabular">{r.value}</span> : <Money amount={r.value} kind={answered.kind} />}
-              </div>
-            )) : null}
+        {answer ? (
+          <div className="bg-card border-b px-4 py-3 space-y-2 text-sm">
+            <p className="flex gap-2"><Sparkles className="size-4 shrink-0 mt-0.5 text-primary" aria-hidden /><span>{answer.lead}</span></p>
+            {answer.points.length ? <ul className="list-disc pl-10 space-y-1">{answer.points.map((p) => <li key={p}>{p}</li>)}</ul> : null}
+            <p className="pl-6 text-xs text-muted-foreground">
+              {answer.ids.length ? `Every amount is worked out from your entries. The ${answer.ids.length === 1 ? "entry" : `${answer.ids.length} entries`} it used ${answer.ids.length === 1 ? "is" : "are"} below.` : "Every amount is worked out from your entries."} <AiHow feature="search" />
+            </p>
           </div>
         ) : null}
-        {results ? <TransactionList txs={results} selectable={bulk.active} selected={bulk.selected} onToggle={bulk.toggle} onLongPress={bulk.start} emptyText="No matches" /> : null}
+        {results && !(answer && !answer.ids.length) ? <TransactionList txs={results} selectable={bulk.active} selected={bulk.selected} onToggle={bulk.toggle} onLongPress={bulk.start} emptyText="No matches" /> : null}
       </Page>
       <BulkBar bulk={bulk} txs={results ?? []} />
     </>

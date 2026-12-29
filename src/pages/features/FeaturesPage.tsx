@@ -33,6 +33,7 @@ import { BUDGET_MONTHLY_CAP, BUDGET_NOTES } from "../../../shared/budgetAi";
 import { RECAP_MONTHLY_CAP } from "../../../shared/recapAi";
 import { RECEIPT_MONTHLY_CAP } from "../../../shared/receiptAi";
 import { SEARCH_MONTHLY_CAP } from "../../../shared/searchAi";
+import { ASK_MAX_ROWS } from "../../../shared/askAi";
 import { LAYOUT_ROWS, STATEMENT_MAX_LINES, STATEMENT_MAX_TEXT } from "../../../shared/statementAi";
 import { AI_MIN_CATEGORIES, AI_MIN_ENTRIES, AI_MIN_HISTORY_DAYS, AI_RUN_EVERY_MS } from "../../../shared/tidyAi";
 
@@ -122,12 +123,12 @@ const FEATURES: Record<AiFeature, Feature> = {
     limit: `Up to ${num(STATEMENT_MAX_LINES)} different descriptions a file. If the columns can’t be told apart, Match the columns with AI sends the header row and the ${LAYOUT_ROWS} rows under it, amounts and dates included.`,
   },
   search: {
-    lead: "Ask instead of filtering.", rest: "A question turns into the filters Search already has.",
+    lead: "Ask about your money.", rest: "A trip, your SIPs, a shop: a short answer first, then the entries it used.",
     Picture: SearchPicture,
-    steps: ["Type a question in Search", "Tap Ask AI", "The filters fill in, and your device searches"],
-    sent: ["The question", "Today’s date", "Your currency", "The days your month and week start", "Category names", "Payment method names", "Tag names"],
-    kept: { icon: Smartphone, lead: "The search runs on your device.", rest: "Only filters come back. Typing without tapping Ask AI sends nothing." },
-    stat: { lead: "Entries, amounts and notes sent", value: "0", label: "for any question" },
+    steps: ["Type a question in Search", "Tap Ask AI", "AI looks up your entries and answers, and the entries it used are listed under it"],
+    sent: ["The question", "Today’s date", "Your currency", "Category, payment method and tag names", "The entries it looks up: date, amount, category, payment method, note, description, tags", "Totals of those entries", "Your SIPs and repeating entries, when asked about them"],
+    kept: { icon: Calculator, lead: "UnMoney does the sums.", rest: "Every amount in the answer is worked out from your entries, not written by AI. Photos are never sent, and typing without tapping Ask AI sends nothing." },
+    stat: { lead: "At most", value: num(ASK_MAX_ROWS), label: "entries sent for each lookup" },
     where: "Search",
     limit: `${num(SEARCH_MONTHLY_CAP)} questions a month.`,
   },
@@ -568,18 +569,19 @@ function StatementPicture() {
   );
 }
 
-/** The question is written, Ask AI is pressed, the filters arrive, and the first rows resolve into what they find. */
+/** The question is written, Ask AI is pressed, the answer arrives, and the entries it used resolve under it. */
 function SearchPicture() {
-  const rows: [string, number, string, string, string][] = [["T", 30, "Toit", "Eating out · HDFC Card", "₹1,180.00"], ["N", 150, "Nature’s Basket", "Groceries · UPI", "₹960.00"]];
+  const rows: [string, number, string, string, string][] = [["S", 30, "Sea-view stay", "Travel · HDFC Card", "₹9,600.00"], ["F", 150, "Fisherman’s Wharf", "Eating out · UPI", "₹2,180.00"]];
   return (
     <Shot>
       <div className="flex gap-2 p-3.5 pb-2.5">
-        <Box><Typed text="food over 500 last month" at={0.2} /></Box>
+        <Box><Typed text="how much did I spend in Goa" at={0.2} /></Box>
         {/* the app's own Ask AI button */}
         <Btn at={0.95}><Sparkles className="size-4" />Ask AI</Btn>
       </div>
-      <div className="flex min-h-9 flex-wrap gap-1.5 px-3.5 pb-3">
-        {["Food", "Over ₹500", "Last month"].map((c, i) => <span key={c} {...part(1.15 + i * 0.07)} className="rounded-full border border-primary bg-primary/10 px-2.5 text-xs leading-6">{c}</span>)}
+      <div {...part(1.15)} className="space-y-1 px-3.5 pb-3 text-xs">
+        <p className="flex gap-1.5"><Sparkles className="size-3.5 shrink-0 text-primary" />You spent ₹18,240.00 on your Goa trip, 12 to 15 October.</p>
+        <p className="pl-5 text-muted-foreground">Most went on stays, ₹9,600.00, then eating out.</p>
       </div>
       {rows.map(([letter, hue, name, note, amount], i) => (
         <div key={name} className="relative border-t border-border">

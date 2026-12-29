@@ -72,7 +72,7 @@ function listQuery(search: string): string {
  */
 export function useOpenEntry() {
   const nav = useNavigate();
-  const { pathname, search } = useLocation();
+  const { pathname, search, state } = useLocation();
   const wide = useMediaQuery(WIDE);
   return useCallback((id: string, extra: Record<string, string> = {}) => leave(() => {
     const list = wide ? entryListOf(pathname) : undefined;
@@ -84,7 +84,8 @@ export function useOpenEntry() {
       params.delete("draft");
       for (const [k, v] of Object.entries(extra)) params.set(k, v);
       const query = params.toString();
-      nav(`${list}/t/${id}${query ? `?${query}` : ""}`, { replace: true });
+      // the list's history state goes along too: Search keeps the AI answer it is showing there
+      nav(`${list}/t/${id}${query ? `?${query}` : ""}`, { replace: true, state });
       return;
     }
     const besideLedger = wide && (pathname === "/" || (pathname.startsWith("/t/") && new URLSearchParams(search).get("from") === "ledger"));
@@ -96,7 +97,7 @@ export function useOpenEntry() {
     if (besideLedger) params.set("from", "ledger");
     const query = params.toString();
     nav(`/t/${id}${query ? `?${query}` : ""}`, { replace: besideLedger || pathname.startsWith("/t/") });
-  }), [nav, pathname, search, wide]);
+  }), [nav, pathname, search, state, wide]);
 }
 
 /**
@@ -106,7 +107,7 @@ export function useOpenEntry() {
 export function useCloseEntry() {
   const nav = useNavigate();
   const goBack = useGoBack();
-  const { pathname, search } = useLocation();
+  const { pathname, search, state } = useLocation();
   return useCallback(() => leave(() => {
     const list = entryListOf(pathname);
     if (list && pathname !== list) {
@@ -114,8 +115,8 @@ export function useCloseEntry() {
       params.delete("bookmark");
       params.delete("draft");
       const query = params.toString();
-      nav(`${list}${query ? `?${query}` : ""}`, { replace: true });
+      nav(`${list}${query ? `?${query}` : ""}`, { replace: true, state });
     } else if (new URLSearchParams(search).get("from") === "ledger") nav(`/${listQuery(search)}`, { replace: true });
     else goBack();
-  }), [nav, goBack, pathname, search]);
+  }), [nav, goBack, pathname, search, state]);
 }
