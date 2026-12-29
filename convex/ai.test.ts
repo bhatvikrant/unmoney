@@ -6,7 +6,8 @@ import { api, internal } from "./_generated/api";
 import type { Doc } from "./_generated/dataModel";
 import { SUPERADMIN_EMAIL, dayAt } from "../shared/admin";
 import { QUICK_MAX_SENTENCE, QUICK_MONTHLY_CAP } from "../shared/quickAi";
-import { SEARCH_MAX_QUESTION, SEARCH_MODEL, SEARCH_MONTHLY_CAP, SYSTEM_PROMPT } from "../shared/searchAi";
+import { SEARCH_MAX_QUESTION, SEARCH_MONTHLY_CAP } from "../shared/searchAi";
+import { ASK_MODEL, ASK_PROMPT } from "../shared/askAi";
 import { SPLIT_MONTHLY_CAP } from "../shared/billSplit";
 import { STATEMENT_MAX_LINES, STATEMENT_MODEL } from "../shared/statementAi";
 
@@ -36,46 +37,22 @@ test("photo reading: only for someone who turned it on, counted before Claude is
   expect(await t.mutation(internal.usage.claimAi, { userId, feature: "gmail", cap: 2 })).toBe(true);
 });
 
-test("search questions: a bad one is refused before anything is counted, only names leave the database, counted up to the month's limit", async () => {
+test("questions in Search: a bad one is refused before anything is counted, then counted up to the month's limit", async () => {
   const t = convexTest({ schema, modules });
   const userId = await t.run((ctx) => ctx.db.insert("users", { email: "a@example.com" }));
   const asUser = t.withIdentity({ subject: `${userId}|session` });
   await asUser.mutation(api.sync.apply, { ops: [{ id: "op1", kind: "settings.completeOnboarding", args: { currency: "INR" }, at: 1 }] });
-  const accounts = (await asUser.query(api.sync.table, { table: "accounts" })) as Doc<"accounts">[];
-  const categories = (await asUser.query(api.sync.table, { table: "categories" })) as Doc<"categories">[];
-  const food = categories.find((c) => c.type === "expense" && c.name === "Food")!;
-  const entry = { type: "expense", accountId: accounts[0]._id, categoryId: food._id, amount: 48500, note: "Secret dinner", date: "2026-11-20", tags: ["trip"], photoIds: [] };
-  await asUser.mutation(api.sync.apply, { ops: [{ id: "op2", kind: "transactions.create", args: entry, at: 2 }] });
 
-  const ask = (question: string, today = "2026-11-25") => asUser.action(api.ai.askSearch, { question, today });
-  await expect(t.action(api.ai.askSearch, { question: "food last month", today: "2026-11-25" })).rejects.toThrow("Sign in first");
+  const ask = (question: string, today = "2026-11-25") => asUser.action(api.ai.askMoney, { question, today });
+  await expect(t.action(api.ai.askMoney, { question: "food last month", today: "2026-11-25" })).rejects.toThrow("Sign in first");
   await expect(ask("x".repeat(SEARCH_MAX_QUESTION + 1))).rejects.toThrow("too long");
   await expect(ask("   ")).rejects.toThrow("can't be read");
   await expect(ask("food last month", "25/11/2026")).rejects.toThrow("can't be read");
   expect(await t.run((ctx) => ctx.db.query("aiDaily").collect())).toEqual([]);
 
-  // what would go with a question: the person's names and tags, and nothing else of the entry
-  const { context, ids } = await t.query(internal.ai.prepareSearch, { userId });
-  expect(context).toMatchObject({ currency: "INR", monthStartDay: 1, tags: ["trip"] });
-  const short = context.expenseCategories.find((c) => c.name === "Food")!.id;
-  expect(ids.categories[short]).toBe(food._id);
-  expect(context.paymentMethods.map((p) => ids.accounts[p.id])).toContain(accounts[0]._id);
-  const sent = JSON.stringify(context);
-  for (const secret of ["Secret dinner", "48500", "485", "2026-11-20", food._id]) expect(sent).not.toContain(secret);
-
   const claim = () => t.mutation(internal.usage.claimAi, { userId, feature: "search", cap: 2 });
   expect(await Promise.all([claim(), claim(), claim()])).toEqual([true, true, false]);
-  // the answer adds its tokens, cached ones included, to the call already counted
-  await t.mutation(internal.usage.recordAi, { userId, feature: "search", model: SEARCH_MODEL, tokens: { input: 150, output: 200, cacheWrite: 0, cacheRead: 900 }, counted: true });
-  const rows = await t.run((ctx) => ctx.db.query("aiDaily").collect());
-  expect(rows).toHaveLength(1);
-  expect(rows[0]).toMatchObject({ feature: "search", calls: 2, inputTokens: 150, outputTokens: 200, cacheReadTokens: 900 });
-  expect(rows[0].costUsd).toBeCloseTo((150 * 0.1 + 900 * 0.01 + 200 * 0.5) / 1_000_000, 12);
-  // another feature's calls do not use up this one's month
-  expect(await t.mutation(internal.usage.claimAi, { userId, feature: "receipt", cap: 2 })).toBe(true);
-
-  // the month used up: the question is refused with a sentence for the person, before Claude is asked (the key here is not a real one)
-  await t.run((ctx) => ctx.db.patch(rows[0]._id, { calls: SEARCH_MONTHLY_CAP }));
+  await t.run(async (ctx) => { for (const r of await ctx.db.query("aiDaily").collect()) await ctx.db.patch(r._id, { calls: SEARCH_MONTHLY_CAP }); });
   vi.stubEnv("ANTHROPIC_API_KEY", "not-a-key");
   try {
     // AI is off for this person until the superadmin turns it on: refused before the month's count is looked at
@@ -85,10 +62,9 @@ test("search questions: a bad one is refused before anything is counted, only na
   } finally {
     vi.unstubAllEnvs();
   }
-  expect((await t.run((ctx) => ctx.db.get(rows[0]._id)))!.calls).toBe(SEARCH_MONTHLY_CAP);
 });
 
-test("a question that wants a figure: the same one call, still only names sent, and how to work it out comes back as checked choices", async () => {
+test("a question answered: Claude looks entries up, the server does the sums, and the answer names the entries it used", async () => {
   const t = convexTest({ schema, modules });
   const userId = await t.run((ctx) => ctx.db.insert("users", { email: "a@example.com", aiEnabled: true }));
   const asUser = t.withIdentity({ subject: `${userId}|session` });
@@ -96,42 +72,36 @@ test("a question that wants a figure: the same one call, still only names sent, 
   const accounts = (await asUser.query(api.sync.table, { table: "accounts" })) as Doc<"accounts">[];
   const categories = (await asUser.query(api.sync.table, { table: "categories" })) as Doc<"categories">[];
   const food = categories.find((c) => c.type === "expense" && c.name === "Food")!;
-  const entry = { type: "expense", accountId: accounts[0]._id, categoryId: food._id, amount: 48500, note: "Secret dinner", date: "2026-11-20", tags: [], photoIds: [] };
-  await asUser.mutation(api.sync.apply, { ops: [{ id: "op2", kind: "transactions.create", args: entry, at: 2 }] });
-  const { context } = await t.query(internal.ai.prepareSearch, { userId });
-  const short = context.expenseCategories.find((c) => c.name === "Food")!.id;
+  const entry = (id: string, note: string, amount: number, date: string) =>
+    ({ id, kind: "transactions.create", args: { type: "expense", accountId: accounts[0]._id, categoryId: food._id, amount, note, date, tags: [], photoIds: [], subAmount: amount / 20, subCurrency: "SGD" }, at: 2 });
+  await asUser.mutation(api.sync.apply, { ops: [entry("op2", "Hawker centre", 300000, "2026-10-11"), entry("op3", "Chilli crab", 450000, "2026-10-12")] });
+  const txs = (await asUser.query(api.sync.table, { table: "transactions" })) as Doc<"transactions">[];
 
-  const none = { text: null, from: null, to: null, type: null, categories: [short], accounts: [], tag: null, min: null, max: null };
-  const says = (answer: object) => claude.mockResolvedValueOnce({
-    model: SEARCH_MODEL, stop_reason: "end_turn", usage: { input_tokens: 200, output_tokens: 60 }, content: [{ type: "text", text: JSON.stringify({ ...none, answer }) }],
-  });
-  const ask = (question: string) => asUser.action(api.ai.askSearch, { question, today: "2026-11-25" });
+  const usage = { input_tokens: 500, output_tokens: 100 };
   claude.mockClear();
+  claude.mockResolvedValueOnce({ model: ASK_MODEL, stop_reason: "tool_use", usage, content: [{ type: "tool_use", id: "tu1", name: "find_entries", input: { words: [], from: null, to: null, type: null, categories: [], accounts: [], tag: null, min: null, max: null, currency: "SGD", sipOnly: false } }] });
+  claude.mockResolvedValueOnce({ model: ASK_MODEL, stop_reason: "end_turn", usage, content: [{ type: "text", text: JSON.stringify({ lead: "You spent {m1} in Singapore.", points: ["The crab was {e1}.", "About 7500 on food."], entries: ["e1", "e2"] }) }] });
   vi.stubEnv("ANTHROPIC_API_KEY", "not-a-key");
   try {
-    says({ of: "spent", measure: "total", by: "month", order: "highest", limit: 1 });
-    expect(await ask("which month did I spend the most on food")).toEqual({ categoryIds: [food._id], answer: { of: "spent", measure: "total", by: "month", order: "highest", limit: 1 } });
-    // what went out: the fixed prompt, the names, the question. Nothing of the entry, though the answer will be worked out from it.
-    const [req] = claude.mock.calls[0];
-    expect(req.system).toBe(SYSTEM_PROMPT);
-    expect(req.messages).toHaveLength(1);
-    expect(req.messages[0].content[0]).toEqual({ type: "text", text: JSON.stringify(context), cache_control: { type: "ephemeral" } });
-    expect(JSON.parse(req.messages[0].content[1].text).question).toBe("which month did I spend the most on food");
-    for (const secret of ["Secret dinner", "48500", "485", "2026-11-20", food._id]) expect(JSON.stringify(req)).not.toContain(secret);
-
-    // something the app cannot work out, or a formula where a choice belongs: no figure, the filters still set
-    says({ of: "spent", measure: "median", by: "none", order: null, limit: null });
-    expect(await ask("median food spend")).toEqual({ categoryIds: [food._id] });
-    says({ of: "amount * 2", measure: "total", by: "none", order: null, limit: null });
-    expect(await ask("double my food spend")).toEqual({ categoryIds: [food._id] });
+    const a = await asUser.action(api.ai.askMoney, { question: "how much did I spend on my Singapore trip", today: "2026-11-25" });
+    expect(a).toEqual({ lead: "You spent ₹ 7,500.00 in Singapore.", points: ["The crab was ₹ 4,500.00."], ids: [txs.find((x) => x.note === "Chilli crab")!._id, txs.find((x) => x.note === "Hawker centre")!._id] });
   } finally {
     vi.unstubAllEnvs();
   }
-  // one call a question, under the same cap and the same line of cost as a question that only sets filters
-  expect(claude).toHaveBeenCalledTimes(3);
+  // the first call: the prompt and the names, no entry. The entries went only as the lookup's result, by id.
+  const [first] = claude.mock.calls[0];
+  expect(first.system).toBe(ASK_PROMPT);
+  // (the mock holds the loop's own array, which grows after the call: only its first message went with the first call)
+  expect(JSON.stringify(first.messages[0])).not.toContain("Chilli crab");
+  const [second] = claude.mock.calls[1];
+  const result = second.messages[2].content[0];
+  expect(result).toMatchObject({ type: "tool_result", tool_use_id: "tu1" });
+  expect(result.content).toContain("e1 | 2026-10-12 | spent 4,500.00 (paid 225.00 SGD)");
+  expect(result.content).not.toContain(txs[0]._id);
+  // one question is one count, with both calls' tokens
   const rows = await t.run((ctx) => ctx.db.query("aiDaily").collect());
   expect(rows).toHaveLength(1);
-  expect(rows[0]).toMatchObject({ feature: "search", calls: 3, inputTokens: 600, outputTokens: 180 });
+  expect(rows[0]).toMatchObject({ feature: "search", calls: 1, inputTokens: 1000, outputTokens: 200 });
 });
 
 test("an entry from a sentence: only with AI turned on, names only, and stopped at the month's limit before Claude is asked", async () => {

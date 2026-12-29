@@ -22,9 +22,8 @@ import {
 import {
   RECEIPT_MAX_BYTES, RECEIPT_MEDIA_TYPES, RECEIPT_MONTHLY_CAP, RECEIPT_RECENT_ENTRIES, buildReceiptInput, receiptRequest, validateReceipt, type ReceiptRead,
 } from "../shared/receiptAi";
-import {
-  SEARCH_MAX_QUESTION, SEARCH_MONTHLY_CAP, SEARCH_RECENT_ENTRIES, buildSearchContext, isRealDate, searchRequest, validateSearch, type SearchResult,
-} from "../shared/searchAi";
+import { SEARCH_MAX_QUESTION, SEARCH_MONTHLY_CAP, isRealDate } from "../shared/searchAi";
+import { ASK_MAX_TURNS, askMessages, askRequest, moneyFormat, newAskState, runAskTool, validateAsk, type AskAnswer, type AskState } from "../shared/askAi";
 import { QUICK_MAX_SENTENCE, QUICK_MONTHLY_CAP, buildQuickNames, quickRequest, validateQuick, type QuickRead } from "../shared/quickAi";
 import { BUDGET_MONTHLY_CAP, BUDGET_RECENT_ENTRIES, budgetRequest, buildBudgetInput, validateLeaveOut, type LeaveOut } from "../shared/budgetAi";
 import {
@@ -201,56 +200,81 @@ export const readReceipt = action({
   },
 });
 
-// ---- search by asking a question (shared/searchAi.ts) ----
+// ---- asking a question about one's money, in Search (shared/askAi.ts) ----
 
-/** The names that go with a question, built from the database so the prompt can't be inflated, and whether the person may use AI. No entry leaves here: only the tags on the newest ones. */
-export const prepareSearch = internalQuery({
-  args: { userId: v.id("users") },
-  handler: async (ctx, { userId }) => {
-    const [settings, categories, accounts, transactions] = await Promise.all([
-      loadTable(ctx, userId, "settings"),
-      loadTable(ctx, userId, "categories"),
-      loadTable(ctx, userId, "accounts"),
-      ctx.db.query("transactions").withIndex("by_user_date", (q) => q.eq("userId", userId)).order("desc").take(SEARCH_RECENT_ENTRIES),
-    ]);
-    return { allowed: await aiAllowed(ctx, userId), ...buildSearchContext({ settings, categories, accounts, transactions }) };
+const askState = v.object({ ids: v.array(v.string()), amounts: v.array(v.number()), figures: v.array(v.number()), counts: v.array(v.number()) });
+
+/** The first message of a question, its money format, and whether the person may use AI. Built from the database, so the prompt can't be inflated. */
+export const prepareAsk = internalQuery({
+  args: { userId: v.id("users"), question: v.string(), today: v.string() },
+  handler: async (ctx, { userId, question, today }) => {
+    const snap = await loadSnapshot(ctx, userId, ["settings", "categories", "accounts", "transactions"]);
+    return { allowed: await aiAllowed(ctx, userId), messages: askMessages(snap, question, today), fmt: moneyFormat(snap) };
+  },
+});
+
+/** One lookup Claude asked for, run over the person's ledger. Returns what Claude is sent and the state with what it was handed added. */
+export const askTool = internalQuery({
+  args: { userId: v.id("users"), name: v.string(), input: v.any(), state: askState, today: v.string() },
+  handler: async (ctx, { userId, name, input, state, today }) => {
+    const snap = await loadSnapshot(ctx, userId, ["settings", "categories", "accounts", "transactions", "repeats", "currencies"]);
+    const next: AskState = { ids: [...state.ids], amounts: [...state.amounts], figures: [...state.figures], counts: [...state.counts] };
+    return { result: JSON.stringify(runAskTool(snap, name, input, next, today)), state: next };
   },
 });
 
 /**
- * Ask Claude which of the search page's filters a typed question means. Only when the person taps
- * Ask AI, and at most SEARCH_MONTHLY_CAP times a month. Claude sees the question and the names of
- * their categories, payment methods and tags, never an entry; the search then runs on the device.
- * For a question that wants a figure the same answer also says how to work it out, as choices from
- * fixed lists; the device does the sums over the entries it matched (shared/searchAnswer.ts).
- * One quick call: someone is waiting, and the page falls back to its plain search if this is slow or fails.
+ * Answer a question about the person's money: Claude looks things up with the tools in
+ * shared/askAi.ts (run here, over the database) and answers in a few lines that name the entries it
+ * rests on. Only when the person taps Ask AI, and at most SEARCH_MONTHLY_CAP questions a month; one
+ * question is one count however many lookups it takes. Every amount in the answer was worked out by
+ * the tools: a line with a figure of Claude's own is dropped (validateAsk).
  */
-export const askSearch = action({
+export const askMoney = action({
   args: { question: v.string(), today: v.string() },
-  handler: async (ctx, args): Promise<SearchResult> => {
+  handler: async (ctx, args): Promise<AskAnswer> => {
     const userId = await getAuthUserId(ctx);
     if (!userId) throw new ConvexError("Sign in first");
     const question = args.question.replace(/\s+/g, " ").trim();
     if (!question || !isRealDate(args.today)) throw new ConvexError("That question can't be read");
     if (question.length > SEARCH_MAX_QUESTION) throw new ConvexError(`That question is too long for AI: keep it under ${SEARCH_MAX_QUESTION} characters`);
     if (!process.env.ANTHROPIC_API_KEY) throw new ConvexError("Asking AI isn't set up yet");
-    const prep = await ctx.runQuery(internal.ai.prepareSearch, { userId });
+    const prep = await ctx.runQuery(internal.ai.prepareAsk, { userId, question, today: args.today });
     if (!prep.allowed) throw new ConvexError("Asking AI isn't turned on for your account");
     if (!(await ctx.runMutation(internal.usage.claimAi, { userId, feature: "search", cap: SEARCH_MONTHLY_CAP }))) {
       throw new ConvexError(`AI has answered ${SEARCH_MONTHLY_CAP} questions this month, the most it answers. It starts again next month.`);
     }
-    const client = new Anthropic({ timeout: 10_000, maxRetries: 1 });
+    const client = new Anthropic({ timeout: 30_000, maxRetries: 1 });
+    const messages: Anthropic.MessageParam[] = prep.messages as Anthropic.MessageParam[];
+    let state = newAskState();
     try {
-      const res = await client.messages.create(searchRequest(prep.context, question, args.today));
-      console.log("search-ai", { userId, stop: res.stop_reason, input: res.usage.input_tokens, output: res.usage.output_tokens, cacheRead: res.usage.cache_read_input_tokens ?? 0 });
-      await recordSpend(ctx, userId, "search", res, true);
-      if (res.stop_reason === "refusal" || res.stop_reason === "max_tokens") throw new Error(`stopped: ${res.stop_reason}`);
-      const text = res.content.find((b) => b.type === "text");
-      return validateSearch(JSON.parse(text && text.type === "text" ? text.text : "{}"), prep.ids, prep.context.tags);
+      for (let turn = 0; turn < ASK_MAX_TURNS; turn++) {
+        const res = await client.messages.create(askRequest(messages, turn === ASK_MAX_TURNS - 1));
+        console.log("ask-ai", { userId, turn, stop: res.stop_reason, input: res.usage.input_tokens, output: res.usage.output_tokens, cacheRead: res.usage.cache_read_input_tokens ?? 0 });
+        await recordSpend(ctx, userId, "search", res, true);
+        if (res.stop_reason === "tool_use") {
+          messages.push({ role: "assistant", content: res.content });
+          const results: Anthropic.ToolResultBlockParam[] = [];
+          for (const b of res.content) {
+            if (b.type !== "tool_use") continue;
+            const out = await ctx.runQuery(internal.ai.askTool, { userId, name: b.name, input: b.input, state, today: args.today });
+            state = out.state;
+            results.push({ type: "tool_result", tool_use_id: b.id, content: out.result });
+          }
+          messages.push({ role: "user", content: results });
+          continue;
+        }
+        if (res.stop_reason !== "end_turn") throw new Error(`stopped: ${res.stop_reason}`);
+        const text = res.content.filter((b) => b.type === "text").pop();
+        const answer = validateAsk(JSON.parse(text && text.type === "text" ? text.text : "{}"), state, prep.fmt);
+        if (!answer) throw new Error("no line held up");
+        return answer;
+      }
+      throw new Error("no answer after the last turn");
     } catch (e) {
-      console.error("search-ai failed", e instanceof Error ? e.message : e);
-      await reportServerError("ai.askSearch", e, { userId });
-      throw new ConvexError("AI couldn't work that question out");
+      console.error("ask-ai failed", e instanceof Error ? e.message : e);
+      await reportServerError("ai.askMoney", e, { userId });
+      throw new ConvexError("AI couldn't answer that question. Try asking it another way.");
     }
   },
 });
