@@ -117,3 +117,24 @@ test("the request: the names first and cached, then the question; tools strict; 
     expect([...schema.required].sort()).toEqual(Object.keys(schema.properties).sort());
   }
 });
+
+test("find_entries: a charge whose money came back says so, and the money back gets an id Claude can cite", () => {
+  const { s: base, cat } = ledger();
+  let s = base;
+  const cash = s.accounts.find((a) => a.name === "Cash")!._id;
+  const tx = (date: string, amount: number, note: string, over: object = {}) =>
+    (s = run(s, "transactions.create", { type: "expense", accountId: cash, categoryId: cat("Food"), amount, note, date, tags: [], photoIds: [], ...over }));
+  tx("2026-10-12", 3034700, "Hotel deposit", { description: "Refundable on checkout" });
+  tx("2026-10-20", -3034700, "Hotel deposit back");
+  tx("2026-10-13", 90000, "Museum");
+  tx("2026-12-01", 90000, "Museum refund, too late", { type: "income", categoryId: cat("Salary", "income") });
+  const state = newAskState();
+  const out = runAskTool(s, "find_entries", { words: ["deposit", "museum"], currency: null, sipOnly: false }, state, "2026-12-20") as { list: string[] };
+  const deposit = out.list.find((l) => l.includes("| Hotel deposit |"))!;
+  const backId = state.ids.indexOf(s.transactions.find((t) => t.note === "Hotel deposit back")!._id) + 1;
+  expect(deposit).toMatch(new RegExp(`\\| came back: e${backId} on 2026-10-20 \\(refund 30,347.00, Hotel deposit back\\)$`));
+  // the refund itself and a refund outside the month after are not matched
+  expect(out.list.find((l) => l.includes("| Hotel deposit back |"))).not.toContain("came back");
+  expect(out.list.find((l) => l.includes("| Museum |"))).not.toContain("came back");
+  expect(ASK_PROMPT).toContain("came back");
+});
