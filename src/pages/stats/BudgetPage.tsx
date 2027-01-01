@@ -126,7 +126,7 @@ export default function BudgetPage() {
         {status && !status.total && !status.perCategory.length ? <EmptyState title={`No ${label.toLowerCase()} budgets`} hint="Set a total budget or one per category. The bar fills as you spend; the marker shows where spending usually is by today." action={<Button onClick={() => nav(`/budget/settings?period=${period}`)}>Set a budget</Button>} /> : null}
       </Page>
       <Dialog open={!!detail} onOpenChange={(o) => !o && setDetail(null)}>
-        {/* not focusing the chart on open: that would pin a tooltip over its first bar */}
+        {/* not focusing the chart on open: that would draw a focus ring around it */}
         {/* a set height: sized to its list, the dialog would move the chart under a sliding finger */}
         <DialogContent className="h-[46rem] max-h-[85dvh] grid-cols-[minmax(0,1fr)] grid-rows-[auto_auto_auto_minmax(0,1fr)] overflow-hidden" onOpenAutoFocus={(e) => e.preventDefault()}>
           <DialogHeader><DialogTitle>{detail?.label}</DialogTitle></DialogHeader>

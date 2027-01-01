@@ -1,6 +1,6 @@
 import { useRef, useState } from "react";
 import { useReducedMotion } from "framer-motion";
-import { Area, AreaChart, Bar, BarChart, CartesianGrid, Cell, Label, Pie, PieChart, ReferenceLine, Sector, XAxis, YAxis } from "recharts";
+import { Area, AreaChart, Bar, BarChart, CartesianGrid, Cell, Label, Pie, PieChart, ReferenceLine, Sector, usePlotArea, XAxis, YAxis } from "recharts";
 import type { PieSectorDataItem } from "recharts/types/polar/Pie";
 import { ChartContainer, ChartTooltip, ChartTooltipContent, type ChartConfig } from "@/components/ui/chart";
 import { useApp } from "@/lib/app";
@@ -123,13 +123,24 @@ function useFinger(at: (e: React.PointerEvent<HTMLElement>, clamp: boolean) => n
   return { track, lift };
 }
 
+/**
+ * The light band behind a column. Not the tooltip's own cursor: on iOS a tap on a bar redraws the bar under the finger,
+ * so the mouse events that move that cursor never come, and the band stayed behind on the last column.
+ */
+function Lane({ index, n }: { index: number; n: number }) {
+  const plot = usePlotArea();
+  if (!plot || !n) return null;
+  const width = plot.width / n;
+  return <rect data-lane x={plot.x + index * width} y={plot.y} width={width} height={plot.height} className="pointer-events-none fill-muted" fillOpacity={0.5} />;
+}
+
 /** `onPick`: tapping a bar (anywhere in its column, so a tiny bar is still easy to hit) opens that period. */
 /** `limit` draws the dashed line; `limits` (one per bar, else `limit`) decides which bars are over. */
 /** `onScrub`: a finger is on this bar, for what follows the chart as it slides; `done` once it lifts. Goes with `selected`. */
 /** `selected`: the bar being looked at; the others are dimmed. */
 /**
  * A figure above the chart follows your finger or pointer across the bars, rolling to each bar's
- * amount with a quiet tick, and dims the other bars; it rests on the selected bar, or the latest.
+ * amount with a quiet tick, and dims the other bars, with a light band behind the one shown; it rests on the selected bar, or the latest.
  * It takes a tooltip's place. Only a move to another bar changes state, so a drag redraws the chart
  * once per bar.
  */
@@ -154,6 +165,16 @@ export function TrendBars({ data, color = "var(--expense)", limit, limits, onPic
   };
   const focus = hover !== null && hover < rows.length ? hover : selected;
   const shown = rows[focus ?? rows.length - 1];
+  // the arrow keys walk the bars, opening each where a tap would
+  const walk = (e: React.KeyboardEvent<HTMLElement>) => {
+    const step = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0;
+    const from = focus ?? rows.length - 1, i = from + step;
+    if (!step || i < 0 || i >= rows.length) return;
+    if (!onPick) return show(i);
+    setHover(null);
+    play("tick");
+    onPick(i);
+  };
   return (
     <div>
       {shown ? (
@@ -163,12 +184,12 @@ export function TrendBars({ data, color = "var(--expense)", limit, limits, onPic
         </div>
       ) : null}
       <ChartContainer config={barConfig} className={cn("h-48 w-full touch-pan-y", onPick && "cursor-pointer")} onClick={onPick ? (e) => { const i = columnAt(e, rows.length); if (i !== null) onPick(i); } : undefined}
-        onPointerDown={track} onPointerMove={track} onPointerUp={lift} onPointerCancel={lift} onPointerLeave={(e) => { if (e.pointerType !== "touch") setHover(null); }}>
+        onKeyDown={walk} onPointerDown={track} onPointerMove={track} onPointerUp={lift} onPointerCancel={lift} onPointerLeave={(e) => { if (e.pointerType !== "touch") setHover(null); }}>
         <BarChart accessibilityLayer data={rows} margin={{ top: 12, right: 8, left: 0, bottom: 0 }} barCategoryGap="25%">
           <CartesianGrid vertical={false} />
           <XAxis dataKey="label" tickLine={false} axisLine={false} tickMargin={8} minTickGap={16} />
           <YAxis tickLine={false} axisLine={false} width={40} tickFormatter={axisTick} />
-          <ChartTooltip cursor={{ fillOpacity: 0.5 }} content={() => null} />
+          {focus !== undefined ? <Lane index={focus} n={rows.length} /> : null}
           {limit !== undefined ? (
             <ReferenceLine y={toMajor(limit, settings.decimals)} stroke="var(--muted-foreground)" strokeDasharray="4 4" ifOverflow="extendDomain" />
           ) : null}
