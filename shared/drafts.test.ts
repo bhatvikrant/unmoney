@@ -46,7 +46,8 @@ test("a save is checked like a new entry: method and category must exist and mat
   expect(() => run(s, "drafts.accept", fields(d, { categoryId: salary }))).toThrow(/Category type/);
   expect(() => run(s, "drafts.accept", fields(d, { categoryId: undefined }))).toThrow(/Pick a category/);
   const gone = run(s, "accounts.remove", { id: cash._id }).snap;
-  expect(() => run(gone, "drafts.accept", fields(d))).toThrow(/deleted/);
+  // saved offline before this device heard the method was deleted: kept
+  expect(run(gone, "drafts.accept", fields(d)).snap.transactions).toMatchObject([{ accountId: cash._id }]);
   expect(() => run(s, "drafts.accept", fields(d, { amount: 12.5 }))).toThrow(/whole number/);
   // nothing was written by the refused saves
   expect(s.transactions.length).toBe(0);

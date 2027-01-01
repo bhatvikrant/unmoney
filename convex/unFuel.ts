@@ -277,7 +277,8 @@ export const addEntry = internalMutation({
       }
     }
 
-    // an entry made in the app is kept in a category deleted meanwhile (ops.ts validateTx); one from here can be sent again once another is picked
+    // an entry made in the app is kept in a payment method or category deleted meanwhile (ops.ts validateTx); one from here can be sent again once another is picked
+    if ((await ctx.db.get(link.accountId))?.deletedAt) return { ok: false, status: 422, error: "UnMoney could not add it: That payment method has been deleted. Check where UnFuel's entries go, under More › UnFuel." };
     for (const id of [where.categoryId, where.subcategoryId]) {
       if (id && (await ctx.db.get(id))?.deletedAt) return { ok: false, status: 422, error: "UnMoney could not add it: That category has been deleted. Check where UnFuel's entries go, under More › UnFuel." };
     }
