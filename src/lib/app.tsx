@@ -7,6 +7,7 @@ import { dueRepeats, emptySnapshot } from "../../shared/ops";
 import { todayISO } from "../../shared/dates";
 import { accountsList, categoriesList, currenciesList, groupsList, ledgerOf, type AccountRow, type AccountGroupRow } from "../../shared/views";
 import { useDispatch, useOp, useView } from "./store";
+import type { Profile } from "./db";
 import { getRates } from "./fxRates";
 import { useToday } from "@/lib/today";
 import { applyTheme } from "./theme";
@@ -16,7 +17,7 @@ export type { AccountRow };
 
 type AppData = {
   settings: Settings;
-  user: { name?: string; email?: string; image?: string } | null;
+  user: Profile | null;
   accounts: AccountRow[];
   accountGroups: AccountGroupRow[];
   /** Methods the user archived: not in accountGroups or pickers, but their entries and balances still count. */

@@ -63,7 +63,7 @@ export default function SearchPage() {
   const [min, setMin] = param("min", "");
   const [max, setMax] = param("max", "");
   const view = useView();
-  // Ask AI shows only for someone the superadmin turned AI on for (convex/lib/auth.ts aiAllowed)
+  // Ask AI shows only for someone AI works for: enabled by the superadmin, and agreed to (convex/lib/auth.ts aiAccess)
   const { user } = useStore();
   const tags = useMemo(() => txTags(view), [view]);
   const active = !!(q.trim() || from || to || type !== "any" || account !== "any" || category !== "any" || tag !== "any" || min || max || answer);

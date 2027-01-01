@@ -2,6 +2,7 @@ import { getAuthUserId } from "@convex-dev/auth/server";
 import type { Id } from "../_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "../_generated/server";
 import { isSuperadmin } from "../../shared/admin";
+import { AI_CONSENT_VERSION, type AiAccess } from "../../shared/aiConsent";
 
 export type AnyCtx = QueryCtx | MutationCtx;
 
@@ -20,8 +21,25 @@ export async function requireUser(ctx: AnyCtx): Promise<Id<"users">> {
   return id;
 }
 
-/** Whether a user may use AI: off for everyone until the superadmin turns it on for them (admin.setAi); the superadmin always may. */
-export async function aiAllowed(ctx: AnyCtx, userId: Id<"users">): Promise<boolean> {
+/** The person's last yes to AI, withdrawn or not (convex/aiConsent.ts). */
+export const latestConsent = (ctx: AnyCtx, userId: Id<"users">) =>
+  ctx.db.query("aiConsents").withIndex("by_user", (q) => q.eq("userId", userId)).order("desc").first();
+
+/**
+ * The two halves of using AI. `enabled` is the superadmin's: off for everyone until they turn it on
+ * (admin.setAi), and always on for the superadmin. `agreed` is the person's own, the superadmin
+ * included: they said yes to the current text and have not taken it back.
+ */
+export async function aiAccess(ctx: AnyCtx, userId: Id<"users">): Promise<AiAccess> {
   const user = await ctx.db.get(userId);
-  return !!user && (!!user.aiEnabled || isSuperadmin(user.email));
+  if (!user) return { enabled: false, agreed: false };
+  const last = await latestConsent(ctx, userId);
+  const agreed = !!last && !last.withdrawnAt && last.version === AI_CONSENT_VERSION;
+  return { enabled: !!user.aiEnabled || isSuperadmin(user.email), agreed, ...(agreed ? { agreedAt: last.agreedAt } : {}) };
+}
+
+/** Whether anything of this user's may be sent to Claude: both halves, or nothing. */
+export async function aiAllowed(ctx: AnyCtx, userId: Id<"users">): Promise<boolean> {
+  const { enabled, agreed } = await aiAccess(ctx, userId);
+  return enabled && agreed;
 }

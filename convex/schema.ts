@@ -89,11 +89,20 @@ export default defineSchema({
     phone: v.optional(v.string()),
     phoneVerificationTime: v.optional(v.number()),
     isAnonymous: v.optional(v.boolean()),
-    /** AI features (Tidy up suggestions, photo reading, Gmail mail no rule reads) are off until the superadmin turns them on (admin.setAi). */
+    /** The superadmin enabled AI for this user (admin.setAi). Not enough by itself: the person must also agree to it (aiConsents). */
     aiEnabled: v.optional(v.boolean()),
   })
     .index("email", ["email"])
     .index("phone", ["phone"]),
+
+  /** Each time a user agreed to AI, and when they took it back (convex/aiConsent.ts). The newest row is the one that counts. */
+  aiConsents: defineTable({
+    userId: v.id("users"),
+    /** Which text they agreed to (shared/aiConsent.ts AI_CONSENT_VERSION). */
+    version: v.string(),
+    agreedAt: v.number(),
+    withdrawnAt: v.optional(v.number()),
+  }).index("by_user", ["userId"]),
 
   settings: defineTable({
     userId: v.id("users"),

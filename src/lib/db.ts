@@ -3,8 +3,11 @@ import { openDB, type DBSchema, type IDBPDatabase } from "idb";
 import { TABLES, emptySnapshot, type Op, type Snapshot, type Table } from "../../shared/ops";
 
 export type QueuedOp = Op & { seq: number };
-/** `ai`: the superadmin turned AI on for this user (convex/lib/auth.ts aiAllowed); the screens hide their AI parts without it. */
-export type Profile = { name?: string; email?: string; image?: string; ai?: boolean };
+/**
+ * `ai`: AI works for this user (convex/lib/auth.ts aiAccess); the screens hide their AI parts without it. It takes both
+ * `aiEnabled`, the superadmin's half, and `aiAgreedAt`, when the person agreed to it (unset: they have not).
+ */
+export type Profile = { name?: string; email?: string; image?: string; ai?: boolean; aiEnabled?: boolean; aiAgreedAt?: number };
 export type Meta = {
   userId: string | null;
   user: Profile | null;

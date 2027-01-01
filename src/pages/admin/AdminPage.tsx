@@ -479,7 +479,7 @@ function Dashboard({ data, f, setF, meId, today, metric, setMetric, onPick, relo
 const nameOf = (u: { name: string | null; email: string | null; id: string }) => u.name || u.email || u.id;
 const calls = (n: number) => `${fmtNum(n)} ${n === 1 ? "call" : "calls"}`;
 
-/** Who may use AI: off for everyone until switched on here, one user at a time or for everyone ticked. The superadmin always may, so is not listed. */
+/** Who may use AI: off for everyone until enabled here, one user at a time or for everyone ticked. Each person must agree to it too, which shows beside the switch. The superadmin is always enabled, so is not listed. */
 function AiAccess({ users, onChanged }: { users: Overview["users"]; onChanged: () => void }) {
   const setAi = useMutation(api.admin.setAi);
   const [q, setQ] = useState("");
@@ -492,14 +492,14 @@ function AiAccess({ users, onChanged }: { users: Overview["users"]; onChanged: (
     try {
       await setAi({ userIds, on });
       onChanged();
-      if (bulk) { setPicked(new Set()); toast.success(`AI turned ${on ? "on" : "off"} for ${userIds.length} ${userIds.length === 1 ? "user" : "users"}`); }
+      if (bulk) { setPicked(new Set()); toast.success(`AI ${on ? "enabled" : "disabled"} for ${userIds.length} ${userIds.length === 1 ? "user" : "users"}`); }
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "Couldn’t change who has AI");
     }
   };
   const tick = (ids: Id<"users">[], on: boolean) => setPicked((p) => { const n = new Set(p); for (const id of ids) if (on) n.add(id); else n.delete(id); return n; });
   return (
-    <Card title={`AI access (${all.filter((u) => u.ai).length} of ${all.length} on)`} hint="AI is off for everyone until you turn it on here. You always have it.">
+    <Card title={`AI access (${all.filter((u) => u.ai).length} of ${all.length} enabled)`} hint="AI works for someone only when you enable it here and they agree to it in More › AI. You are always enabled, but have to agree too.">
       <div className="mb-3 flex flex-wrap items-center gap-2">
         <div className="relative w-full md:max-w-xs md:flex-1">
           <Search className="pointer-events-none absolute left-2 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
@@ -522,6 +522,7 @@ function AiAccess({ users, onChanged }: { users: Overview["users"]; onChanged: (
               <div className="truncate text-sm font-medium">{nameOf(u)}</div>
               <div className="truncate text-xs text-muted-foreground">{u.email}</div>
             </div>
+            <span className="shrink-0 text-xs text-muted-foreground">{u.aiAgreed ? "Agreed" : "Not agreed"}</span>
             <Switch aria-label={`AI for ${nameOf(u)}`} checked={u.ai} onCheckedChange={(v) => void set([u.id], v)} />
           </li>
         ))}

@@ -1,6 +1,6 @@
 import { v } from "convex/values";
 import { paginationOptsValidator } from "convex/server";
-import { aiAllowed, currentUserId } from "./lib/auth";
+import { aiAccess, currentUserId } from "./lib/auth";
 import { internalMutation, mutation, query } from "./_generated/server";
 import { internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
@@ -19,7 +19,9 @@ export const me = query({
     const userId = await currentUserId(ctx);
     if (!userId) return null;
     const user = await ctx.db.get(userId);
-    return { userId, user: user ? { name: user.name, email: user.email, image: user.image, ai: await aiAllowed(ctx, userId) } : null };
+    if (!user) return { userId, user: null };
+    const { enabled, agreed, agreedAt } = await aiAccess(ctx, userId);
+    return { userId, user: { name: user.name, email: user.email, image: user.image, ai: enabled && agreed, aiEnabled: enabled, aiAgreedAt: agreedAt } };
   },
 });
 

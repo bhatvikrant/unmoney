@@ -224,7 +224,7 @@ export default function FeaturesPage() {
           UnMoney uses Anthropic’s Claude in {KEYS.length} places. Each one is optional, sends only what is listed here, and
           cannot save or change an entry on its own: you check everything first.
         </p>
-        <p className="mt-2 max-w-xl text-sm text-muted-foreground">AI is being turned on account by account, so you may not see these in the app yet.</p>
+        <p className="mt-2 max-w-xl text-sm text-muted-foreground">AI works only when two people have said yes: the superadmin, who enables it for your account, and you, in More › AI. Until then none of this is sent.</p>
 
         <nav aria-label="AI features" className="mt-6 flex flex-wrap gap-2">
           {KEYS.map((k) => (

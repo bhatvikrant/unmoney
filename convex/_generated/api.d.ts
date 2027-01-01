@@ -11,6 +11,7 @@
 import type * as account from "../account.js";
 import type * as admin from "../admin.js";
 import type * as ai from "../ai.js";
+import type * as aiConsent from "../aiConsent.js";
 import type * as auth from "../auth.js";
 import type * as crons from "../crons.js";
 import type * as files from "../files.js";
@@ -20,6 +21,7 @@ import type * as imports from "../imports.js";
 import type * as lib_aiSpend from "../lib/aiSpend.js";
 import type * as lib_auth from "../lib/auth.js";
 import type * as lib_changes from "../lib/changes.js";
+import type * as lib_claude from "../lib/claude.js";
 import type * as lib_fxFeed from "../lib/fxFeed.js";
 import type * as lib_gmailApi from "../lib/gmailApi.js";
 import type * as lib_gmailCrypto from "../lib/gmailCrypto.js";
@@ -46,6 +48,7 @@ declare const fullApi: ApiFromModules<{
   account: typeof account;
   admin: typeof admin;
   ai: typeof ai;
+  aiConsent: typeof aiConsent;
   auth: typeof auth;
   crons: typeof crons;
   files: typeof files;
@@ -55,6 +58,7 @@ declare const fullApi: ApiFromModules<{
   "lib/aiSpend": typeof lib_aiSpend;
   "lib/auth": typeof lib_auth;
   "lib/changes": typeof lib_changes;
+  "lib/claude": typeof lib_claude;
   "lib/fxFeed": typeof lib_fxFeed;
   "lib/gmailApi": typeof lib_gmailApi;
   "lib/gmailCrypto": typeof lib_gmailCrypto;
