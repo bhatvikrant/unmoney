@@ -2,6 +2,7 @@
  * The superadmin dashboard's backend (src/pages/admin, shared/admin.ts). Every public function here
  * answers only the superadmin; everyone else is refused. It counts what users keep and do, never
  * returns amounts, notes or names of anything in a ledger, and changes one thing: who may use AI (setAi).
+ * Each visit is in the access log (accessLog.ts), and the queries answer only once it is.
  */
 import { v } from "convex/values";
 import { getDocumentSize } from "convex/values";
@@ -9,6 +10,7 @@ import { paginationOptsValidator } from "convex/server";
 import { internalAction, internalMutation, internalQuery, mutation, query } from "./_generated/server";
 import { internal } from "./_generated/api";
 import type { Doc, Id, TableNames } from "./_generated/dataModel";
+import { logAccess, openDashboard, requireLogged } from "./accessLog";
 import { aiAccess, currentUserId, type AnyCtx } from "./lib/auth";
 import { dayAt, hourAt, isSuperadmin } from "../shared/admin";
 
@@ -22,11 +24,48 @@ export async function requireSuperadmin(ctx: AnyCtx): Promise<Id<"users">> {
 /** Daily rows read at most by one overview; past it the range is cut short and the page says so. */
 const DAILY_LIMIT = 15_000;
 
+/** Opening the dashboard. Called before every `overview` and `accessLog`, which refuse without it. */
+export const open = mutation({
+  args: {},
+  handler: async (ctx) => {
+    await requireSuperadmin(ctx);
+    await openDashboard(ctx);
+  },
+});
+
+/** Opening one person's details. Called before `userSessions`, which refuses without it. */
+export const openUser = mutation({
+  args: { userId: v.id("users") },
+  handler: async (ctx, { userId }) => {
+    await requireSuperadmin(ctx);
+    if (await ctx.db.get(userId)) await logAccess(ctx, "sessions", userId);
+  },
+});
+
+/** The access log, newest first. A person is named as they are now; one who deleted their account is not. */
+export const accessLog = query({
+  args: { paginationOpts: paginationOptsValidator },
+  handler: async (ctx, { paginationOpts }) => {
+    await requireSuperadmin(ctx);
+    await requireLogged(ctx, "dashboard");
+    const res = await ctx.db.query("accessLog").order("desc").paginate(paginationOpts);
+    return {
+      ...res,
+      page: await Promise.all(res.page.map(async (r) => {
+        const user = r.userId ? await ctx.db.get(r.userId) : null;
+        const person = user ? user.name || user.email || "Unnamed" : r.userId || r.accountDeleted ? "Deleted account" : null;
+        return { id: r._id, at: r._creationTime, action: r.action, person, reason: r.reason ?? null };
+      })),
+    };
+  },
+});
+
 /** Everything the dashboard charts for days `from`…`to` (device-local YYYY-MM-DD). The page filters and sums it. */
 export const overview = query({
   args: { from: v.string(), to: v.string() },
   handler: async (ctx, { from, to }) => {
     await requireSuperadmin(ctx);
+    await requireLogged(ctx, "dashboard");
     const users = await Promise.all((await ctx.db.query("users").collect()).map(async (u) => {
       // the last change the user's app saved: seen even by a build too old to report usage
       const op = await ctx.db.query("syncOps").withIndex("by_user", (q) => q.eq("userId", u._id)).order("desc").first();
@@ -48,6 +87,7 @@ export const userSessions = query({
   args: { userId: v.id("users"), limit: v.optional(v.number()) },
   handler: async (ctx, { userId, limit }) => {
     await requireSuperadmin(ctx);
+    await requireLogged(ctx, "sessions", userId);
     const rows = await ctx.db.query("usageSessions").withIndex("by_user_started", (q) => q.eq("userId", userId)).order("desc").take(Math.min(limit ?? 50, 200));
     return rows.map(({ _id, _creationTime, userId: _u, ...s }) => s);
   },
@@ -58,7 +98,12 @@ export const setAi = mutation({
   args: { userIds: v.array(v.id("users")), on: v.boolean() },
   handler: async (ctx, { userIds, on }) => {
     await requireSuperadmin(ctx);
-    for (const id of userIds) if (await ctx.db.get(id)) await ctx.db.patch(id, { aiEnabled: on });
+    for (const id of userIds) {
+      const user = await ctx.db.get(id);
+      if (!user || !!user.aiEnabled === on) continue;
+      await ctx.db.patch(id, { aiEnabled: on });
+      await logAccess(ctx, on ? "aiOn" : "aiOff", id);
+    }
   },
 });
 

@@ -26,6 +26,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { cn } from "@/lib/utils";
 import { BarList, Card, CohortGrid, Columns, DayChart, Group, Heatmap, SLOT, StackedDayBars, Tile } from "./charts";
 import { UserSheet } from "./UserSheet";
+import { AccessLog } from "./AccessLog";
 import {
   ALL, addDays, aiByUser, aiSeries, aiTotals, applyFilters, change, cohorts, dayKey, daySeries, fmtBytes, fmtDuration, fmtNum, fmtPct, fmtUsd, hourOfWeek, inRange,
   photoBytes, sumRecords, tally, totals, userRows, type DayPoint, type Filters, type Overview, type UserRow,
@@ -39,6 +40,7 @@ const TABS = [
   { value: "features", label: "Features" },
   { value: "data", label: "Data" },
   { value: "users", label: "Users" },
+  { value: "log", label: "Access log", short: "Log" },
 ] as const;
 type Tab = (typeof TABS)[number]["value"];
 
@@ -113,7 +115,9 @@ export default function AdminPage() {
   const reload = useCallback(() => setReloads((n) => n + 1), []);
   useEffect(() => {
     let stale = false;
-    convex.query(api.admin.overview, { from: fetchFrom, to: today })
+    // the server answers only once this visit is in the access log
+    convex.mutation(api.admin.open, {})
+      .then(() => convex.query(api.admin.overview, { from: fetchFrom, to: today }))
       .then((d) => { if (!stale) setData(d); })
       .catch((e) => { if (!stale) toast.error(e instanceof Error ? e.message : "Couldn’t load the dashboard"); });
     return () => { stale = true; };
@@ -407,6 +411,7 @@ function Dashboard({ data, f, setF, meId, today, metric, setMetric, onPick, relo
       </div>
     ),
     users: <UsersTable rows={m.rows} onPick={onPick} period={periodLabel} now={data.now} />,
+    log: <AccessLog />,
   };
 
   return (
@@ -418,9 +423,9 @@ function Dashboard({ data, f, setF, meId, today, metric, setMetric, onPick, relo
           <div role="tablist" aria-label="Sections" className="flex sm:px-2">
             {TABS.map((t) => (
               <button key={t.value} type="button" role="tab" aria-selected={tab === t.value} onClick={() => setTab(t.value)}
-                className={cn("-mb-px flex-1 whitespace-nowrap border-b-2 px-1 py-2.5 text-[13px] transition-colors sm:flex-none sm:px-4 sm:text-sm pointer-coarse:min-h-11",
+                className={cn("-mb-px flex-1 whitespace-nowrap border-b-2 px-1 py-2.5 text-[13px] transition-colors max-[359px]:px-0 max-[359px]:text-xs sm:flex-none sm:px-4 sm:text-sm pointer-coarse:min-h-11",
                   tab === t.value ? "border-primary text-foreground" : "border-transparent text-muted-foreground hover:text-foreground")}>
-                {t.label}
+                {"short" in t ? <><span className="sm:hidden" aria-hidden>{t.short}</span><span className="sr-only sm:not-sr-only">{t.label}</span></> : t.label}
               </button>
             ))}
           </div>
@@ -428,7 +433,7 @@ function Dashboard({ data, f, setF, meId, today, metric, setMetric, onPick, relo
       </div>
       <div className="mx-auto max-w-6xl space-y-4 px-3 pb-[calc(4rem+env(safe-area-inset-bottom))] pt-3 sm:px-4 sm:pt-4">
         {/* filters: above everything they change; on a phone the period gets a row of its own */}
-        <div className="space-y-2 sm:flex sm:flex-wrap sm:items-center sm:gap-2 sm:space-y-0">
+        <div hidden={tab === "log"} className="space-y-2 sm:flex sm:flex-wrap sm:items-center sm:gap-2 sm:space-y-0">
           <div role="radiogroup" aria-label="Period" className="flex rounded-md border p-0.5 sm:inline-flex">
             {RANGES.map((r) => (
               <button key={r.days} type="button" role="radio" aria-checked={f.days === r.days} onClick={() => setF({ days: r.days })}

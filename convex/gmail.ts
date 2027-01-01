@@ -14,6 +14,7 @@ import type { Doc, Id } from "./_generated/dataModel";
 import schema from "./schema";
 import { aiAllowed, requireUser } from "./lib/auth";
 import { AiOff, callClaude } from "./lib/claude";
+import { logBeforeReading } from "./accessLog";
 import { currentRev, deleteSynced, insertSynced, patchSynced } from "./lib/changes";
 import { runOps } from "./lib/snapshot";
 import { decryptText, encryptText, hasTokenKey, sign, verify } from "./lib/gmailCrypto";
@@ -1159,11 +1160,12 @@ export const rereadLookback = internalMutation({
 
 /**
  * Dev: the text UnMoney reads from one of a user's mails and what the rules make of it, for
- * fixing a rule. `npx convex run gmail:readMail '{"userId":"…","messageId":"…"}'`
+ * fixing a rule. `npx convex run gmail:readMail '{"userId":"…","messageId":"…","reason":"…"}'`
  */
 export const readMail = internalAction({
-  args: { userId: v.id("users"), messageId: v.string() },
-  handler: async (ctx, { userId, messageId }) => {
+  args: { userId: v.id("users"), reason: v.string(), messageId: v.string() },
+  handler: async (ctx, { userId, reason, messageId }) => {
+    await logBeforeReading(ctx, "readMail", userId, reason);
     const prep = await ctx.runQuery(internal.gmail.prepareSync, { userId });
     if (!prep) return { error: "not connected" };
     const token = await gmailApi.accessToken(await decryptText(prep.connection.refreshTokenEnc, prep.connection.iv));
@@ -1175,11 +1177,12 @@ export const readMail = internalAction({
 /**
  * Dev: every mail a Gmail search finds and what triage and the rules make of each, for finding
  * the money mail no rule reads. The text comes back only for mail kept but not read, and the
- * start of it for mail dropped. `npx convex run gmail:auditMail '{"userId":"…","q":"newer_than:30d (debited OR credited)"}'`
+ * start of it for mail dropped. `npx convex run gmail:auditMail '{"userId":"…","reason":"…","q":"newer_than:30d (debited OR credited)"}'`
  */
 export const auditMail = internalAction({
-  args: { userId: v.id("users"), q: v.string(), max: v.optional(v.number()) },
-  handler: async (ctx, { userId, q, max = 500 }) => {
+  args: { userId: v.id("users"), reason: v.string(), q: v.string(), max: v.optional(v.number()) },
+  handler: async (ctx, { userId, reason, q, max = 500 }) => {
+    await logBeforeReading(ctx, "auditMail", userId, reason);
     const prep = await ctx.runQuery(internal.gmail.prepareSync, { userId });
     if (!prep) return { error: "not connected" };
     const token = await gmailApi.accessToken(await decryptText(prep.connection.refreshTokenEnc, prep.connection.iv));
@@ -1207,10 +1210,11 @@ export const auditMail = internalAction({
   },
 });
 
-/** Dev: what a check would create for a user, without writing anything. `npx convex run gmail:dryRun '{"userId":"…"}'` */
+/** Dev: what a check would create for a user, without writing anything. `npx convex run gmail:dryRun '{"userId":"…","reason":"…"}'` */
 export const dryRun = internalAction({
-  args: { userId: v.id("users") },
-  handler: async (ctx, { userId }) => {
+  args: { userId: v.id("users"), reason: v.string() },
+  handler: async (ctx, { userId, reason }) => {
+    await logBeforeReading(ctx, "dryRun", userId, reason);
     const prep = await ctx.runQuery(internal.gmail.prepareSync, { userId });
     if (!prep) return { error: "not connected" };
     const got = await collect(ctx, prep, Date.now());

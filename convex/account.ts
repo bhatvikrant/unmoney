@@ -21,8 +21,8 @@ async function deleteFile(ctx: MutationCtx, id: Id<"_storage">) {
 
 type Doc = { _id: string; storageId?: Id<"_storage"> };
 
-/** Each step: up to BATCH of the user's documents, and what else to remove with each. */
-const STEPS: { name: string; take: (ctx: MutationCtx, userId: Id<"users">) => Promise<Doc[]>; also?: (ctx: MutationCtx, doc: Doc) => Promise<void> }[] = [
+/** Each step: up to BATCH of the user's documents, what else to remove with each (`also`), or what to do rather than delete it (`instead`, which must take it out of `take`). */
+const STEPS: { name: string; take: (ctx: MutationCtx, userId: Id<"users">) => Promise<Doc[]>; also?: (ctx: MutationCtx, doc: Doc) => Promise<void>; instead?: (ctx: MutationCtx, doc: Doc) => Promise<void> }[] = [
   // photos go with fileOwners below: an entry's photoIds may name someone else's file (a backup
   // restored from another account), so only files this user owns are deleted
   { name: "transactions", take: (ctx, u) => ctx.db.query("transactions").withIndex("by_user_date", (q) => q.eq("userId", u)).take(BATCH) },
@@ -40,6 +40,9 @@ const STEPS: { name: string; take: (ctx: MutationCtx, userId: Id<"users">) => Pr
   ...(["settings", "accountGroups", "accounts", "repeats", "bookmarks", "budgets", "currencies", "importLinks", "unFuelLinks", "unfuelLinks", "categoryCleanups", "history", "gmailConnections", "gmailMemory", "gmailPending", "drafts", "aiUsage", "syncState"] as const).map((t) => ({
     name: t, take: (ctx: MutationCtx, u: Id<"users">) => ctx.db.query(t).withIndex("by_user", (q) => q.eq("userId", u)).take(BATCH),
   })),
+  // that the superadmin looked at something stays on record; whose it was does not, nor the reason, which might name them
+  { name: "accessLog", take: (ctx, u) => ctx.db.query("accessLog").withIndex("by_user_action", (q) => q.eq("userId", u)).take(BATCH),
+    instead: (ctx, d) => ctx.db.patch(d._id as Id<"accessLog">, { userId: undefined, reason: undefined, accountDeleted: true }) },
   { name: "aiConsents", take: (ctx, u) => ctx.db.query("aiConsents").withIndex("by_user", (q) => q.eq("userId", u)).take(BATCH) },
   // usage counts (convex/usage.ts) and what the superadmin dashboard counted of this user
   { name: "usageSessions", take: (ctx, u) => ctx.db.query("usageSessions").withIndex("by_user_started", (q) => q.eq("userId", u)).take(BATCH) },
@@ -82,9 +85,10 @@ export const purge = internalMutation({
       if (await ctx.db.get(userId)) await ctx.db.delete(userId);
       return;
     }
-    const { take, also } = STEPS[step];
+    const { take, also, instead } = STEPS[step];
     const docs = await take(ctx, userId);
     for (const d of docs) {
+      if (instead) { await instead(ctx, d); continue; }
       if (also) await also(ctx, d);
       await ctx.db.delete(d._id as Id<"transactions">);
     }

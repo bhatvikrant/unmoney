@@ -13,6 +13,7 @@ async function setup() {
     await ctx.db.insert("users", { email: SUPERADMIN_EMAIL }),
     await ctx.db.insert("users", { email: "someone@example.com" }),
   ]);
+  await t.withIdentity({ subject: `${admin}|s` }).mutation(api.admin.open, {});
   return { t, admin, user, asAdmin: t.withIdentity({ subject: `${admin}|s` }), asUser: t.withIdentity({ subject: `${user}|s` }) };
 }
 

@@ -110,6 +110,7 @@ test("nobody can agree for someone else: not the superadmin's switch, not anothe
   // there is no way to name another person
   await expect(me.as.mutation(api.aiConsent.agree, { version: AI_CONSENT_VERSION, userId: admin.userId } as never)).rejects.toThrow();
   // the dashboard shows who has agreed
+  await admin.as.mutation(api.admin.open, {});
   const users = (await admin.as.query(api.admin.overview, { from: "2026-11-01", to: "2026-11-30" })).users;
   expect(users.find((u) => u.id === me.userId)).toMatchObject({ ai: true, aiAgreed: false });
   expect(users.find((u) => u.id === admin.userId)).toMatchObject({ aiAgreed: true });
