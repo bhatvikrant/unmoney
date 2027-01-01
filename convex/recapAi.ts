@@ -12,6 +12,7 @@ import { action, internalMutation, internalQuery, query } from "./_generated/ser
 import { internal } from "./_generated/api";
 import schema from "./schema";
 import { loadSnapshot } from "./lib/snapshot";
+import { filedSnapshot } from "../shared/filing";
 import { aiAllowed } from "./lib/auth";
 import { recordSpend } from "./lib/aiSpend";
 import { AiOff, callClaude } from "./lib/claude";
@@ -45,7 +46,7 @@ export const prepare = internalQuery({
   args: { userId: v.id("users"), key: v.string() },
   handler: async (ctx, { userId, key }) => {
     // the tables a recap is built from (shared/recap.ts)
-    const snap = await loadSnapshot(ctx, userId, ["settings", "transactions", "categories", "accounts", "accountGroups", "budgets"]);
+    const snap = filedSnapshot(await loadSnapshot(ctx, userId, ["settings", "transactions", "categories", "accounts", "accountGroups", "budgets"]));
     const msd = snap.settings[0]?.monthStartDay ?? 1;
     const to = (key.length === 4 ? yearRange(Number(key), msd) : monthRange(key, msd)).to;
     // a period still running has no recap. Somewhere it is already tomorrow, so the server's day plus one is the latest "today".

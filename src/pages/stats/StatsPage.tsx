@@ -14,6 +14,7 @@ import { PageHeader, Page } from "@/components/shell/PageHeader";
 import { StatsHeaderBar } from "./PeriodBar";
 import { useStatPeriod } from "./period";
 import { CategoryPie, TrendBars, colorAt } from "./charts";
+import { MoneyFlow } from "./MoneyFlow";
 import { Money } from "@/components/shell/Money";
 import { BudgetFlag } from "@/components/BudgetBars";
 import { cn } from "@/lib/utils";
@@ -38,10 +39,11 @@ export default function StatsPage() {
   // in the URL, so coming back from a category keeps Income / Trend as they were
   const [sp, setSp] = useSearchParams();
   const type = sp.get("type") === "income" ? "income" : "expense";
-  const mode = sp.get("mode") === "trend" ? "trend" : "list";
+  const asked = sp.get("mode");
+  const mode = asked === "trend" || asked === "flow" ? asked : "list";
   const setParam = (k: string, v: string, fallback: string) => setSp((prev) => { const n = new URLSearchParams(prev); if (v === fallback) n.delete(k); else n.set(k, v); return n; }, { replace: true });
   const setType = (t: "income" | "expense") => setParam("type", t, "expense");
-  const setMode = (m: "list" | "trend") => setParam("mode", m, "list");
+  const setMode = (m: "list" | "trend" | "flow") => setParam("mode", m, "list");
   // the detail keeps this period (its week, year or custom range), with the Income / Expenses tab
   const categoryQuery = (() => { const n = new URLSearchParams(sp); n.set("type", type); n.set("period", p.period); n.set("from", p.range.from); n.set("to", p.range.to); return n.toString(); })();
   const view = useView();
@@ -92,12 +94,12 @@ export default function StatsPage() {
         ) : null}
         <div className="flex justify-end px-3 pt-2">
           <div className="flex rounded-md bg-muted p-0.5 text-xs">
-            {(["list", "trend"] as const).map((m) => <button key={m} type="button" aria-pressed={mode === m} onClick={() => setMode(m)} className={cn("tap-target px-3 py-1 rounded-[5px] capitalize", mode === m ? "bg-background shadow-sm" : "text-muted-foreground")}>{m}</button>)}
+            {(["list", "trend", "flow"] as const).map((m) => <button key={m} type="button" aria-pressed={mode === m} onClick={() => setMode(m)} className={cn("tap-target px-3 py-1 rounded-[5px] capitalize", mode === m ? "bg-background shadow-sm" : "text-muted-foreground")}>{m}</button>)}
           </div>
         </div>
-        {mode === "list" ? (
+        {mode !== "trend" ? (
           <>
-            <div className="px-2 py-2">{data ? <CategoryPie items={data.items} /> : <div className="h-56" />}</div>
+            <div className="px-2 py-2">{mode === "flow" ? <MoneyFlow income={income.items} expense={expense.items} type={type} /> : data ? <CategoryPie items={data.items} /> : <div className="h-56" />}</div>
             <div className="bg-card border-y">
               {data?.items.map((it, i) => (
                 <button key={it.id} type="button" aria-current={pathname === `/stats/c/${encodeURIComponent(it.id)}` || undefined} onClick={() => nav(`/stats/c/${encodeURIComponent(it.id)}?${categoryQuery}`)} className="w-full flex items-center gap-3 px-4 py-2.5 border-b last:border-b-0 text-sm hover:bg-accent/40 active:bg-accent text-left aria-[current]:bg-accent pointer-coarse:min-h-11">

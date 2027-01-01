@@ -116,11 +116,12 @@ Props: `seed`, `src`, `alt`, `size` (px, default 40), `className`. Sizes in use:
 
 ## Charts
 
-`ChartContainer`, `ChartTooltip` and `ChartTooltipContent` from `src/components/ui/chart.tsx` wrap Recharts. They have 2 call sites, `src/pages/stats/charts.tsx` and `src/pages/admin/charts.tsx`. Follow those two files for a new chart.
+`ChartContainer`, `ChartTooltip` and `ChartTooltipContent` from `src/components/ui/chart.tsx` wrap Recharts. They have 3 call sites, `src/pages/stats/charts.tsx`, `src/pages/stats/MoneyFlow.tsx` and `src/pages/admin/charts.tsx`. Follow those two files for a new chart.
 
 - Series colours come from `colorAt(i, count)` ([colors.md](colors.md)).
 - At most 8 coloured series; the rest fold into one neutral "rest" slice (`colouredCount` in `src/lib/theme.ts`).
 - Bars enter with `bar-grow-x` or `bar-grow-y` ([motion.md](motion.md)).
+- `MoneyFlow` (Stats > Flow) draws income into categories and what was saved. Its sums are in `shared/flow.ts`: both sides add up to the same, and agree with the "Saved" line above it. It uses the `Sankey` in Recharts; never add a chart library for one.
 
 ## Bell
 

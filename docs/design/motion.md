@@ -22,6 +22,7 @@ There are no duration or easing variables. The motion kit is a set of classes an
 | A figure changes in place | `RollingNumber` | 320ms per digit | See [money.md](money.md) |
 | A good-news line | `Bell` | 900ms, once per device | `<Bell once="storage-key" />` |
 | Work going on out of sight | `LiveDot` | loops, still under reduced motion | See [feedback.md](feedback.md) |
+| The microphone is on | `ListeningWave` | loops, still under reduced motion | Show it only while listening. It does not follow the voice, so never describe it as a level. It draws on a canvas: the one effect here that repaints |
 | A row that scrolls sideways fades at the cut edge | `scroll-fade-x` | scroll-driven | Add the class to the scroller. Built into `SegmentedTabs` |
 | Swipe a row to delete | `SwipeToDelete` | spring | See [layout.md](layout.md) |
 
@@ -47,6 +48,7 @@ Does the motion tell the person something they can't see otherwise
       ├── A list of rows appearing? → useSettleIn
       ├── A bar or meter filling? → bar-grow-x / bar-grow-y
       ├── Background work with no visible progress? → LiveDot
+      ├── The microphone is on? → ListeningWave
       └── None of these → no animation. A new effect is a change to src/index.css, not a page
 ```
 

@@ -33,6 +33,7 @@ import type * as lib_snapshot from "../lib/snapshot.js";
 import type * as migrations from "../migrations.js";
 import type * as passcode from "../passcode.js";
 import type * as recapAi from "../recapAi.js";
+import type * as refile from "../refile.js";
 import type * as repeats from "../repeats.js";
 import type * as seed from "../seed.js";
 import type * as sync from "../sync.js";
@@ -71,6 +72,7 @@ declare const fullApi: ApiFromModules<{
   migrations: typeof migrations;
   passcode: typeof passcode;
   recapAi: typeof recapAi;
+  refile: typeof refile;
   repeats: typeof repeats;
   seed: typeof seed;
   sync: typeof sync;

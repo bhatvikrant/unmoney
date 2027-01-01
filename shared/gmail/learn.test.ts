@@ -45,11 +45,11 @@ test("a new mail from a merchant starts with what was learned; a category of the
   expect(applyMerchantMemory({ ...p, type: "transfer" as const }, "Paytmqr2812", map, categories).note).toBe("Paytmqr2812");
 });
 
-test("a learned subcategory that is not under the learned category is left out", () => {
+test("a learned subcategory that is under another category by now is filled in where it is", () => {
   const TRAVEL = "cat-travel" as Id<"categories">;
   const map = { shop: { note: "Shop", categoryId: TRAVEL, subcategoryId: TEA } };
   const p = { type: "expense" as const, note: "Shop", categoryId: undefined, subcategoryId: undefined };
-  expect(applyMerchantMemory(p, "Shop", map, [...categories, { _id: TRAVEL, type: "expense" }])).toEqual({ type: "expense", note: "Shop", categoryId: TRAVEL, subcategoryId: undefined });
+  expect(applyMerchantMemory(p, "Shop", map, [...categories, { _id: TRAVEL, type: "expense" }])).toEqual({ type: "expense", note: "Shop", categoryId: FOOD, subcategoryId: TEA });
 });
 
 test("the map keeps the newest merchants up to its cap", () => {

@@ -12,6 +12,7 @@ import { internal } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";
 import schema from "./schema";
 import { loadSnapshot, loadTable } from "./lib/snapshot";
+import { filedSnapshot } from "../shared/filing";
 import { toB64 } from "./lib/gmailCrypto";
 import { recordSpend } from "./lib/aiSpend";
 import { AiOff, callClaude } from "./lib/claude";
@@ -56,7 +57,7 @@ export const status = query({
 export const prepare = internalQuery({
   args: { userId: v.id("users"), includeNotes: v.boolean(), today: v.string() },
   handler: async (ctx, { userId, includeNotes, today }) => {
-    const snap = await loadSnapshot(ctx, userId, ["settings", "categories", "transactions"]);
+    const snap = filedSnapshot(await loadSnapshot(ctx, userId, ["settings", "categories", "transactions"]));
     const eligible = aiEligibility(snap, today);
     const { summary, idMap } = buildSummary(snap, includeNotes);
     const usage = await ctx.db.query("aiUsage").withIndex("by_user", (q) => q.eq("userId", userId)).unique();
@@ -209,7 +210,7 @@ const askState = v.object({ ids: v.array(v.string()), amounts: v.array(v.number(
 export const prepareAsk = internalQuery({
   args: { userId: v.id("users"), question: v.string(), today: v.string() },
   handler: async (ctx, { userId, question, today }) => {
-    const snap = await loadSnapshot(ctx, userId, ["settings", "categories", "accounts", "transactions"]);
+    const snap = filedSnapshot(await loadSnapshot(ctx, userId, ["settings", "categories", "accounts", "transactions"]));
     return { allowed: await aiAllowed(ctx, userId), messages: askMessages(snap, question, today), fmt: moneyFormat(snap) };
   },
 });
@@ -218,7 +219,7 @@ export const prepareAsk = internalQuery({
 export const askTool = internalQuery({
   args: { userId: v.id("users"), name: v.string(), input: v.any(), state: askState, today: v.string() },
   handler: async (ctx, { userId, name, input, state, today }) => {
-    const snap = await loadSnapshot(ctx, userId, ["settings", "categories", "accounts", "transactions", "repeats", "currencies"]);
+    const snap = filedSnapshot(await loadSnapshot(ctx, userId, ["settings", "categories", "accounts", "transactions", "repeats", "currencies"]));
     const next: AskState = { ids: [...state.ids], amounts: [...state.amounts], figures: [...state.figures], counts: [...state.counts] };
     return { result: JSON.stringify(runAskTool(snap, name, input, next, today)), state: next };
   },

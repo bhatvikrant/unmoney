@@ -20,6 +20,7 @@ import { RECEIPT_MAX_BYTES, RECEIPT_MAX_EDGE, isReceiptMediaType } from "../../.
 import { QUICK_MAX_SENTENCE } from "../../../shared/quickAi";
 import { compressImage } from "@/lib/image";
 import { useDictation } from "@/lib/dictation";
+import { ListeningWave } from "@/components/motion/ListeningWave";
 import { PageHeader, Page } from "@/components/shell/PageHeader";
 import { clearLeaveGuard, setLeaveGuard, useCloseEntry, useLeaveTo, useOpenEntry } from "@/lib/nav";
 import { useColumn } from "@/components/shell/SplitLayout";
@@ -495,10 +496,12 @@ function Editor({ initial, id, existing, draft, panel }: { initial: Form; id?: I
       setFilling(false);
     }
   }
+  // a sentence that was said, being filled in: what was heard stays where it was shown
+  const [spoken, setSpoken] = useState(false);
   const mic = useDictation({
     max: QUICK_MAX_SENTENCE,
     onText: setSentence,
-    onDone: (text) => void fillFromSentence(text),
+    onDone: (text) => { setSpoken(true); void fillFromSentence(text).finally(() => setSpoken(false)); },
     onError: (code) => {
       toast.error(code === "not-allowed" || code === "service-not-allowed" ? "The microphone is blocked. Allow it for UnMoney in your browser, or type the entry."
         : code === "no-speech" ? "Didn’t hear anything. Tap the mic and try again, or type the entry."
@@ -714,20 +717,34 @@ function Editor({ initial, id, existing, draft, panel }: { initial: Form; id?: I
         ) : null}
         {user?.ai && !isEdit && !draft ? (
           <div className="px-4 pt-4">
-            <div className="flex gap-2">
-              <Input aria-label="Describe the entry in a sentence" value={sentence} maxLength={QUICK_MAX_SENTENCE} disabled={filling} readOnly={mic.listening} placeholder={mic.listening ? "Listening…" : "450 swiggy dinner hdfc yesterday"} className="h-9"
-                onChange={(e) => setSentence(e.target.value)}
-                // Enter here fills the form: stopped before it reaches the form's own Enter, which saves
-                // (while the mic is on, the sentence fills in once, when it stops)
-                onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); if (!mic.listening) void fillFromSentence(); } }} />
-              {mic.supported ? (
-                <Button variant="outline" size="icon" className={cn("size-9 shrink-0 pointer-coarse:size-11", mic.listening && "border-primary text-primary")} disabled={filling} aria-pressed={mic.listening}
-                  aria-label={mic.listening ? "Stop listening" : "Say the entry"} title={mic.listening ? "Stop listening" : "Say the entry"} onClick={toggleMic}>
-                  <Mic className={cn("size-4", mic.listening && "animate-pulse")} />
-                </Button>
-              ) : null}
-              <Button variant="outline" className="h-9 shrink-0 pointer-coarse:h-11" disabled={filling || mic.listening || !sentence.trim()} onClick={() => void fillFromSentence()}>{filling ? "Filling in…" : "Fill in"}</Button>
-            </div>
+            {mic.listening || spoken ? (
+              <div className="rounded-lg border border-primary p-3">
+                <div className="flex min-h-8 items-center gap-3 pointer-coarse:min-h-11">
+                  <Mic className={cn("size-4 shrink-0", mic.listening ? "text-primary" : "text-muted-foreground")} aria-hidden />
+                  {mic.listening ? (
+                    <>
+                      <ListeningWave className="min-w-0 flex-1 text-primary" />
+                      <Button size="sm" className="shrink-0" autoFocus onClick={toggleMic}>Done</Button>
+                    </>
+                  ) : <span role="status" className="text-sm text-muted-foreground">Filling in…</span>}
+                </div>
+                {/* room for two lines from the start, so the form below stays put as the words come in */}
+                <p className={cn("mt-2 min-h-12 text-base break-words", !sentence && "text-muted-foreground")}>{sentence || "Listening… say the amount, what it was for and how you paid."}</p>
+              </div>
+            ) : (
+              <div className="flex gap-2">
+                <Input aria-label="Describe the entry in a sentence" value={sentence} maxLength={QUICK_MAX_SENTENCE} disabled={filling} placeholder="450 swiggy dinner hdfc yesterday" className="h-9"
+                  onChange={(e) => setSentence(e.target.value)}
+                  // Enter here fills the form: stopped before it reaches the form's own Enter, which saves
+                  onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); void fillFromSentence(); } }} />
+                {mic.supported ? (
+                  <Button variant="outline" size="icon" className="size-9 shrink-0 pointer-coarse:size-11" disabled={filling} aria-label="Say the entry" title="Say the entry" onClick={toggleMic}>
+                    <Mic className="size-4" />
+                  </Button>
+                ) : null}
+                <Button variant="outline" className="h-9 shrink-0 pointer-coarse:h-11" disabled={filling || !sentence.trim()} onClick={() => void fillFromSentence()}>{filling ? "Filling in…" : "Fill in"}</Button>
+              </div>
+            )}
             {quickUsed ? <p className="mt-1.5 text-xs text-muted-foreground">The sentence goes to Anthropic’s Claude with the names of your categories and payment methods. <AiHow feature="quick" /></p> : <p className="mt-1.5 text-xs text-muted-foreground">{mic.supported ? "Type the entry, or tap the mic and say it: your browser turns your voice into text, and UnMoney never gets the audio." : "Type or dictate the entry."} {mic.supported ? "When you tap “Fill in” or stop speaking, the sentence goes" : "“Fill in” sends this sentence"} to Anthropic’s Claude, with the names of your categories and payment methods and the notes you use most. You check the entry before saving. <AiHow feature="quick" /></p>}
           </div>
         ) : null}

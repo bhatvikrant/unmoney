@@ -302,6 +302,7 @@ export default defineSchema({
     .index("by_user_account", ["userId", "accountId"])
     .index("by_user_to_account", ["userId", "toAccountId"])
     .index("by_user_category", ["userId", "categoryId"])
+    .index("by_user_subcategory", ["userId", "subcategoryId"])
     .index("by_repeat", ["repeatId"])
     .index("by_sip", ["sipId"])
     /** The entry made from a mail, so reading that mail again (a second backfill) does not draft it twice. */

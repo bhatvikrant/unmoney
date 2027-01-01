@@ -3,6 +3,7 @@
  * subscription costs a month, and payments that recur without a schedule. Read models only;
  * nothing here counts in a balance or a total (docs/specs/upcoming-bills.md).
  */
+import { filer, isIn } from "./filing";
 import type { Doc } from "../convex/_generated/dataModel";
 import { addDays, diffDays } from "./dates";
 import { horizonFor, type Snapshot } from "./ops";
@@ -67,13 +68,13 @@ export function billsAgainstBudgets(snap: Snapshot, today: string): BillsOutlook
   const end = running.reduce((m, i) => (i.range.to > m ? i.range.to : m), today);
   const bills = upcomingOccurrences(snap, addDays(today, 1), end, today).filter((o) => o.repeat.template.type !== "income");
   const current = new Set(running.map((i) => `${i.budget._id}|${i.range.from}`));
-  const main = new Map(snap.categories.map((c) => [c._id as string, (c.parentId ?? c._id) as string]));
+  const fileOf = filer(snap);
   return budgetImpact(snap, bills.map((o) => ({ ...o.repeat.template, date: o.date })))
     .filter((x) => current.has(`${x.item.budget._id}|${x.item.range.from}`))
     .map((x) => ({
       ...x,
       bills: bills.filter((o) => o.date >= x.item.range.from && o.date <= x.item.range.to
-        && (!x.item.budget.categoryId || (o.repeat.template.type === "expense" && !!o.repeat.template.categoryId && main.get(o.repeat.template.categoryId) === x.item.budget.categoryId))),
+        && (!x.item.budget.categoryId || (o.repeat.template.type === "expense" && isIn(fileOf(o.repeat.template), x.item.budget.categoryId)))),
     }));
 }
 

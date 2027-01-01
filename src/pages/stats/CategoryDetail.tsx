@@ -35,21 +35,21 @@ export default function CategoryDetail() {
   // a subcategory opened from its main category's breakdown: its entries are in the main one's bucket
   const parentId = categoryById.get(id)?.parentId;
   const bucket = parentId ?? id;
-  const list = useMemo(() => statsEntries(view, p.range.from, p.range.to, type).filter((e) => e.bucket === bucket && (!parentId || e.t.subcategoryId === id)).map((e) => e.t).sort(byDateDesc), [view, id, bucket, parentId, p.range.from, p.range.to, type]);
+  const list = useMemo(() => statsEntries(view, p.range.from, p.range.to, type).filter((e) => e.bucket === bucket && (!parentId || e.sub === id)).map((e) => e.t).sort(byDateDesc), [view, id, bucket, parentId, p.range.from, p.range.to, type]);
   const main = breakdown?.items.find((i) => i.id === bucket);
   const item = parentId ? main?.children.find((c) => c.id === id) : main;
   const name = isTransfer ? `Transfer to ${accountName(id.slice(9))}` : parentId ? `${categoryById.get(parentId)?.name ?? ""} › ${categoryById.get(id)?.name ?? ""}` : categoryById.get(id)?.name ?? item?.name ?? "Category";
-  // a main expense category with a budget: its bar for this period, and its limit drawn on each trend bar
+  // an expense category with a budget (a subcategory has one when it was a main category before): its bar for this period, and its limit drawn on each trend bar
   // (a custom range is shown against the monthly budget of each month, as its trend runs by month)
   const budgetPeriod = p.period === "custom" ? "monthly" : p.period;
   const budget = useMemo(() => {
-    if (type !== "expense" || parentId || isTransfer) return null;
+    if (type !== "expense" || isTransfer) return null;
     const find = (key: string) => budgetStatus(view, budgetPeriod, key)?.perCategory.find((i) => i.budget.categoryId === id);
     const now = p.period === "custom" ? undefined : find(p.key);
     const limits = ranges.map((r) => find(r.key)?.limit);
     return limits.some((l) => l !== undefined) ? { now, status: p.period === "custom" ? undefined : budgetStatus(view, budgetPeriod, p.key), limits } : null;
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [view, type, parentId, isTransfer, id, budgetPeriod, p.period, p.key, rangeKey]);
+  }, [view, type, isTransfer, id, budgetPeriod, p.period, p.key, rangeKey]);
   const today = useToday();
   const pace = useMemo(() => (budget?.now && budget.status ? budgetPace(view, budgetPeriod, budget.status, today).get(budget.now.budget._id) : undefined), [view, budget, budgetPeriod, today]);
   // a bar opens its period; from a custom range, that month
