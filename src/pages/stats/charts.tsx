@@ -69,6 +69,15 @@ export function CategoryPie({ items: all }: { items: { id: string; name: string;
 
 const barConfig = { major: { label: "Amount" } } satisfies ChartConfig;
 
+/** As `columnAt`, for a line: its first and last points sit on the edges of the plot area, so the nearest point. */
+function pointAt(e: React.MouseEvent<HTMLElement>, n: number, clamp = false) {
+  const plot = e.currentTarget.querySelector(".recharts-cartesian-grid")?.getBoundingClientRect();
+  // half a step past either edge is still the point on it
+  const slack = plot && n > 1 ? plot.width / (n - 1) / 2 : 0;
+  if (!plot || !plot.width || !n || (!clamp && (e.clientX < plot.left - slack || e.clientX > plot.right + slack))) return null;
+  return Math.max(0, Math.min(n - 1, Math.round(((e.clientX - plot.left) / plot.width) * (n - 1))));
+}
+
 /**
  * The column under the pointer, from where it is in the plot area; outside it, null, or with `clamp` the nearest one.
  * Not the chart's own active index: on a touch screen its events carry the state from before the move, one column behind.
@@ -79,9 +88,44 @@ function columnAt(e: React.MouseEvent<HTMLElement>, n: number, clamp = false) {
   return Math.max(0, Math.min(n - 1, Math.floor(((e.clientX - plot.left) / plot.width) * n)));
 }
 
+/** How far a finger goes sideways before it is sliding along the chart. Less is a tap, or a scroll of the page that began here. */
+const SLIDE_PX = 8;
+
+/**
+ * A finger on a chart, for what follows it: `onAt` is told of each column it reaches, and `onScrub` of the same ones
+ * once the finger is sliding along the chart, then once more with `done` when it lifts (iOS sends no click after a
+ * slide). A page scroll that began on the chart picks nothing: `onAt` gets null.
+ */
+function useFinger(at: (e: React.PointerEvent<HTMLElement>, clamp: boolean) => number | null, onAt: (i: number | null) => void, onScrub?: (index: number, done: boolean) => void) {
+  const finger = useRef<{ i: number; x: number; sliding: boolean } | null>(null);
+  const track = (e: React.PointerEvent<HTMLElement>) => {
+    if (!e.isPrimary) return;
+    // a slide that began on the chart keeps the first or last column when it runs past the edge
+    const i = at(e, finger.current !== null);
+    if (i === null) return;
+    const f = finger.current ?? { i: -1, x: e.clientX, sliding: false };
+    if (!finger.current) { finger.current = f; e.currentTarget.setPointerCapture(e.pointerId); }
+    const began = !f.sliding && Math.abs(e.clientX - f.x) >= SLIDE_PX;
+    if (began) f.sliding = true;
+    const moved = i !== f.i;
+    f.i = i;
+    if (moved) onAt(i);
+    if (f.sliding && (began || moved)) onScrub?.(i, false);
+  };
+  const lift = (e: React.PointerEvent<HTMLElement>) => {
+    const f = finger.current;
+    if (!e.isPrimary || !f) return;
+    finger.current = null;
+    // the browser took the touch over to scroll the page
+    if (e.type === "pointercancel" && !f.sliding) { if (onScrub) onAt(null); return; }
+    onScrub?.(f.i, true);
+  };
+  return { track, lift };
+}
+
 /** `onPick`: tapping a bar (anywhere in its column, so a tiny bar is still easy to hit) opens that period. */
 /** `limit` draws the dashed line; `limits` (one per bar, else `limit`) decides which bars are over. */
-/** `onScrub`: a finger is on this bar, for what follows the chart as it slides; `done` once it lifts. iOS sends no click after a slide. */
+/** `onScrub`: a finger is on this bar, for what follows the chart as it slides; `done` once it lifts. Goes with `selected`. */
 /** `selected`: the bar being looked at; the others are dimmed. */
 /**
  * A figure above the chart follows your finger or pointer across the bars, rolling to each bar's
@@ -95,28 +139,18 @@ export function TrendBars({ data, color = "var(--expense)", limit, limits, onPic
   const [hover, setHover] = useState<number | null>(null);
   const rows = data.map((d, i) => ({ ...d, major: toMajor(d.amount, settings.decimals), limit: limits?.[i] ?? limit }));
   const fillFor = (d: { amount: number; limit?: number }) => (d.limit === undefined ? color : d.amount > d.limit ? "var(--expense)" : "var(--income)");
-  // the bar under the finger while one is down
-  const finger = useRef<number | null>(null);
+  const show = (i: number | null) => { if (i === hover) return; setHover(i); if (i !== null) play("tick"); };
+  const finger = useFinger((e, clamp) => columnAt(e, rows.length, clamp), show, onScrub);
   const track = (e: React.PointerEvent<HTMLElement>) => {
-    const touch = e.pointerType === "touch";
-    if (touch && !e.isPrimary) return;
-    // a slide that began on the bars keeps the first or last one when it runs past the edge
-    const i = columnAt(e, rows.length, touch && finger.current !== null);
-    if (i === null) return;
-    if (touch && i !== finger.current) {
-      if (finger.current === null) e.currentTarget.setPointerCapture(e.pointerId);
-      finger.current = i;
-      onScrub?.(i, false);
-    }
-    if (i === hover) return;
-    setHover(i);
-    play("tick");
+    if (e.pointerType === "touch") return finger.track(e);
+    const i = columnAt(e, rows.length);
+    if (i !== null) show(i);
   };
-  // also when the browser takes the touch over to scroll: what shows is what stays picked
   const lift = (e: React.PointerEvent<HTMLElement>) => {
-    if (e.pointerType !== "touch" || !e.isPrimary || finger.current === null) return;
-    onScrub?.(finger.current, true);
-    finger.current = null;
+    if (e.pointerType !== "touch") return;
+    finger.lift(e);
+    // the bar it lifted from is the selected one now, and follows the period from here on
+    if (onScrub) setHover(null);
   };
   const focus = hover !== null && hover < rows.length ? hover : selected;
   const shown = rows[focus ?? rows.length - 1];
@@ -150,11 +184,17 @@ export function TrendBars({ data, color = "var(--expense)", limit, limits, onPic
 
 const lineConfig = { major: { label: "Balance", color: "var(--chart-1)" } } satisfies ChartConfig;
 
-export function BalanceLine({ data }: { data: { label: string; balance: number }[] }) {
+/** `onPick`, `onScrub` and `selected` as on TrendBars, where a point stands for a period: the selected one has a line through it. */
+export function BalanceLine({ data, onPick, onScrub, selected }: { data: { label: string; balance: number }[]; onPick?: (index: number) => void; onScrub?: (index: number, done: boolean) => void; selected?: number }) {
   const { fmt, settings } = useApp();
+  const finger = useFinger((e, clamp) => pointAt(e, data.length, clamp), (i) => { if (i !== null) play("tick"); }, onScrub);
+  const touch = (on: (e: React.PointerEvent<HTMLElement>) => void) => (onScrub ? (e: React.PointerEvent<HTMLElement>) => { if (e.pointerType === "touch") on(e); } : undefined);
+  const track = touch(finger.track), lift = touch(finger.lift);
+  const mark = selected === undefined ? undefined : data[selected]?.label;
   const rows = data.map((d) => ({ ...d, major: toMajor(d.balance, settings.decimals) }));
   return (
-    <ChartContainer config={lineConfig} className="h-44 w-full">
+    <ChartContainer config={lineConfig} className={cn("h-44 w-full touch-pan-y", onPick && "cursor-pointer")} onClick={onPick ? (e) => { const i = pointAt(e, data.length); if (i !== null) onPick(i); } : undefined}
+      onPointerDown={track} onPointerMove={track} onPointerUp={lift} onPointerCancel={lift}>
       <AreaChart accessibilityLayer data={rows} margin={{ top: 12, right: 12, left: 0, bottom: 0 }}>
         <defs>
           <linearGradient id="balance-fill" x1="0" y1="0" x2="0" y2="1">
@@ -165,6 +205,7 @@ export function BalanceLine({ data }: { data: { label: string; balance: number }
         <CartesianGrid vertical={false} />
         <XAxis dataKey="label" tickLine={false} axisLine={false} tickMargin={8} interval="preserveStartEnd" minTickGap={24} />
         <YAxis tickLine={false} axisLine={false} width={44} tickFormatter={axisTick} domain={["auto", "auto"]} />
+        {mark !== undefined ? <ReferenceLine x={mark} stroke="var(--muted-foreground)" strokeDasharray="4 4" /> : null}
         <ChartTooltip cursor={{ stroke: "var(--border)" }} content={<ChartTooltipContent formatter={(_v, _n, item) => <Row color="var(--color-major)" name="Balance" value={fmt(item.payload?.balance ?? 0)} />} />} />
         <Area type="monotone" dataKey="major" stroke="var(--color-major)" strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" fill="url(#balance-fill)"
           dot={rows.length <= 12 ? { r: 3, fill: "var(--color-major)", stroke: "var(--background)", strokeWidth: 2 } : false}

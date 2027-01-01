@@ -370,7 +370,7 @@ function readScrolls(): Record<string, number> {
  */
 function ScrollToTop() {
   const location = useLocation();
-  const { pathname, key } = location;
+  const { pathname, key, state } = location;
   const navType = useNavigationType();
   const isWide = useMediaQuery(WIDE);
   // Read through a ref so crossing the breakpoint doesn't count as a page change.
@@ -409,6 +409,8 @@ function ScrollToTop() {
     // menu), unless something on the page already took focus, such as Search's box.
     const main = document.getElementById("main");
     if (moved && main && !main.contains(document.activeElement)) main.focus({ preventScroll: true });
+    // picking a bar or a point of a chart changes the period under it, not the page: the chart stays under the finger
+    if (!moved && navType !== "POP" && (state as { keepScroll?: boolean } | null)?.keepScroll) { scrolls.current[key] = window.scrollY; return; }
     const target = navType === "POP" ? scrolls.current[key] ?? 0 : 0;
     window.scrollTo(0, target);
     if (!target) return;
@@ -429,6 +431,6 @@ function ScrollToTop() {
       window.removeEventListener("wheel", stop);
       window.removeEventListener("touchstart", stop);
     };
-  }, [key, pathname, navType]);
+  }, [key, pathname, navType, state]);
   return null;
 }
