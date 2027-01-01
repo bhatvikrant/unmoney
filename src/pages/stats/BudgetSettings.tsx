@@ -63,10 +63,12 @@ export default function BudgetSettings() {
   const keyLabel = periodKeyLabel(period, key);
   const nextWord = period === "weekly" ? "week" : period === "yearly" ? "year" : "month";
   const mains = categories.filter((c) => c.type === "expense" && !c.parentId && !c.deletedAt && !c.archivedAt);
+  // and those the total already leaves out that have become subcategories since: still left out, so still shown
+  const leavable = [...mains, ...categories.filter((c) => c.parentId && !c.deletedAt && !c.archivedAt && budgets.some((b) => b.period === period && b.exclude?.includes(c._id)))];
   const available = mains.filter((c) => !list.some((b) => b.categoryId === c._id));
   const hasTotal = list.some((b) => !b.categoryId);
   // only categories that can still be picked: a merged-away one stays out of the list
-  const guessed = (b?: (typeof budgets)[number]) => [...leftOutOf(view, b ?? { exclude: undefined })].filter((c) => mains.some((m) => m._id === c));
+  const guessed = (b?: (typeof budgets)[number]) => [...leftOutOf(view, b ?? { exclude: undefined })].filter((c) => leavable.some((m) => m._id === c));
   const isTotal = dialog?.categoryId === "total";
   async function askAi() {
     if (!dialog) return;
@@ -177,13 +179,13 @@ export default function BudgetSettings() {
                   </div>
                   <p className="text-xs text-muted-foreground">Money that isn’t spending, like investments, savings or paying someone back, doesn’t use up the total.</p>
                   <div className="max-h-48 overflow-y-auto rounded-md border divide-y">
-                    {mains.map((c) => {
+                    {leavable.map((c) => {
                       const on = dialog.exclude.includes(c._id);
                       return (
                         <label key={c._id} className="flex items-start gap-3 px-3 py-2">
                           <Checkbox className="mt-0.5" checked={on} onCheckedChange={(v) => setDialog({ ...dialog, exclude: v ? [...dialog.exclude, c._id] : dialog.exclude.filter((x) => x !== c._id) })} />
                           <span className="min-w-0">
-                            <span className="block text-sm">{c.name}</span>
+                            <span className="block text-sm">{c.parentId ? `${categories.find((p) => p._id === c.parentId)?.name} › ${c.name}` : c.name}</span>
                             {on && why[c._id] ? <span className="block text-xs text-muted-foreground">{why[c._id]}</span> : null}
                           </span>
                         </label>

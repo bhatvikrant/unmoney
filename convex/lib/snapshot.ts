@@ -81,6 +81,8 @@ export async function loadTransactions(ctx: QueryCtx | MutationCtx, userId: Id<"
     const cat = id ? await ctx.db.get(id) : null;
     if (!id || !cat || cat.userId !== userId) continue;
     add(await byCategory(id));
+    // one that moved in under it may still have entries naming only themselves (shared/filing.ts). Added while iterating: a Set visits them too
+    for (const sub of await ctx.db.query("categories").withIndex("by_user_type", (q) => q.eq("userId", userId).eq("type", cat.type)).collect()) if (sub.parentId === id) categories.add(sub._id);
     // an entry filed under a subcategory carries its parent, now or at the time, as categoryId
     add(await ctx.db.query("transactions").withIndex("by_user_subcategory", (q) => q.eq("userId", userId).eq("subcategoryId", id)).collect());
   }
@@ -168,6 +170,8 @@ export async function runOps(ctx: MutationCtx, userId: Id<"users">, ops: Op[]): 
   const parents = new Map(before.categories.map((c) => [c._id as string, c.parentId]));
   for (const c of snap.categories) {
     if (parents.get(c._id) === c.parentId) continue;
+    // one just made has nothing filed under it, unless it was also moved in this batch (all done offline)
+    if (!parents.has(c._id) && !applied.some((op) => op.kind === "categories.update" || op.kind === "categories.applyCleanup")) continue;
     await ctx.scheduler.runAfter(0, internal.refile.category, { userId, categoryId: (idMap[c._id] ?? c._id) as Id<"categories"> });
   }
   // A wipe or restore done in chunks named only the entries the device knew; sweep the rest away.

@@ -5,6 +5,7 @@
  */
 import type { Doc, Id } from "../../convex/_generated/dataModel";
 import { normNote } from "../categoryLint";
+import { refiled } from "../filing";
 
 export type MerchantMemory = { note: string; categoryId?: Id<"categories">; subcategoryId?: Id<"categories"> };
 /** At most this many merchants are remembered per connection. */
@@ -49,9 +50,8 @@ export function mergeMerchants(current: Record<string, MerchantMemory>, learned:
 
 /**
  * A proposal with what the user taught for its merchant: their note, and their category when it
- * still exists and is of the proposal's type. A subcategory that is not under that category (moved
- * since, or learned from an entry with a mismatched pair) is left out: the draft could not be saved
- * with it. Transfers are left alone.
+ * still exists and is of the proposal's type, where it sits now if it moved since (filing.ts). A
+ * deleted subcategory is left out. Transfers are left alone.
  */
 export function applyMerchantMemory<P extends Pick<Doc<"drafts">["proposal"], "type" | "note" | "categoryId" | "subcategoryId">>(
   p: P, merchant: string, map: Record<string, MerchantMemory> | undefined, categories: Pick<Doc<"categories">, "_id" | "type" | "parentId" | "deletedAt">[],
@@ -59,7 +59,9 @@ export function applyMerchantMemory<P extends Pick<Doc<"drafts">["proposal"], "t
   if (!map || p.type === "transfer") return p;
   const mem = map[merchantKey(merchant)];
   if (!mem) return p;
-  const cat = mem.categoryId ? categories.find((c) => c._id === mem.categoryId && !c.deletedAt) : undefined;
-  const sub = cat && mem.subcategoryId ? categories.find((c) => c._id === mem.subcategoryId && c.parentId === cat._id && !c.deletedAt) : undefined;
+  const live = (id: string | undefined) => (id ? categories.find((c) => c._id === id && !c.deletedAt) : undefined);
+  const at = refiled({ categoryId: mem.categoryId, subcategoryId: live(mem.subcategoryId)?._id }, (id) => categories.find((c) => c._id === id));
+  const cat = live(at.categoryId);
+  const sub = live(at.subcategoryId);
   return { ...p, note: mem.note || p.note, ...(cat && cat.type === p.type ? { categoryId: cat._id, subcategoryId: sub?._id } : {}) };
 }

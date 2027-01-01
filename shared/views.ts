@@ -2,7 +2,7 @@
  * Read models computed from a Snapshot. These are the old Convex queries, rewritten as pure
  * functions so every screen can render from the local replica without a network.
  */
-import { filer, isIn, isInAny, type Filing } from "./filing";
+import { filer, isIn, isInAny, type Filing, storedSnapshot } from "./filing";
 import type { Doc, Id } from "../convex/_generated/dataModel";
 import { PASSCODE_FIELDS, type Snapshot } from "./ops";
 import {
@@ -450,7 +450,8 @@ const omit = <T extends object, K extends string>(o: T, keys: readonly K[]): Omi
   return out;
 };
 
-export function backupExport(snap: Snapshot) {
+export function backupExport(view: Snapshot) {
+  const snap = storedSnapshot(view);
   const settings = settingsOf(snap);
   return {
     version: 1,

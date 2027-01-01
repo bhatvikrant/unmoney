@@ -1,6 +1,8 @@
 import { expect, test } from "vitest";
 import type { Id } from "../convex/_generated/dataModel";
 import { filedSnapshot } from "./filing";
+import { buildBudgetInput } from "./budgetAi";
+import { applyMerchantMemory, merchantKey } from "./gmail/learn";
 import { applyOp, emptySnapshot, type Snapshot } from "./ops";
 import { budgetEntries, budgetStatus, statsByCategory, statsEntries, statsTrend, txCsvRows, txSearch } from "./views";
 
@@ -98,6 +100,39 @@ test("an entry made offline lands where its category sits by the time it syncs",
   s = run(s, "categories.remove", { id: travel });
   s = run(s, "transactions.update", { ...entry, id: old._id, categoryId: travel, subcategoryId: flights, amount: 3001 });
   expect(s.transactions.find((t) => t._id === old._id)).toMatchObject({ amount: 3001, categoryId: travel, subcategoryId: flights });
+});
+
+test("an entry still naming an old main category that was deleted since is kept, as its own category is alive", () => {
+  let s = setup();
+  const [travel, bike, rides] = [id(s, "Travel"), id(s, "Bike"), id(s, "Rides")];
+  const entry = { accountId: s.accounts[0]._id, tags: [], photoIds: [], note: "", date: "2026-02-01", type: "expense", categoryId: travel, subcategoryId: bike, amount: 77 };
+  s = move(s, "Bike");
+  s = run(s, "categories.remove", { id: travel });
+  s = run(s, "transactions.create", entry);
+  expect(s.transactions.at(-1)).toMatchObject({ amount: 77, categoryId: bike });
+  expect(s.transactions.at(-1)!.subcategoryId).toBeUndefined();
+  const flights = s.transactions.find((t) => t.amount === 3000)!._id;
+  s = run(s, "transactions.bulkUpdate", { ids: [flights], categoryId: travel, subcategoryId: bike });
+  expect(s.transactions.find((t) => t._id === flights)!.categoryId).toBe(bike);
+  // a category that is deleted itself still takes nothing new
+  s = run(s, "categories.remove", { id: rides });
+  expect(() => run(s, "transactions.create", { ...entry, categoryId: rides, subcategoryId: undefined })).toThrow("deleted");
+});
+
+test("what was learned for a merchant follows the category both ways", () => {
+  let s = setup();
+  const [travel, bike, flights] = [id(s, "Travel"), id(s, "Bike"), id(s, "Flights")];
+  const fill = (x: Snapshot, pair: object) => applyMerchantMemory({ type: "expense", note: "Shop" }, "Shop", { [merchantKey("Shop")]: { note: "Shop", ...pair } }, x.categories) as { categoryId?: string; subcategoryId?: string };
+  s = move(s, "Flights", travel);
+  s = move(s, "Bike");
+  expect(fill(s, { categoryId: flights })).toMatchObject({ categoryId: travel, subcategoryId: flights });
+  expect(fill(s, { categoryId: travel, subcategoryId: bike }).categoryId).toBe(bike);
+});
+
+test("the shares the budget suggestion is asked about follow the move", () => {
+  const s = move(setup(), "Bike");
+  const { input } = buildBudgetInput(s.categories, s.transactions.filter((t) => t.amount < 1000));
+  expect(Object.fromEntries(input.categories.filter((c) => c.share).map((c) => [c.name, c.share]))).toEqual({ Travel: 83, Bike: 17 });
 });
 
 test("a subcategory made offline under a category that became one itself is kept, beside it", () => {

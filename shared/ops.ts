@@ -7,7 +7,7 @@
  * (`tmp_<opId>_<n>`) on both sides, so the server can tell the client which real id each
  * one received.
  */
-import { filer, refiled, type Filed } from "./filing";
+import { filer, refiled, storedAs, type Filed } from "./filing";
 import type { Doc, Id } from "../convex/_generated/dataModel";
 import { addMonths, diffDays, todayISO } from "./dates";
 import { currencyInfo } from "./currencies";
@@ -736,10 +736,10 @@ class Work {
    */
   private filed<T extends Table, D extends Partial<Doc<T>>>(table: T, doc: D): D {
     const get = (id: string) => this.get("categories", id);
-    if (table === "transactions") return refiled(doc as Filed, get) as D;
+    if (table === "transactions") return storedAs(doc as Filed, get) as D;
     if (table !== "repeats" && table !== "bookmarks") return doc;
     const { template } = doc as { template?: Filed };
-    return template ? { ...doc, template: refiled(template, get) } : doc;
+    return template ? { ...doc, template: storedAs(template, get) } : doc;
   }
   /** The id of the op being applied: the same on the device and the server, so ids made from it agree. */
   get opId(): string {
@@ -835,7 +835,10 @@ const nextOrder = (docs: { order: number }[]) => Math.max(-1, ...docs.map((d) =>
  */
 function validateTx(w: Work, t: TxFields, was?: Pick<Doc<"transactions">, "accountId" | "toAccountId" | "categoryId" | "subcategoryId">): TxFields {
   if (!isDate(t.date)) throw new Error("Bad date");
-  const now = was && refiled(was, (id) => w.get("categories", id));
+  const get = (id: string) => w.get("categories", id);
+  // checked where it will be filed: the main category it still names may have been deleted after its own moved out of it
+  if (t.type !== "transfer") t = refiled(t, get);
+  const now = was && refiled(was, get);
   const kept = new Set([was?.accountId, was?.toAccountId, was?.categoryId, was?.subcategoryId, now?.categoryId, now?.subcategoryId].filter(Boolean));
   for (const [table, id, what] of [["accounts", t.accountId, "account"], ["accounts", t.type === "transfer" ? t.toAccountId : undefined, "account"],
     ["categories", t.type === "transfer" ? undefined : t.categoryId, "category"], ["categories", t.type === "transfer" ? undefined : t.subcategoryId, "category"]] as const) {
@@ -861,9 +864,10 @@ function validateTx(w: Work, t: TxFields, was?: Pick<Doc<"transactions">, "accou
     if (cat.type !== t.type) throw new Error("Category type does not match");
     if (t.subcategoryId) {
       const sub = w.must("categories", t.subcategoryId, "Pick a category");
-      // under another parent by now? Then that is where it is filed (Work.filed)
       if (sub.type !== t.type) throw new Error("Category type does not match");
     }
+    // left where it was: it keeps the ids it has, which can say more than is shown (storedAs)
+    if (was?.categoryId && now?.categoryId === t.categoryId && now?.subcategoryId === t.subcategoryId) Object.assign(c, { categoryId: was.categoryId, subcategoryId: was.subcategoryId });
     c.toAccountId = undefined;
     c.feeAmount = undefined;
   }
@@ -1040,7 +1044,7 @@ function applyCleanup(w: Work, steps: CleanupStep[]): CleanupResult {
       const cur = current(tx);
       const next = fn(cur, tx.note);
       if (!next || samePair(pairOf(tx), next)) continue;
-      if (!entryFrom.has(tx._id)) entryFrom.set(tx._id, cur);
+      if (!entryFrom.has(tx._id)) entryFrom.set(tx._id, pairOf(tx));
       w.patch("transactions", tx._id, { categoryId: next[0], subcategoryId: next[1] });
     }
     if (!templates) return;
@@ -1051,7 +1055,7 @@ function applyCleanup(w: Work, steps: CleanupStep[]): CleanupResult {
         const next = fn(cur, d.template.note);
         if (!next || samePair(pairOf(d.template), next)) continue;
         const key = `${table}:${d._id}`;
-        if (!tplFrom.has(key)) tplFrom.set(key, { table, id: d._id, from: cur });
+        if (!tplFrom.has(key)) tplFrom.set(key, { table, id: d._id, from: pairOf(d.template) });
         w.patch(table, d._id as never, { template: clean({ ...d.template, categoryId: next[0], subcategoryId: next[1] }) } as never);
       }
     }
@@ -1286,7 +1290,7 @@ function resumePaused(w: Work) {
   const today = new Date(w.at).toISOString().slice(0, 10);
   for (const r of [...w.snap.repeats]) {
     if (!r.pausedForDeleted) continue;
-    const t = r.template;
+    const t = refiled(r.template, (id) => w.get("categories", id));
     if (!live("accounts", t.accountId) || !live("accounts", t.toAccountId) || !live("categories", t.categoryId) || !live("categories", t.subcategoryId)) continue;
     let next = r.nextDate;
     for (let guard = 0; next < today && guard < 1000; guard++) next = nextOccurrence(next, r.startDate, r.frequency);
@@ -2274,7 +2278,8 @@ const handlers: Handlers = {
     for (const rep of [...w.snap.repeats]) {
       if (!rep.active || rep.nextDate > horizon) continue;
       // a schedule whose account or category was deleted stops instead of filling a hidden account
-      const tpl = rep.template;
+      // (asked of where that category is now: its old main category may be gone while it lives on)
+      const tpl = refiled(rep.template, (id) => w.get("categories", id));
       const gone = [w.get("accounts", tpl.accountId), tpl.toAccountId ? w.get("accounts", tpl.toAccountId) : null, tpl.categoryId ? w.get("categories", tpl.categoryId) : null]
         .some((d) => d === undefined || d?.deletedAt);
       if (gone) { w.patch("repeats", rep._id, { active: false, pausedForDeleted: true }); continue; }
@@ -2449,7 +2454,8 @@ const handlers: Handlers = {
     if (b.categoryId) throw new Error("Only a total budget leaves categories out");
     if (categoryIds) for (const c of categoryIds) {
       const cat = w.must("categories", c, "Pick a category");
-      if (cat.type !== "expense" || cat.parentId) throw new Error("Leave out main expense categories");
+      // one it already leaves out may have become a subcategory since: it stays left out until unpicked
+      if (cat.type !== "expense" || (cat.parentId && !b.exclude?.includes(c))) throw new Error("Leave out main expense categories");
     }
     w.patch("budgets", id, { exclude: categoryIds ? [...new Set(categoryIds)] : undefined });
   },
@@ -2525,10 +2531,15 @@ const handlers: Handlers = {
     const catIds = new Map<string, Id<"categories">>();
     const cats = data.categories ?? [];
     for (const c of cats.filter((x) => !x.parentId)) catIds.set(c._id as string, w.insert("categories", { ...strip(c), parentId: undefined } as never));
-    for (const c of cats.filter((x) => x.parentId)) {
-      const parentId = catIds.get(c.parentId as string);
-      if (!parentId) continue;
-      catIds.set(c._id as string, w.insert("categories", { ...strip(c), parentId } as never));
+    // each after its parent: a deleted subcategory's parent may be a subcategory itself by now
+    for (let left = cats.filter((x) => x.parentId), before = -1; left.length && left.length !== before;) {
+      before = left.length;
+      left = left.filter((c) => {
+        const parentId = catIds.get(c.parentId as string);
+        if (!parentId) return true;
+        catIds.set(c._id as string, w.insert("categories", { ...strip(c), parentId } as never));
+        return false;
+      });
     }
     const mapTemplate = (t: Record<string, unknown>): Record<string, unknown> => ({
       ...t,

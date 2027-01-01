@@ -8,7 +8,7 @@ import { internalMutation, type MutationCtx } from "./_generated/server";
 import { internal } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";
 import { patchSynced } from "./lib/changes";
-import { refiled } from "../shared/filing";
+import { storedAs } from "../shared/filing";
 
 const BATCH = 200;
 
@@ -22,7 +22,7 @@ type Get = Awaited<ReturnType<typeof categoriesOf>>;
 /** Files one document right; says whether it was wrong. With `dryRun` it only says so. */
 async function fix(ctx: MutationCtx, d: Doc<"transactions"> | Doc<"repeats"> | Doc<"bookmarks">, get: Get, dryRun = false): Promise<boolean> {
   const was = "template" in d ? d.template : d;
-  const now = refiled(was, get);
+  const now = storedAs(was, get);
   if (now === was) return false;
   if (!dryRun) {
     const ids = { categoryId: now.categoryId, subcategoryId: now.subcategoryId };

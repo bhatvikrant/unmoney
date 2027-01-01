@@ -39,6 +39,17 @@ export function refiled<T extends Filed>(x: T, get: Get): T {
   return { ...x, categoryId: main, subcategoryId: sub };
 }
 
+/**
+ * `x` as it should be stored: filed as now, unless that would forget the category it names. That
+ * happens only to a deleted subcategory whose main category has moved under another: there is no
+ * third level to show it on, but the entry keeps naming it, so moving back or restoring it loses nothing.
+ */
+export function storedAs<T extends Filed>(x: T, get: Get): T {
+  const now = refiled(x, get);
+  const exact = x.subcategoryId && get(x.subcategoryId) ? x.subcategoryId : x.categoryId;
+  return now.categoryId === exact || now.subcategoryId === exact ? now : x;
+}
+
 /** Does something filed there count under this category, main or sub? */
 export const isIn = (f: Filing, id: string | undefined): boolean => id !== undefined && (f.main === id || f.sub === id);
 export const isInAny = (f: Filing, ids: ReadonlySet<string> | undefined): boolean => !!ids?.size && ((!!f.main && ids.has(f.main)) || (!!f.sub && ids.has(f.sub)));
@@ -54,6 +65,10 @@ export function filer(snap: Pick<Snapshot, "categories">): (x: Filed) => Filing 
   return (x) => placeOf(x, get);
 }
 
+const storedSnapshots = new WeakMap<Snapshot, Snapshot>();
+/** What a filed snapshot was made from: the ids as stored, for a backup to keep (see storedAs). */
+export const storedSnapshot = (snap: Snapshot): Snapshot => storedSnapshots.get(snap) ?? snap;
+
 /** The snapshot with every entry, repeat, bookmark and waiting draft filed where its category sits now. What is already right keeps its identity. */
 export function filedSnapshot(snap: Snapshot): Snapshot {
   const get = getter(snap.categories);
@@ -67,6 +82,8 @@ export function filedSnapshot(snap: Snapshot): Snapshot {
   const repeats = each(snap.repeats, template);
   const bookmarks = each(snap.bookmarks, template);
   const drafts = each(snap.drafts, (d) => { const p = refiled(d.proposal, get); return p === d.proposal ? d : { ...d, proposal: p }; });
-  return transactions === snap.transactions && repeats === snap.repeats && bookmarks === snap.bookmarks && drafts === snap.drafts
-    ? snap : { ...snap, transactions, repeats, bookmarks, drafts };
+  if (transactions === snap.transactions && repeats === snap.repeats && bookmarks === snap.bookmarks && drafts === snap.drafts) return snap;
+  const filed = { ...snap, transactions, repeats, bookmarks, drafts };
+  storedSnapshots.set(filed, storedSnapshot(snap));
+  return filed;
 }
