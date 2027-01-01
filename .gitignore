@@ -27,3 +27,6 @@ dist-ssr
 dev-dist
 .vercel
 .env*
+# end-to-end tests (e2e/stack.ts)
+.e2e
+.e2e-results
