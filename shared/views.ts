@@ -2,6 +2,7 @@
  * Read models computed from a Snapshot. These are the old Convex queries, rewritten as pure
  * functions so every screen can render from the local replica without a network.
  */
+import { filer, isIn, isInAny, type Filing } from "./filing";
 import type { Doc, Id } from "../convex/_generated/dataModel";
 import { PASSCODE_FIELDS, type Snapshot } from "./ops";
 import {
@@ -471,25 +472,6 @@ export function backupExport(snap: Snapshot) {
 
 export type CategoryStat = { id: string; name: string; amount: number; children: { id: string; name: string; amount: number }[]; pct: number };
 
-export type Filing = { main?: string; sub?: string };
-
-/**
- * Where an entry counts: its main category and, if any, its subcategory, going by where the category
- * sits now rather than where it sat when the entry was saved. Every total (Stats, trends, budgets,
- * recaps) asks this, so a category that was moved can't count in one figure and be missing from another.
- */
-export function filer(snap: Snapshot): (x: { categoryId?: string; subcategoryId?: string }) => Filing {
-  const byId = new Map<string, Doc<"categories">>(snap.categories.map((c) => [c._id, c]));
-  return (x) => {
-    let c = (x.subcategoryId ? byId.get(x.subcategoryId) : undefined) ?? (x.categoryId ? byId.get(x.categoryId) : undefined);
-    if (!c) return { main: x.categoryId };
-    // a deleted subcategory of a category that has since moved under another: it counts as that category
-    const parent = c.parentId ? byId.get(c.parentId) : undefined;
-    if (parent?.parentId) c = parent;
-    return c.parentId ? { main: c.parentId, sub: c._id } : { main: c._id };
-  };
-}
-
 /**
  * Every entry the Stats tab counts for a period, with the amount it counts and its bucket: a main
  * category id, "none" (uncategorised), "transfer:<account>" or "fees", and its subcategory. The category screen lists
@@ -582,7 +564,7 @@ export function statsTrend(snap: Snapshot, type: "income" | "expense", categoryI
         // the same buckets as statsEntries, so a bar is always the figure its period shows
         // (of a transfer, only the part in this bucket: the amount, or the fee for "fees")
         a = entryBuckets(t, a, catIds, fileOf).reduce((s, b) => s + (b.bucket === categoryId || b.sub === categoryId ? b.amount : 0), 0);
-      } else if (skip?.size && t.type === "expense" && skip.has(fileOf(t).main ?? "")) continue;
+      } else if (skip?.size && t.type === "expense" && isInAny(fileOf(t), skip)) continue;
       amount += a;
     }
     return { key: r.key, amount };
@@ -620,19 +602,20 @@ export function budgetStatus(snap: Snapshot, period: Doc<"budgets">["period"], k
   const ledger = ledgerOf(snap);
   const range = periodRange(period, key, settings.monthStartDay, settings.weekStartDay);
   const fileOf = filer(snap);
+  const budgets = snap.budgets.filter((b) => b.period === period);
+  // what the total counts: everything but the categories it leaves out
+  const skip = leftOutOf(snap, budgets.find((b) => !b.categoryId));
   const spentByCat = new Map<string, number>();
   let spentAll = 0;
   for (const t of snap.transactions) {
     if (t.date < range.from || t.date > range.to) continue;
     const k = kindsOf(t, ledger);
     if (!k.expense) continue;
-    spentAll += k.expense;
-    const { main } = fileOf(t);
-    if (main) spentByCat.set(main, (spentByCat.get(main) ?? 0) + k.expense);
+    const f = fileOf(t);
+    if (!isInAny(f, skip)) spentAll += k.expense;
+    // under its subcategory too: a budget stays with its category when that moves under another
+    for (const c of [f.main, f.sub]) if (c) spentByCat.set(c, (spentByCat.get(c) ?? 0) + k.expense);
   }
-  const budgets = snap.budgets.filter((b) => b.period === period);
-  // what the total counts: everything but the categories it leaves out
-  for (const c of leftOutOf(snap, budgets.find((b) => !b.categoryId))) spentAll -= spentByCat.get(c) ?? 0;
   const carried = carryOver(snap, budgets, period, key);
   const items = budgets
     .map((b) => {
@@ -657,8 +640,8 @@ export function budgetEntries(snap: Snapshot, categoryId: string | undefined, fr
   return snap.transactions
     .filter((t) => {
       if (t.date < from || t.date > to || !kindsOf(t, ledger).expense) return false;
-      const { main } = fileOf(t);
-      return categoryId ? main === categoryId : !(main && skip?.has(main));
+      const f = fileOf(t);
+      return categoryId ? isIn(f, categoryId) : !isInAny(f, skip);
     })
     .sort(byDateDesc);
 }
@@ -688,8 +671,8 @@ export function budgetAverage(snap: Snapshot, categoryId: string | undefined, pe
     if (t.date < from || t.date > to) continue;
     const e = kindsOf(t, ledger).expense;
     if (!e) continue;
-    const { main } = fileOf(t);
-    if (categoryId ? main !== categoryId : main && skip?.has(main)) continue;
+    const f = fileOf(t);
+    if (categoryId ? !isIn(f, categoryId) : isInAny(f, skip)) continue;
     spent += e;
   }
   const per = period === "weekly" ? (spent * 7) / (diffDays(from, to) + 1) : period === "yearly" ? (spent * 12) / n : spent / n;
@@ -730,9 +713,9 @@ function carryOver(snap: Snapshot, budgets: Doc<"budgets">[], period: Doc<"budge
     const e = kindsOf(t, ledger).expense;
     if (!e) continue;
     const k = periodKey(period, t.date, msd, wsd);
-    const { main } = fileOf(t);
-    if (!main || !skip.has(main)) add(k, "", e);
-    if (main) add(k, main, e);
+    const f = fileOf(t);
+    if (!isInAny(f, skip)) add(k, "", e);
+    for (const c of [f.main, f.sub]) if (c) add(k, c, e);
   }
   for (const b of rolling) {
     let carry = 0;
@@ -767,8 +750,8 @@ export function budgetHistory(snap: Snapshot, b: Doc<"budgets">, today = todayIS
   for (const t of snap.transactions) {
     if (!first || t.date < first) first = t.date;
     const e = kindsOf(t, ledger).expense;
-    const { main } = fileOf(t);
-    if (!e || (b.categoryId ? main !== b.categoryId : main && skip.has(main))) continue;
+    const f = fileOf(t);
+    if (!e || (b.categoryId ? !isIn(f, b.categoryId) : isInAny(f, skip))) continue;
     const k = periodKey(b.period, t.date, msd, wsd);
     spent.set(k, (spent.get(k) ?? 0) + e);
   }
@@ -839,7 +822,7 @@ function periodsOf(snap: Snapshot): Map<string, BudgetAlertItem[]> {
 }
 
 /** An expense that isn't in the ledger yet (a bill still due, a Gmail draft), as budgets would count it. */
-export type PendingExpense = Pick<Tx, "type" | "date" | "amount" | "accountId"> & Partial<Pick<Tx, "categoryId" | "toAccountId" | "feeAmount">>;
+export type PendingExpense = Pick<Tx, "type" | "date" | "amount" | "accountId"> & Partial<Pick<Tx, "categoryId" | "subcategoryId" | "toAccountId" | "feeAmount">>;
 /** A budget as it stands, and what `adds` more would leave in it (`after`, below zero when over). */
 export type BudgetImpact = { item: BudgetAlertItem; adds: number; after: number };
 
@@ -855,7 +838,7 @@ export function budgetImpact(snap: Snapshot, pending: PendingExpense[]): BudgetI
   const ledger = ledgerOf(snap);
   const periods = BUDGET_PERIODS.filter((period) => snap.budgets.some((b) => b.period === period));
   const byPeriod = periodsOf(snap);
-  const parentOf = new Map(snap.categories.map((c) => [c._id as string, (c.parentId ?? c._id) as string]));
+  const fileOf = filer(snap);
   const atDate = new Map<string, BudgetAlertItem[]>();
   const out = new Map<string, BudgetImpact>();
   for (const p of pending) {
@@ -872,9 +855,9 @@ export function budgetImpact(snap: Snapshot, pending: PendingExpense[]): BudgetI
       }
       atDate.set(p.date, items);
     }
-    const main = p.type === "expense" && p.categoryId ? parentOf.get(p.categoryId) ?? p.categoryId : undefined;
+    const f = p.type === "expense" ? fileOf(p) : {};
     for (const item of items) {
-      if (item.budget.categoryId ? item.budget.categoryId !== main : main && leftOutOf(snap, item.budget).has(main)) continue;
+      if (item.budget.categoryId ? !isIn(f, item.budget.categoryId) : isInAny(f, leftOutOf(snap, item.budget))) continue;
       const key = `${item.budget._id}|${item.range.from}`;
       const hit = out.get(key) ?? { item, adds: 0, after: item.remaining };
       hit.adds += adds;
@@ -890,10 +873,9 @@ export function budgetImpact(snap: Snapshot, pending: PendingExpense[]): BudgetI
  * main category's own budgets, else the total ones that don't leave it out. Empty when neither exists.
  */
 export function budgetsForCategory(items: BudgetAlertItem[], snap: Snapshot, categoryId: string | undefined): BudgetAlertItem[] {
-  const c = categoryId ? snap.categories.find((x) => x._id === categoryId) : undefined;
-  const main = c?.parentId ?? categoryId;
-  const own = main ? items.filter((i) => i.budget.categoryId === main) : [];
-  return own.length ? own : items.filter((i) => !i.budget.categoryId && !(main && leftOutOf(snap, i.budget).has(main)));
+  const f = filer(snap)({ categoryId: categoryId as Id<"categories"> | undefined });
+  const own = items.filter((i) => isIn(f, i.budget.categoryId));
+  return own.length ? own : items.filter((i) => !i.budget.categoryId && !isInAny(f, leftOutOf(snap, i.budget)));
 }
 
 /**

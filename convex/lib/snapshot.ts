@@ -81,8 +81,8 @@ export async function loadTransactions(ctx: QueryCtx | MutationCtx, userId: Id<"
     const cat = id ? await ctx.db.get(id) : null;
     if (!id || !cat || cat.userId !== userId) continue;
     add(await byCategory(id));
-    // an entry filed under a subcategory carries its parent as categoryId
-    if (cat.parentId) add((await byCategory(cat.parentId)).filter((t) => t.subcategoryId === id));
+    // an entry filed under a subcategory carries its parent, now or at the time, as categoryId
+    add(await ctx.db.query("transactions").withIndex("by_user_subcategory", (q) => q.eq("userId", userId).eq("subcategoryId", id)).collect());
   }
   return [...found.values()];
 }
@@ -164,6 +164,12 @@ export async function runOps(ctx: MutationCtx, userId: Id<"users">, ops: Op[]): 
     }
   }
   const idMap = await writeDiff(ctx, userId, before, snap, tables);
+  // A category that moved: what is stored under it follows in the background, however much there is (convex/refile.ts).
+  const parents = new Map(before.categories.map((c) => [c._id as string, c.parentId]));
+  for (const c of snap.categories) {
+    if (parents.get(c._id) === c.parentId) continue;
+    await ctx.scheduler.runAfter(0, internal.refile.category, { userId, categoryId: (idMap[c._id] ?? c._id) as Id<"categories"> });
+  }
   // A wipe or restore done in chunks named only the entries the device knew; sweep the rest away.
   const sweep = applied.some((op) => (op.kind === "backup.wipeAll" || op.kind === "backup.restore") && (op.args as { entries?: boolean }).entries === false);
   if (sweep) await ctx.scheduler.runAfter(0, internal.sync.sweepEntries, { userId, before: Date.now() });

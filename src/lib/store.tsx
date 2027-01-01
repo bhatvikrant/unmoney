@@ -17,6 +17,7 @@ import type { Doc, Id } from "../../convex/_generated/dataModel";
 import {
   TABLES, applyOp, dropTmpPhotos, emptySnapshot, rewriteIds, tmpIdsIn, type Op, type OpArgs, type OpKind, type OpResult, type Snapshot, type Table,
 } from "../../shared/ops";
+import { filedSnapshot } from "../../shared/filing";
 import { applyChanges } from "../../shared/changes";
 import { viewOf, type Landed } from "./replay";
 import * as local from "./db";
@@ -389,7 +390,8 @@ export function OfflineProvider({ children }: { children: ReactNode }) {
   const effectiveBase = merged;
   /** The change number the copy on screen is at: `merged` is ahead of meta.rev for the render before the effect above moves it on. */
   const baseRev = following && !sending && changes && changes.rev > (meta.rev ?? 0) ? changes.rev : meta.rev;
-  const view = useMemo(() => (effectiveBase ? viewOf(effectiveBase, baseRev, ops, meta.idMap, landed, meta.userId ?? "") : emptySnapshot()), [effectiveBase, baseRev, ops, meta.idMap, landed, meta.userId]);
+  // filed by where each category sits now, so every screen agrees about an entry whose category has moved
+  const view = useMemo(() => (effectiveBase ? filedSnapshot(viewOf(effectiveBase, baseRev, ops, meta.idMap, landed, meta.userId ?? "")) : emptySnapshot()), [effectiveBase, baseRev, ops, meta.idMap, landed, meta.userId]);
   viewRef.current = view;
 
   // ---- queue ----

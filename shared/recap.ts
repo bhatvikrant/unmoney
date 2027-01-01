@@ -8,7 +8,8 @@ import type { Snapshot } from "./ops";
 import { addDays, diffDays, make, MONTH_LONG, weekday, type ISODate } from "./dates";
 import { budgetAmountAt } from "./budgetAmounts";
 import { monthKey, monthKeyForDate, monthRange, parseMonthKey, shiftMonthKey, yearRange, type MonthKey, type Range } from "./period";
-import { budgetStatus, byDateDesc, filer, ledgerOf, settingsOf, statsByCategory, statsEntries, type Tx } from "./views";
+import { filer, isIn } from "./filing";
+import { budgetStatus, byDateDesc, ledgerOf, settingsOf, statsByCategory, statsEntries, type Tx } from "./views";
 import { kindsOf } from "./ledger";
 import { isSip, sipsInRange } from "./sips";
 
@@ -232,7 +233,7 @@ function overDay(snap: Snapshot, range: Range, categoryId: string | undefined, l
   const perDay = new Map<ISODate, number>();
   for (const t of snap.transactions) {
     if (t.date < range.from || t.date > range.to) continue;
-    if (categoryId && fileOf(t).main !== categoryId) continue;
+    if (categoryId && !isIn(fileOf(t), categoryId)) continue;
     const e = kindsOf(t, ledger).expense;
     if (e) perDay.set(t.date, (perDay.get(t.date) ?? 0) + e);
   }

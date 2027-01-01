@@ -14,11 +14,12 @@
  */
 import type { Doc } from "../convex/_generated/dataModel";
 import { addDays, diffDays, type ISODate } from "./dates";
+import { filer, isInAny, type Filing } from "./filing";
 import { kindsOf } from "./ledger";
 import type { Snapshot } from "./ops";
 import { elapsedFraction, periodKey, periodRange } from "./period";
 import { upcomingOccurrences } from "./upcoming";
-import { filer, ledgerOf, leftOutOf, settingsOf, type BudgetStatus } from "./views";
+import { ledgerOf, leftOutOf, settingsOf, type BudgetStatus } from "./views";
 
 export type BudgetPace = {
   /** What the period is likely to end at, bills still due included. */
@@ -77,12 +78,14 @@ export function budgetPace(snap: Snapshot, period: Doc<"budgets">["period"], sta
   };
   // "" is what the total counts: not the categories it leaves out
   const skip = leftOutOf(snap, status.total?.budget);
-  const add = (date: ISODate, cat: string | undefined, amount: number, known: boolean) => {
+  const add = (date: ISODate, f: Filing, amount: number, known: boolean) => {
     const [i, day] = place(date);
     const all = series.get("")!;
-    if (!cat || !skip.has(cat)) (known ? all.known : all.open[i])[day] += amount;
-    const own = cat ? series.get(cat) : undefined;
-    if (own) (known ? own.known : own.open[i])[day] += amount;
+    if (!isInAny(f, skip)) (known ? all.known : all.open[i])[day] += amount;
+    for (const c of [f.main, f.sub]) {
+      const own = c ? series.get(c) : undefined;
+      if (own) (known ? own.known : own.open[i])[day] += amount;
+    }
   };
   const ledger = ledgerOf(snap);
   // a subcategory counts under its main category, as budgetStatus counts it
@@ -96,14 +99,14 @@ export function budgetPace(snap: Snapshot, period: Doc<"budgets">["period"], sta
     if (!e) continue;
     // a schedule's entries are known amounts: exact in this period, and no part of the pattern learnt from earlier ones
     if (t.repeatId && t.date < range.from) continue;
-    add(t.date, fileOf(t).main, e, !!t.repeatId || t.date > today);
+    add(t.date, fileOf(t), e, !!t.repeatId || t.date > today);
   }
   // bills still due become entries later: counted here once, on their dates, as budgets will count them
   for (const o of upcomingOccurrences(snap, addDays(today, 1), range.to, today)) {
     const p = o.repeat.template;
     if (p.type === "income") continue;
     const e = kindsOf({ _id: "", ...p, date: o.date } as Parameters<typeof kindsOf>[0], ledger).expense;
-    if (e) add(o.date, p.type === "expense" ? fileOf(p).main : undefined, e, true);
+    if (e) add(o.date, p.type === "expense" ? fileOf(p) : {}, e, true);
   }
 
   const day = diffDays(range.from, today) + 1;

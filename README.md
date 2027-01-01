@@ -98,6 +98,14 @@ Once, after the deploy that added `unusedSince` (and after `backfillOwners`): lo
 npx convex run --prod files:recheckAll
 ```
 
+Once, after the deploy that added `convex/refile.ts`: file the entries that earlier category moves left under their old category. The app already shows them in the right place; this puts right what is stored. Take a backup, look at the count, then run it. It writes only an entry's two category ids, deletes nothing, and can be run again. The count is in the deployment's logs:
+
+```bash
+npx convex export --prod --path backup.zip
+npx convex run --prod refile:everyone                       # counts only
+npx convex run --prod refile:everyone '{"dryRun": false}'
+```
+
 If the production URL ever changes, update it on the backend: `npx convex env set --prod SITE_URL https://<new host>`.
 
 ### Custom domain

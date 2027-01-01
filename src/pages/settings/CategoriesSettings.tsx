@@ -68,11 +68,7 @@ export default function CategoriesSettings() {
   async function save() {
     if (!dialog?.name.trim()) return;
     try {
-      if (dialog.id) {
-        // the parent only when it changes: a move takes every entry of the category along, a rename none
-        const moved = dialog.parentId !== (categories.find((c) => c._id === dialog.id)?.parentId ?? "main");
-        await update({ id: dialog.id, name: dialog.name, ...(moved ? { parentId: dialog.parentId === "main" ? null : (dialog.parentId as Id<"categories">) } : {}) });
-      }
+      if (dialog.id) await update({ id: dialog.id, name: dialog.name, parentId: dialog.parentId === "main" ? null : (dialog.parentId as Id<"categories">) });
       else await create({ type, name: dialog.name, parentId: dialog.parentId === "main" ? undefined : (dialog.parentId as Id<"categories">) });
       setDialog(null);
     } catch (e) { toast.error(e instanceof Error ? e.message : "Could not save"); }

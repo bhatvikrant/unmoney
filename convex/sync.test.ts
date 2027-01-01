@@ -289,18 +289,61 @@ describe("daily schedules", () => {
 });
 
 describe("tidying up categories on a ledger past the read limit", () => {
-  test("moving a category re-files its entries on the server too", async () => {
-    const { t, userId, apply, food, seed, all } = await setup();
+  /** Where the entries with this note are stored, as "main|sub". */
+  const filedOf = (docs: Doc<"transactions">[], note: string) => [...new Set(docs.filter((x) => x.note === note).map((x) => `${x.categoryId}|${x.subcategoryId ?? ""}`))];
+
+  test("a category with any number of entries moves at once, and what is stored follows in the background", async () => {
+    vi.useFakeTimers();
+    const { t, userId, apply, accounts, food, seed, all } = await setup();
     const trips = await t.run((ctx) => ctx.db.insert("categories", { userId, type: "expense", name: "Trips", order: 99 }));
-    await seed(30, () => ({ categoryId: trips, note: "trip" }));
+    await seed(450, () => ({ categoryId: trips, note: "trip" }));
     await seed(7, () => ({ note: "food" }));
-    const filed = async (note: string) => [...new Set((await all()).filter((x) => x.note === note).map((x) => `${x.categoryId}|${x.subcategoryId ?? ""}`))];
+    const bookmark = await t.run((ctx) => ctx.db.insert("bookmarks", { userId, order: 0, template: { type: "expense" as const, accountId: accounts[0]._id, categoryId: trips, amount: 5, note: "", tags: [] } }));
+    const before = await all();
+    const settle = () => t.finishAllScheduledFunctions(vi.runAllTimers);
+    const template = async () => (await t.run((ctx) => ctx.db.get(bookmark)))!.template;
+
     expect((await apply("categories.update", { id: trips, parentId: food._id })).status).toBe("applied");
-    expect(await filed("trip")).toEqual([`${food._id}|${trips}`]);
+    // a device that has not heard of the move yet: its entry is kept, in the right place
+    expect((await apply("transactions.create", { type: "expense", accountId: accounts[0]._id, categoryId: trips, amount: 9, note: "late", tags: [], photoIds: [], date: "2026-02-01" })).status).toBe("applied");
+    expect(filedOf(await all(), "late")).toEqual([`${food._id}|${trips}`]);
+    await settle();
+    expect(filedOf(await all(), "trip")).toEqual([`${food._id}|${trips}`]);
+    expect(await template()).toMatchObject({ categoryId: food._id, subcategoryId: trips });
+
     expect((await apply("categories.update", { id: trips, parentId: null })).status).toBe("applied");
-    expect(await filed("trip")).toEqual([`${trips}|`]);
-    expect(await filed("food")).toEqual([`${food._id}|`]);
-  });
+    await settle();
+    const after = await all();
+    expect(filedOf(after, "trip")).toEqual([`${trips}|`]);
+    expect(filedOf(after, "food")).toEqual([`${food._id}|`]);
+    // there and back: every entry is as it was, but for its change number
+    const bare = (docs: Doc<"transactions">[]) => docs.filter((x) => x.note !== "late").map(({ rev, ...x }) => { void rev; return x; });
+    expect(bare(after)).toEqual(bare(before));
+    vi.useRealTimers();
+  }, 60_000);
+
+  test("the one-off repair counts first, then changes only the two category ids of what is misfiled", async () => {
+    vi.useFakeTimers();
+    const log = vi.spyOn(console, "log").mockImplementation(() => {});
+    const { t, userId, food, seed, all } = await setup();
+    const trips = await t.run((ctx) => ctx.db.insert("categories", { userId, type: "expense", name: "Trips", parentId: food._id, order: 99 }));
+    await seed(250, () => ({ categoryId: trips, note: "trip", tags: ["x"] }));
+    await seed(3, () => ({ note: "food" }));
+    const before = await all();
+    const repair = async (args: { dryRun?: boolean }) => { await t.mutation(internal.refile.everyone, args); await t.finishAllScheduledFunctions(vi.runAllTimers); return log.mock.calls.at(-1)![0]; };
+
+    expect(await repair({})).toContain("dry run, nothing written: 250 of 253");
+    expect(await all()).toEqual(before);
+    expect(await repair({ dryRun: false })).toContain("done: 250 of 253");
+    const bare = (docs: Doc<"transactions">[]) => docs.map(({ rev, categoryId, subcategoryId, ...x }) => { void rev; void categoryId; void subcategoryId; return x; });
+    const after = await all();
+    expect(filedOf(after, "trip")).toEqual([`${food._id}|${trips}`]);
+    expect(filedOf(after, "food")).toEqual([`${food._id}|`]);
+    expect(bare(after)).toEqual(bare(before));
+    expect(await repair({ dryRun: false })).toContain("done: 0 of 253");
+    log.mockRestore();
+    vi.useRealTimers();
+  }, 60_000);
 
   test("a merge and its undo move exactly the entries of the merged category", async () => {
     const { t, userId, apply, accounts, food, seed } = await setup();

@@ -1,7 +1,8 @@
 import { expect, test } from "vitest";
-import type { Doc, Id } from "../convex/_generated/dataModel";
-import { applyOp, emptySnapshot, txScope, type Snapshot } from "./ops";
-import { budgetEntries, budgetStatus, statsByCategory, statsEntries, statsTrend } from "./views";
+import type { Id } from "../convex/_generated/dataModel";
+import { filedSnapshot } from "./filing";
+import { applyOp, emptySnapshot, type Snapshot } from "./ops";
+import { budgetEntries, budgetStatus, statsByCategory, statsEntries, statsTrend, txCsvRows, txSearch } from "./views";
 
 const ctx = { userId: "u" as Id<"users"> };
 let n = 0;
@@ -21,9 +22,8 @@ function setup() {
   spend("Flights", 3000);
   return s;
 }
-/** Moves a category the way the app used to: its entries stay filed where they were. */
-const moveOnly = (s: Snapshot, name: string, parentId?: Id<"categories">): Snapshot =>
-  ({ ...s, categories: s.categories.map((c): Doc<"categories"> => (c.name === name ? { ...c, parentId } : c)) });
+/** As Settings does it: only the category changes. */
+const move = (s: Snapshot, name: string, parentId: Id<"categories"> | null = null) => run(s, "categories.update", { id: id(s, name), name, parentId });
 
 /** Every figure the category screen, its bar, its list and its budget show for one category. */
 function figures(s: Snapshot, cat: string) {
@@ -41,7 +41,7 @@ const all = (x: number) => ({ header: x, trend: x, list: x });
 test("entries left behind by a move count under the new main category in every figure", () => {
   let s = setup();
   s = run(s, "budgets.upsert", { categoryId: id(s, "Travel"), period: "yearly", amount: 5000 });
-  s = moveOnly(s, "Flights", id(s, "Travel"));
+  s = move(s, "Flights", id(s, "Travel"));
   expect(figures(s, id(s, "Travel"))).toEqual(all(3120));
   // opened on its own, the moved category shows its entries rather than an empty screen
   expect(figures(s, id(s, "Flights"))).toEqual(all(3000));
@@ -55,7 +55,7 @@ test("entries left behind by a move count under the new main category in every f
 test("a subcategory made a main category takes its entries out of the old one in every figure", () => {
   let s = setup();
   s = run(s, "budgets.upsert", { categoryId: id(s, "Travel"), period: "yearly", amount: 5000 });
-  s = moveOnly(s, "Bike");
+  s = move(s, "Bike");
   expect(figures(s, id(s, "Bike"))).toEqual(all(20));
   expect(figures(s, id(s, "Travel"))).toEqual(all(100));
   expect(budgetStatus(s, "yearly", "2026")!.perCategory[0].spent).toBe(100);
@@ -67,36 +67,109 @@ test("a deleted subcategory of a category that moved still counts under the new 
   s = run(s, "categories.create", { type: "expense", name: "Extra", parentId: id(s, "Flights") });
   s = run(s, "transactions.create", { accountId: s.accounts[0]._id, tags: [], photoIds: [], note: "", date: "2026-01-05", type: "expense", categoryId: id(s, "Flights"), subcategoryId: id(s, "Extra"), amount: 7 });
   s = run(s, "categories.remove", { id: id(s, "Extra") });
-  s = moveOnly(s, "Flights", id(s, "Travel"));
+  s = move(s, "Flights", id(s, "Travel"));
   expect(figures(s, id(s, "Travel"))).toEqual(all(3127));
   expect(figures(s, id(s, "Flights"))).toEqual(all(3007));
 });
 
-test("moving a category re-files its entries, repeats and bookmarks", () => {
-  let s = setup();
-  const [travel, flights, rides] = ["Travel", "Flights", "Rides"].map((x) => id(s, x));
-  const template = { type: "expense", accountId: s.accounts[0]._id, categoryId: flights, amount: 3000, note: "", tags: [] };
-  s = run(s, "bookmarks.create", { template });
-  s = run(s, "repeats.create", { template, frequency: "monthly", after: "2026-01-05", today: "2026-01-06" });
-  const filed = () => [
-    ...s.transactions.filter((t) => t.amount === 3000).map((t) => [t.categoryId, t.subcategoryId]),
-    ...[...s.repeats, ...s.bookmarks].map((d) => [d.template.categoryId, d.template.subcategoryId]),
-  ];
-  const untouched = () => s.transactions.filter((t) => t.amount !== 3000);
-  const others = untouched();
-
-  s = run(s, "categories.update", { id: flights, parentId: travel });
-  expect(filed()).toEqual(Array(3).fill([travel, flights]));
-  s = run(s, "categories.update", { id: flights, parentId: rides });
-  expect(filed()).toEqual(Array(3).fill([rides, flights]));
-  s = run(s, "categories.update", { id: flights, parentId: null });
-  expect(filed()).toEqual(Array(3).fill([flights, undefined]));
-  expect(untouched()).toEqual(others);
+test("a move touches no entry, and search and exports follow it", () => {
+  const before = setup();
+  const s = move(before, "Flights", id(before, "Travel"));
+  expect(s.transactions).toBe(before.transactions);
+  const seen = filedSnapshot(s);
+  expect(txSearch(seen, { q: "", categoryIds: [id(s, "Travel")] } as never).map((t) => t.amount).sort()).toEqual([100, 20, 3000].sort());
+  expect(txCsvRows(seen).map((r) => Object.values(r).join("|")).filter((r) => r.includes("Travel") && r.includes("Flights"))).toHaveLength(1);
+  // nothing to change: the same snapshot, so nothing redraws
+  expect(filedSnapshot(seen)).toBe(seen);
 });
 
-test("a rename loads and touches no entries", () => {
-  const s = setup();
-  const args = { id: id(s, "Flights"), name: "Planes" };
-  expect(txScope({ id: "x", kind: "categories.update", args, at: 1 })).toEqual({});
-  expect(run(s, "categories.update", args).transactions).toEqual(s.transactions);
+test("an entry made offline lands where its category sits by the time it syncs", () => {
+  let s = setup();
+  const entry = { accountId: s.accounts[0]._id, tags: [], photoIds: [], note: "", date: "2026-02-01", type: "expense", amount: 55 };
+  const [travel, flights, bike] = ["Travel", "Flights", "Bike"].map((x) => id(s, x));
+  s = move(s, "Flights", travel);
+  s = move(s, "Bike");
+  // the device still had Flights as a main category and Bike under Travel: neither entry is refused
+  s = run(s, "transactions.create", { ...entry, categoryId: flights });
+  s = run(s, "transactions.create", { ...entry, categoryId: travel, subcategoryId: bike });
+  expect(s.transactions.slice(-2).map((t) => [t.categoryId, t.subcategoryId])).toEqual([[travel, flights], [bike, undefined]]);
+  // editing one left behind works too, even once its new main category is deleted
+  const old = s.transactions.find((t) => t.amount === 3000)!;
+  s = run(s, "categories.remove", { id: travel });
+  s = run(s, "transactions.update", { ...entry, id: old._id, categoryId: travel, subcategoryId: flights, amount: 3001 });
+  expect(s.transactions.find((t) => t._id === old._id)).toMatchObject({ amount: 3001, categoryId: travel, subcategoryId: flights });
+});
+
+test("a subcategory made offline under a category that became one itself is kept, beside it", () => {
+  let s = setup();
+  const flights = id(s, "Flights");
+  s = move(s, "Flights", id(s, "Travel"));
+  s = run(s, "categories.create", { type: "expense", name: "Seats", parentId: flights });
+  expect(s.categories.find((c) => c.name === "Seats")!.parentId).toBe(id(s, "Travel"));
+});
+
+test("a budget stays with its category when that moves, and the total still leaves out what it left out", () => {
+  let s = setup();
+  s = run(s, "budgets.upsert", { categoryId: id(s, "Flights"), period: "yearly", amount: 5000 });
+  s = run(s, "budgets.upsert", { period: "yearly", amount: 9000 });
+  s = run(s, "budgets.setExclude", { id: s.budgets.find((b) => !b.categoryId)!._id, categoryIds: [id(s, "Flights")] });
+  const spent = (x: Snapshot) => { const st = budgetStatus(x, "yearly", "2026")!; return [st.perCategory[0].spent, st.total!.spent]; };
+  expect(spent(s)).toEqual([3000, 120]);
+  expect(spent(move(s, "Flights", id(s, "Travel")))).toEqual([3000, 120]);
+});
+
+test("a tidy-up finds entries still naming an older place", () => {
+  let s = setup();
+  s = move(s, "Bike");
+  const [bike, rides] = [id(s, "Bike"), id(s, "Rides")];
+  s = run(s, "categories.applyCleanup", { steps: [{ kind: "merge", sourceIds: [bike], target: { id: rides } }] });
+  expect(figures(s, rides)).toEqual(all(20));
+  s = run(s, "categories.undoCleanup", { id: s.categoryCleanups[0]._id });
+  expect(figures(s, bike)).toEqual(all(20));
+});
+
+test("a tidy-up can still be undone after the category it merged into has moved", () => {
+  let s = setup();
+  const [flights, rides] = [id(s, "Flights"), id(s, "Rides")];
+  s = run(s, "categories.applyCleanup", { steps: [{ kind: "merge", sourceIds: [flights], target: { id: rides } }] });
+  s = move(s, "Rides", id(s, "Travel"));
+  // as the server leaves them once its background job has run
+  s = { ...s, transactions: filedSnapshot(s).transactions };
+  s = run(s, "categories.undoCleanup", { id: s.categoryCleanups[0]._id });
+  expect(figures(s, flights)).toEqual(all(3000));
+});
+
+test("whatever is moved, in any order, no money is lost and every figure agrees", () => {
+  let seed = 7;
+  const rnd = (k: number) => { seed = (seed * 1103515245 + 12345) % 2147483648; return Math.floor((seed / 2147483648) * k); };
+  for (let round = 0; round < 15; round++) {
+    let s = setup();
+    for (const name of ["A", "B", "C"]) s = run(s, "categories.create", { type: "expense", name });
+    let expected = 3120;
+    const attempt = (kind: string, args: unknown) => { try { s = run(s, kind, args); return true; } catch { return false; } };
+    for (let step = 0; step < 40; step++) {
+      const cats = s.categories.filter((c) => c.type === "expense");
+      const a = cats[rnd(cats.length)], b = cats[rnd(cats.length)];
+      const was = s.transactions;
+      switch (rnd(6)) {
+        case 0: attempt("categories.update", { id: a._id, parentId: b._id }); break;
+        case 1: attempt("categories.update", { id: a._id, parentId: null }); break;
+        case 2: attempt("categories.remove", { id: a._id }); break;
+        case 3: attempt("categories.restore", { id: a._id }); break;
+        case 4: attempt("categories.applyCleanup", { steps: [{ kind: rnd(2) ? "merge" : "nest", id: a._id, parent: { id: b._id }, sourceIds: [a._id], target: { id: b._id } }] }); break;
+        // as a stale device would: any category with any subcategory
+        default: if (attempt("transactions.create", { accountId: s.accounts[0]._id, tags: [], photoIds: [], note: "", date: "2026-03-01", type: "expense", categoryId: a._id, subcategoryId: rnd(2) ? b._id : undefined, amount: 1 + step })) expected += 1 + step;
+      }
+      expect(s.transactions.length).toBeGreaterThanOrEqual(was.length);
+      const stats = statsByCategory(s, year.from, year.to, "expense");
+      expect(stats.total).toBe(expected);
+      expect(stats.items.reduce((x, i) => x + i.amount, 0)).toBe(expected);
+      // stored as they are or filed first, the answer is the same
+      expect(statsByCategory(filedSnapshot(s), year.from, year.to, "expense")).toEqual(stats);
+      for (const i of stats.items) {
+        expect(figures(s, i.id)).toEqual(all(i.amount));
+        for (const c of i.children) if (c.id !== "none") expect(figures(s, c.id)).toEqual(all(c.amount));
+      }
+    }
+  }
 });
