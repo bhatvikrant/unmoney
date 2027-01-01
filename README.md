@@ -228,6 +228,22 @@ npm test
 
 Runs the Convex functions in `convex/*.test.ts` against an in-memory backend ([convex-test](https://docs.convex.dev/testing/convex-test)) with Convex's real per-function read and write limits switched on, and the pure logic in `shared/*.test.ts` and `src/**/*.test.ts`. `.github/workflows/ci.yml` runs lint, these tests and the build on every pull request and on `main`.
 
+```bash
+npx playwright install chromium   # once
+npm run test:e2e
+```
+
+Runs the app itself in a browser (`e2e/*.spec.ts`, [Playwright](https://playwright.dev)): the production build, its service worker and its offline queue, with more than one phone on the same account. `e2e/stack.ts` starts a throwaway Convex backend on 127.0.0.1:3310 and the app on localhost:4390, both gone again at the end. It works on a copy of `convex/` in `.e2e/`, so it never reads `.env.local` or touches a real deployment. Every test signs up a new user with made-up data. The logs are in `.e2e/*.log`. CI runs them in a job of their own, `e2e`.
+
+What these tests are there to keep true:
+
+| Rule | Where it is tested |
+| --- | --- |
+| Moving a category changes no total, on any screen, online or offline | `shared/filing.test.ts`, `shared/categoryMove*.test.ts`, `convex/categoryMove.test.ts`, `e2e/category-moves.spec.ts` |
+| An entry saved on one device is never lost, whatever another deleted or moved meanwhile | "two devices working offline" in `convex/categoryMove.test.ts`, `e2e/deleted-while-offline.spec.ts` |
+| The form and schedules take nothing deleted | `e2e/deleted-while-offline.spec.ts`, `shared/accounts.test.ts` |
+| `refile:everyone` writes nothing on a dry run, and only where an entry is filed otherwise | `convex/categoryMove.test.ts`, `e2e/category-moves.spec.ts` |
+
 ## Layout
 
 ```

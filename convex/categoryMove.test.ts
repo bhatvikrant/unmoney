@@ -7,7 +7,7 @@ import { api, internal } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";
 import { filedSnapshot, filer } from "../shared/filing";
 import { applyOp, emptySnapshot, TABLES, type Op, type Snapshot } from "../shared/ops";
-import { budgetStatus, statsByCategory, statsTrend } from "../shared/views";
+import { accountsList, budgetStatus, statsByCategory, statsEntries, statsTrend } from "../shared/views";
 
 const modules = import.meta.glob("./**/*.ts");
 beforeEach(() => { vi.useFakeTimers({ now: new Date("2026-06-15T10:00:00Z") }); });
@@ -41,13 +41,13 @@ const stats = (s: Snapshot) => statsByCategory(s, "2026-01-01", "2026-12-31", "e
 /** What every entry says, but for its category: nothing here may ever change because a category moved. */
 const contents = (s: Snapshot) => s.transactions.map(({ rev, categoryId, subcategoryId, ...x }) => { void rev; void categoryId; void subcategoryId; return x; });
 
-test("the three categories reported in production add up, before any stored entry is repaired and after", async () => {
+test("main categories with entries left behind in their subcategories' old place add up, before any stored entry is repaired and after", async () => {
   const { user, settle, t } = await setup();
   const a = await user("a");
-  // amounts as on the screens: what was filed right, and what the moved categories left behind as main rows
+  // made-up amounts: what was filed right, and what the moved categories left behind as main rows
   const groups: Record<string, { right: Record<string, number>; left: Record<string, number>; total: number }> = {
-    Transportation: { right: { Trains: 2_862_576 }, left: { Flights: 3_335_200, Bike: 1_817_955, Trains: 10_000 }, total: 8_025_731 },
-    Family: { right: { Mom: 9_761_463, Beens: 3_184_946, Ram: 2_042_820, Papa: 37_900 }, left: { Ram: 15_433_895, Papa: 13_394_153, Beens: 10_416_936, Mom: 530_949 }, total: 54_803_062 },
+    Travel: { right: { Trains: 1_000 }, left: { Flights: 20_000, Bike: 300_000, Trains: 4_000_000 }, total: 4_321_000 },
+    Pets: { right: { Cat: 7, Dog: 60, Fish: 500, Bird: 4_000 }, left: { Cat: 30_000, Dog: 200_000, Fish: 1_000_000, Bird: 80_000_000 }, total: 81_234_567 },
   };
   const ids: Record<string, Id<"categories">> = {};
   for (const [main, g] of Object.entries(groups)) {
@@ -58,7 +58,7 @@ test("the three categories reported in production add up, before any stored entr
   }
   const check = (s: Snapshot) => {
     const r = stats(s);
-    expect(r.items.map((i) => [i.name, i.amount])).toEqual([["Family", 54_803_062], ["Transportation", 8_025_731]]);
+    expect(r.items.map((i) => [i.name, i.amount])).toEqual([["Pets", 81_234_567], ["Travel", 4_321_000]]);
     for (const i of r.items) {
       expect(statsTrend(s, "expense", i.id, [{ key: "2026", from: "2026-01-01", to: "2026-12-31" }])[0].amount).toBe(i.amount);
       expect(i.children.reduce((x, c) => x + c.amount, 0)).toBe(i.amount);
@@ -296,4 +296,104 @@ test("an entry, a transfer and a card payment made offline with a payment method
   for (const r of await a.as.mutation(api.sync.apply, { ops })) expect(r).toMatchObject({ status: "applied" });
   await settle();
   expect((await a.snapshot()).transactions.map((e) => [e.amount, e.accountId, e.toAccountId])).toEqual([[5, gone, undefined], [6, bank, gone], [7, gone, card]]);
+});
+
+/**
+ * Two devices, each working offline on its own copy and syncing now and then, while categories are moved,
+ * deleted and restored and payment methods deleted and restored on either. What a device let its user save
+ * must be there in the end, with every figure agreeing: this is what "no entry is ever lost" means.
+ */
+describe("two devices working offline", () => {
+  test.each([1, 2, 3, 4, 5, 6, 7, 8, 9, 10])("nothing either one saved is lost, whatever the other deleted or moved meanwhile (run %i)", async (run) => {
+    let seed = run * 104_729;
+    const rnd = (k: number) => { seed = (seed * 1103515245 + 12345) % 2147483648; return Math.floor((seed / 2147483648) * k); };
+    const { user, settle } = await setup();
+    const u = await user("a");
+    const cats: Id<"categories">[] = [];
+    for (const x of ["A", "B", "C"]) cats.push(await u.cat(x));
+    for (const x of ["p", "q", "r"]) cats.push(await u.cat(x, cats[rnd(3)]));
+    const method = { kind: "bank", initialBalance: 0, includeInTotals: true, hidden: false, transferAsExpense: false };
+    const banks: Id<"accounts">[] = [];
+    for (const name of ["One", "Two", "Three", "Pays"]) banks.push((await u.apply("accounts.create", { ...method, name }))[0] as Id<"accounts">);
+    // billed to one that is never deleted, as the app asks for
+    const card = (await u.apply("accounts.create", { ...method, name: "Plastic", kind: "card", billingAccountId: banks[3], settlementDay: 1, paymentDay: 15 }))[0] as Id<"accounts">;
+
+    const start = await u.snapshot();
+    const devices = [0, 1].map(() => ({ view: start, queue: [] as Op[] }));
+    const saved = new Map<string, { amount: number; from: string; to?: string; type: string }>();
+    let late = 0;
+    const sync = async (d: (typeof devices)[number]) => {
+      const now = await u.snapshot();
+      for (const o of d.queue) {
+        const args = o.args as { accountId?: string; fromAccountId?: string; categoryId?: string };
+        const gone = now.accounts.some((a) => a.deletedAt && (a._id === args.accountId || a._id === args.fromAccountId)) || now.categories.some((c) => c.deletedAt && c._id === args.categoryId);
+        const isEntry = o.kind.startsWith("transactions.") || o.kind === "accounts.payCard";
+        if (isEntry && gone) late++;
+        const r = await u.send(o);
+        // a move or a restore the other device made impossible may be refused; an entry never
+        if (isEntry) expect([o.kind, r]).toEqual([o.kind, expect.objectContaining({ status: "applied" })]);
+      }
+      d.queue = [];
+      d.view = await u.snapshot();
+    };
+
+    for (let step = 0; step < 60; step++) {
+      const w = rnd(2);
+      const d = devices[w];
+      const [cat, other] = [cats[rnd(6)], cats[rnd(6)]];
+      // the form offers only what this device believes is there
+      const live = d.view.categories.filter((c) => cats.includes(c._id) && !c.deletedAt);
+      const open = d.view.accounts.filter((a) => banks.includes(a._id) && !a.deletedAt);
+      const c = live[rnd(live.length)];
+      const [from, to] = [open[rnd(open.length)], open[rnd(open.length)]];
+      const note = `d${w}s${step}`;
+      const entry = { type: "expense", date: "2026-04-01", accountId: from._id, categoryId: c?.parentId ?? c?._id, subcategoryId: c?.parentId ? c._id : undefined, amount: step + 1, note, tags: [], photoIds: [] };
+      // entries this device made itself, so the two never edit the same one
+      const mine = d.view.transactions.filter((x) => x.type === "expense" && x.note.startsWith(`d${w}`) && start.accounts.some((a) => a._id === x.accountId));
+      const edit = mine[rnd(mine.length || 1)];
+      const today: [string, unknown][] = [
+        ...(c ? [["transactions.create", entry], ["transactions.create", entry], ["transactions.create", entry]] as [string, unknown][] : []),
+        ...(c && edit && !edit._id.startsWith("local") ? [["transactions.update", { ...entry, id: edit._id, note: edit.note }]] as [string, unknown][] : []),
+        ...(from._id !== to._id ? [["transactions.create", { ...entry, type: "transfer", categoryId: undefined, subcategoryId: undefined, toAccountId: to._id }]] as [string, unknown][] : []),
+        ["accounts.payCard", { id: card, amount: step + 1, date: "2026-04-02", fromAccountId: from._id }],
+        ["categories.update", { id: cat, parentId: rnd(2) ? other : null }], ["categories.update", { id: cat, parentId: rnd(2) ? other : null }],
+        ["categories.remove", { id: cat }], ["categories.restore", { id: other }],
+        ["accounts.remove", { id: banks[rnd(3)] }], ["accounts.restore", { id: banks[rnd(3)] }],
+      ];
+      const [kind, args] = today[rnd(today.length)];
+      const o = { ...u.op(kind, args), id: `${note}-${kind}` } as Op;
+      // an edit of an entry the server has not given an id yet is the store's business (src/lib/replay.ts), not this test's
+      if (kind === "transactions.update" && !(await u.snapshot()).transactions.some((x) => x._id === edit._id)) continue;
+      try { d.view = applyOp(d.view, o, { userId: u.userId }).snap; } catch { continue; } // refused on the spot: the user was told
+      d.queue.push(o);
+      if (kind === "transactions.create") { const a = args as typeof entry & { toAccountId?: string }; saved.set(note, { amount: a.amount, from: a.accountId, to: a.toAccountId, type: a.type }); }
+      if (kind === "transactions.update") saved.set(edit.note, { amount: entry.amount, from: entry.accountId, type: "expense" });
+      if (kind === "accounts.payCard") saved.set(`card${step + 1}`, { amount: step + 1, from: from._id, to: card, type: "transfer" });
+      if (rnd(8) === 0) await sync(d);
+    }
+    for (const d of devices) await sync(d);
+    await settle();
+
+    const end = await u.snapshot();
+    const key = (x: Doc<"transactions">) => (x.note === "Plastic payment" ? `card${x.amount}` : x.note);
+    expect(Object.fromEntries(end.transactions.map((x) => [key(x), [x.amount, x.accountId, x.toAccountId, x.type]]))).toEqual(Object.fromEntries([...saved].map(([k, x]) => [k, [x.amount, x.from, x.to, x.type]])));
+    expect(end.transactions).toHaveLength(saved.size);
+
+    // every figure agrees, deleted categories included
+    const spent = [...saved.values()].filter((x) => x.type === "expense").reduce((s, x) => s + x.amount, 0);
+    const r = stats(filedSnapshot(end));
+    expect([r.total, r.items.reduce((s, i) => s + i.amount, 0)]).toEqual([spent, spent]);
+    for (const i of r.items) {
+      expect(statsTrend(filedSnapshot(end), "expense", i.id, [{ key: "2026", from: "2026-01-01", to: "2026-12-31" }])[0].amount).toBe(i.amount);
+      expect(statsEntries(filedSnapshot(end), "2026-01-01", "2026-12-31", "expense").filter((e) => e.bucket === i.id).reduce((s, e) => s + e.amount, 0)).toBe(i.amount);
+    }
+    // and once every method is back, each balance is what was saved on it
+    for (const id of banks) if (end.accounts.find((a) => a._id === id)!.deletedAt) await u.apply("accounts.restore", { id });
+    const rows = accountsList(await u.snapshot(), "2026-12-31").accounts;
+    for (const id of [...banks, card]) expect(rows.find((a) => a._id === id)!.balance).toBe([...saved.values()].reduce((s, x) => s + (x.to === id ? x.amount : 0) - (x.from === id ? x.amount : 0), 0));
+    lateTotal += late;
+  });
+  let lateTotal = 0;
+  // without these the runs above would prove nothing
+  test("the runs did save entries on things already deleted", () => { expect(lateTotal).toBeGreaterThan(20); });
 });

@@ -28,3 +28,26 @@ jobs:
       - run: npm test
       # tsc -b, then vite build: no Convex URL is needed to compile
       - run: npm run build
+
+  # The app in a browser against a throwaway local Convex backend (e2e/stack.ts): no secrets, no real deployment
+  e2e:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:e2e
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: e2e
+          path: |
+            .e2e-results
+            .e2e/*.log
+          include-hidden-files: true
+          retention-days: 7

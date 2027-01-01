@@ -121,3 +121,40 @@ describe("an entry from a device that had not heard its payment method was delet
     expect(() => run(s, "transactions.create", entry(s0))).toThrow("Pick an account");
   });
 });
+
+describe("a schedule takes no deleted payment method or category: it would stop at once, and refusing it loses no entry", () => {
+  const setups = () => {
+    const s0 = setup();
+    const [cash, bank] = [acc(s0, "Cash")._id, acc(s0, "Bank")._id];
+    const [live, dead] = s0.categories.filter((c) => c.type === "expense" && !c.parentId);
+    const s = run(run(s0, "accounts.remove", { id: cash }), "categories.remove", { id: dead._id });
+    const fine = { type: "expense", accountId: bank, categoryId: live._id, amount: 700, note: "", tags: [] };
+    const create = (snap: Snapshot, template: object) => run(snap, "repeats.create", { template, frequency: "monthly", after: "2026-10-01", today: "2026-10-01" });
+    return { s0, s, cash, dead: dead._id, fine, create };
+  };
+  const bad = ({ cash, dead, fine }: ReturnType<typeof setups>) => [
+    [{ ...fine, accountId: cash }, "That payment method has been deleted"],
+    [{ ...fine, type: "transfer", categoryId: undefined, toAccountId: cash }, "That payment method has been deleted"],
+    [{ ...fine, categoryId: dead }, "That category has been deleted"],
+  ] as const;
+
+  test("neither a new one nor an edited one", () => {
+    const x = setups();
+    const made = x.create(x.s, x.fine);
+    expect(made.repeats).toHaveLength(1);
+    for (const [template, why] of bad(x)) {
+      expect(() => x.create(x.s, template)).toThrow(why);
+      expect(() => run(made, "repeats.update", { id: made.repeats[0]._id, template })).toThrow(why);
+    }
+  });
+  test("one whose own was deleted since can still be changed, and adds nothing ahead of time", () => {
+    const x = setups();
+    for (const [template, why] of bad(x)) {
+      const made = x.create(x.s0, template);
+      const s = run(run(made, "accounts.remove", { id: x.cash }), "categories.remove", { id: x.dead });
+      const rep = s.repeats[0];
+      expect(run(s, "repeats.update", { id: rep._id, template: { ...template, amount: 900 } }).repeats[0].template.amount).toBe(900);
+      expect(() => run(s, "repeats.addNext", { id: rep._id, date: rep.nextDate, entryDate: "2026-10-01" })).toThrow(why);
+    }
+  });
+});
