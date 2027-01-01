@@ -1,13 +1,12 @@
 /**
- * Product analytics, error tracking and session replay through PostHog (posthog.com, free tier).
+ * Product analytics and error tracking through PostHog (posthog.com, free tier). Screens are never recorded.
  *
- * Off unless VITE_POSTHOG_KEY is set, so local dev and previews without it send nothing. The SDK is
+ * Off until the person turns on Usage reports in Preferences, and always without VITE_POSTHOG_KEY. The SDK is
  * fetched after the app has started, in a chunk of its own, so a cold start does not wait for it; what
  * is reported before it arrives is sent once it has.
  *
  * What this is allowed to see, for a money app: which screens are used and what is clicked, never what
- * is on them. Text and inputs are masked in replays and clicks, photos and canvases are left out of
- * replays, query strings (search text, filters) are cut from every URL, and the person is known by their
+ * is on them. Clicks carry no text, query strings (search text, filters) are cut from every URL, and the person is known by their
  * user id alone. Errors carry the message and stack, never a change's arguments.
  */
 import type { PostHog, CaptureResult } from "posthog-js";
@@ -24,19 +23,29 @@ let loading: Promise<PostHog | null> | null = null;
 
 /** Whether this build reports anything at all; the switch in Preferences is only shown when it does. */
 export const analyticsConfigured = !!KEY;
-const OFF_KEY = "unmoney:analyticsOff";
-/** The Preferences switch, kept on this device like the sounds one. Off means PostHog is never loaded. */
-export function analyticsEnabled(): boolean {
-  try { return localStorage.getItem(OFF_KEY) !== "1"; } catch { return true; }
+const ON_KEY = "unmoney:usageReports";
+/** The signed-in user. Nothing is loaded or sent before they are known. */
+let who: string | null = null;
+
+/** The Preferences switch: kept on this device, for the account that turned it on and no other. */
+export function analyticsEnabled(userId: string | null): boolean {
+  try { return !!userId && localStorage.getItem(ON_KEY) === userId; } catch { return false; }
 }
-export function setAnalyticsEnabled(on: boolean) {
+export function setAnalyticsEnabled(userId: string, on: boolean) {
+  who = userId;
   try {
-    if (on) localStorage.removeItem(OFF_KEY);
-    else localStorage.setItem(OFF_KEY, "1");
-  } catch { /* storage unavailable: the choice lasts until the tab closes */ }
-  // already running: stop (or resume) events and recordings now, not at the next start
-  if (on) void startAnalytics().then((ph) => ph?.opt_in_capturing());
-  else void loading?.then((ph) => ph?.opt_out_capturing());
+    if (on) localStorage.setItem(ON_KEY, userId);
+    else localStorage.removeItem(ON_KEY);
+  } catch { /* storage unavailable: nothing can record the yes, so it stays off */ }
+  if (!on) return stop();
+  void startAnalytics().then((ph) => ph?.opt_in_capturing());
+  identifyUser(userId);
+}
+
+/** Sends nothing more, and forgets the ids PostHog kept on this device. */
+function stop() {
+  if (loading) void loading.then((ph) => { ph?.reset(); ph?.opt_out_capturing(); });
+  else try { localStorage.removeItem(`ph_${KEY}_posthog`); } catch { /* nothing kept there either */ }
 }
 
 /** The URL without its query string or hash: search text and filters live there. */
@@ -90,7 +99,7 @@ const begun = new Promise<void>((r) => { begin = r; });
 /** Starts PostHog once, after the first render. Safe to call more than once. */
 export function startAnalytics(): Promise<PostHog | null> {
   begin();
-  if (!KEY || !analyticsEnabled()) return Promise.resolve(null);
+  if (!KEY || !analyticsEnabled(who)) return Promise.resolve(null);
   return (loading ??= import("posthog-js").then(({ default: posthog }) => {
     posthog.init(KEY, {
       api_host: HOST,
@@ -107,14 +116,8 @@ export function startAnalytics(): Promise<PostHog | null> {
       // clicks are recorded without the clicked element's text or attributes (amounts, payees, notes)
       mask_all_text: true,
       mask_all_element_attributes: true,
-      session_recording: {
-        maskAllInputs: true,
-        maskTextSelector: "*",
-        // aria-labels and titles carry payees, notes and amounts; the option above this block is for clicks only
-        maskAllElementAttributes: true,
-        // receipt photos, the photo viewer and anything drawn
-        blockSelector: "img, video, canvas, picture, input[type=file]",
-      },
+      // whatever the project's own settings say
+      disable_session_recording: true,
       before_send: beforeSend,
       loaded: (ph) => { ph.register(deviceProperties()); },
     });
@@ -140,18 +143,24 @@ function withPostHog(fn: (ph: PostHog) => void) {
   void begun.then(startAnalytics).then((ph) => { if (ph) fn(ph); });
 }
 
-/** Ties this device's events to the signed-in user, by id only. */
+/** Ties this device's events to the signed-in user, by id only, if they turned Usage reports on here. */
 export function identifyUser(userId: string) {
+  if (!KEY) return;
+  who = userId;
+  if (!analyticsEnabled(userId)) return stop();
   withPostHog((ph) => {
+    if (who !== userId) return;
     if (ph.get_distinct_id() !== userId) ph.identify(userId);
     // once seen as the installed app, the person counts as having installed it
     if (device().standalone) ph.setPersonProperties(undefined, { installed_app_first_seen: new Date().toISOString() });
   });
 }
 
-/** On sign-out: the next person on this device starts as someone new. */
+/** On sign-out: nothing more is sent, and the next person on this device starts with reports off. */
 export function resetAnalytics() {
-  withPostHog((ph) => ph.reset());
+  who = null;
+  try { localStorage.removeItem(ON_KEY); } catch { /* nothing kept */ }
+  if (KEY) stop();
 }
 
 /** A handled error worth knowing about. `context` must hold no ledger data: kinds and names, not values. */

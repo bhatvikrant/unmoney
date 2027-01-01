@@ -3,10 +3,11 @@
  * scheduled batches so even a large ledger stays within Convex's per-function limits.
  */
 import { v } from "convex/values";
-import { internalMutation, mutation, type MutationCtx } from "./_generated/server";
+import { internalAction, internalMutation, mutation, type MutationCtx } from "./_generated/server";
 import { internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
 import { requireUser } from "./lib/auth";
+import { deletePerson, reportServerError } from "./lib/posthog";
 
 const BATCH = 500;
 
@@ -55,6 +56,9 @@ const STEPS: { name: string; take: (ctx: MutationCtx, userId: Id<"users">) => Pr
     } },
 ];
 
+const HOUR_MS = 60 * 60 * 1000;
+const FORGET_TRIES = 6;
+
 export const deleteMyAccount = mutation({
   args: { confirm: v.literal("DELETE") },
   handler: async (ctx) => {
@@ -65,6 +69,8 @@ export const deleteMyAccount = mutation({
     // gone at once: from now every call with this user's token is refused (lib/auth currentUserId)
     await ctx.db.delete(userId);
     await ctx.scheduler.runAfter(0, internal.account.purge, { userId, step: 0 });
+    // PostHog deletes only what it has by then: again a day later for what another device still sent
+    for (const wait of [HOUR_MS, 25 * HOUR_MS]) await ctx.scheduler.runAfter(wait, internal.account.forgetInPostHog, { userId, tries: 0 });
   },
 });
 
@@ -82,5 +88,18 @@ export const purge = internalMutation({
       await ctx.db.delete(d._id as Id<"transactions">);
     }
     await ctx.scheduler.runAfter(0, internal.account.purge, { userId, step: docs.length === BATCH ? step : step + 1 });
+  },
+});
+
+/** The usage reports of a deleted account, at PostHog. Tried again for over a day when it does not answer. */
+export const forgetInPostHog = internalAction({
+  args: { userId: v.string(), tries: v.number() },
+  handler: async (ctx, { userId, tries }) => {
+    try {
+      if (!(await deletePerson(userId)) && process.env.POSTHOG_KEY) console.warn("PostHog data of a deleted account was not deleted: POSTHOG_PERSONAL_API_KEY and POSTHOG_PROJECT_ID are not set");
+    } catch (e) {
+      if (tries + 1 < FORGET_TRIES) await ctx.scheduler.runAfter(HOUR_MS * 2 ** tries, internal.account.forgetInPostHog, { userId, tries: tries + 1 });
+      else { console.error("Gave up deleting a deleted account's PostHog data", userId, e); await reportServerError("account.forgetInPostHog", e); }
+    }
   },
 });

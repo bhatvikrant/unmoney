@@ -213,7 +213,7 @@ export const callback = httpAction(async (ctx, req) => {
   } catch (e) {
     console.error("gmail connect failed", e instanceof Error ? e.message : e);
     // a setup problem is a known outcome the settings page explains, not a bug
-    if (!(e instanceof GmailSetupError)) await reportServerError("gmail.callback", e, { userId: state.userId });
+    if (!(e instanceof GmailSetupError)) await reportServerError("gmail.callback", e);
     return back(e instanceof GmailSetupError ? e.kind : "error");
   }
 });
@@ -889,7 +889,7 @@ async function collect(ctx: ActionCtx, prep: Prep, startedAt: number, range?: Ra
         }
       } catch (e) {
         console.error("gmail-ai failed", e instanceof Error ? e.message : e);
-        await reportServerError("gmail.ai", e, { userId: c.userId, context: { batch: batch.length } });
+        await reportServerError("gmail.ai", e, { batch: batch.length });
         aiSkipped += batch.length;
         retry.push(...batch);
         notes.push("AI reading failed for some mail; it will be retried");
@@ -979,7 +979,7 @@ export const syncUser = internalAction({
       const message = failureText(e);
       console.error("gmail sync failed", { userId, message: e instanceof Error ? e.message : message });
       // an expired Google grant is the user's to reconnect, not a bug
-      if (!(e instanceof GmailAuthError)) await reportServerError("gmail.syncUser", e, { userId });
+      if (!(e instanceof GmailAuthError)) await reportServerError("gmail.syncUser", e);
       await ctx.runMutation(internal.gmail.failSync, { userId, startedAt, error: message, reauth: e instanceof GmailAuthError });
       return { ran: true, error: message };
     }
@@ -1048,7 +1048,7 @@ export const backfillStep = internalAction({
     } catch (e) {
       const message = failureText(e);
       console.error("gmail backfill failed", { userId, message: e instanceof Error ? e.message : message });
-      if (!(e instanceof GmailAuthError)) await reportServerError("gmail.backfillStep", e, { userId });
+      if (!(e instanceof GmailAuthError)) await reportServerError("gmail.backfillStep", e);
       // a few failures in a row pause the connection, and the next step stops
       await ctx.runMutation(internal.gmail.failSync, { userId, startedAt, error: message, reauth: e instanceof GmailAuthError });
       if (!(e instanceof GmailAuthError)) await ctx.scheduler.runAfter(STEP_RETRY_MS, internal.gmail.backfillStep, { userId, run });

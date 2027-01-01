@@ -92,13 +92,13 @@ export default function PrivacyPage() {
             shared with anyone or used for advertising.
           </Sub>
           <Sub title="Product analytics and crash reports">
-            UnMoney also uses PostHog to see how the app is used and to find bugs: which screens are opened, which buttons are
-            tapped, recordings of how the screens were used, and the errors the app or its server runs into. Every piece of
-            text and every field on screen is masked before it leaves your device, and photos are left out, so PostHog never
-            receives your amounts, notes, merchant, category or payment-method names, receipt photos or anything read from
-            your mail. Web addresses are sent without their search terms or filters. You are known to PostHog by an account
-            id, not your name or email. You can turn this off in More › Preferences › Usage reports;
-            your browser’s Do Not Track setting turns it off too.
+            This is off unless you turn on More › Preferences › Usage reports. UnMoney then uses PostHog to see how the app is
+            used and to find bugs: which screens are opened, which buttons are tapped, and the errors the app runs into. Your
+            screen is never recorded. The text on screen is not sent, so PostHog does not receive your amounts, notes,
+            merchant, category or payment-method names, receipt photos or anything read from your mail. Web addresses are sent
+            without their search terms or filters. You are known to PostHog by an account id, not your name or email. You can
+            turn it off again at any time, signing out turns it off, and so does your browser’s Do Not Track setting. Errors on
+            UnMoney’s server are reported to PostHog either way, without saying whose account they came from.
           </Sub>
         </Section>
 
@@ -241,7 +241,7 @@ export default function PrivacyPage() {
             <li><strong className="font-medium text-foreground">Vercel</strong>: serves the web app’s files. It does not receive your ledger or your mail.</li>
             <li><strong className="font-medium text-foreground">Google</strong>: sign-in, and the Gmail API if you connect Gmail.</li>
             <li><strong className="font-medium text-foreground">Anthropic</strong>: reads the mail no rule could read and, if you use them, the photos you attach and the sentences you ask it to fill an entry from, as described above.</li>
-            <li><strong className="font-medium text-foreground">PostHog</strong>: product analytics and crash reports, with all text masked, as described above. It never receives your ledger or your mail.</li>
+            <li><strong className="font-medium text-foreground">PostHog</strong>: product analytics and crash reports, if you turn them on, and errors on UnMoney’s server, as described above. It never receives your ledger or your mail.</li>
           </ul>
           <p className="mt-3">
             Your data could also be disclosed if the law requires it, or passed to a new owner if UnMoney were ever sold or
@@ -258,7 +258,7 @@ export default function PrivacyPage() {
             <li>Your entries (including ones saved from Gmail), and the rest of your ledger: until you delete them or your account.</li>
             <li>Receipt photos: when you remove a photo or delete its entry, the photo is deleted from the server about 14 days later. Until then Undo can still bring it back.</li>
             <li>Usage counts: each app session for 120 days; the daily totals made from them until you delete your account.</li>
-            <li>PostHog analytics, recordings and crash reports: up to one year, then deleted by PostHog.</li>
+            <li>PostHog analytics and crash reports: up to one year, or until you delete your account. UnMoney then asks PostHog to delete them, which can take a few weeks.</li>
           </ul>
         </Section>
 
@@ -274,7 +274,7 @@ export default function PrivacyPage() {
           <p className="mt-3">
             <strong className="font-medium text-foreground">Delete account</strong> at the bottom of the More page. UnMoney
             revokes its Gmail access at Google and deletes your account and everything in it: entries, payment methods,
-            categories, photos, drafts, the Gmail connection, usage counts and your sign-in. This cannot be undone, so export a backup first
+            categories, photos, drafts, the Gmail connection, usage counts and your sign-in. It also asks PostHog to delete what it holds about you. This cannot be undone, so export a backup first
             (More › Backup &amp; export) if you want one.
           </p>
           <p className="mt-3">If you cannot sign in any more and want your data deleted, write to the address below.</p>
