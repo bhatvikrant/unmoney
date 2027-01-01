@@ -265,3 +265,17 @@ test("the one-off repair covers every user, mixed damage, repeats and bookmarks,
   }
   expect(await repair({ dryRun: false })).toMatch(/done: 0 of/);
 }, 60_000);
+
+test("an entry added offline to a category deleted on another device syncs and stays, next to the rest of that batch", async () => {
+  const { user, settle } = await setup();
+  const a = await user("a");
+  const [x, p] = [await a.cat("X"), await a.cat("P")];
+  const entry = (categoryId: string, amount: number) => ({ type: "expense", date: "2026-04-01", accountId: a.account, categoryId, amount, note: "", tags: [], photoIds: [] });
+  const ops = [a.op("transactions.create", entry(x, 5)), a.op("transactions.create", entry(p, 6))]; // queued offline
+  await a.apply("categories.remove", { id: x });
+  for (const r of await a.as.mutation(api.sync.apply, { ops })) expect(r).toMatchObject({ status: "applied" });
+  await settle();
+  const s = await a.snapshot();
+  expect(s.transactions.map((e) => [e.categoryId, e.amount])).toEqual([[x, 5], [p, 6]]);
+  expect(stats(s).total).toBe(11);
+});

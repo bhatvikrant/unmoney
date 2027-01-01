@@ -279,3 +279,47 @@ test("a move the app refuses changes nothing", () => {
     expect(JSON.stringify(s)).toBe(before);
   }
 });
+
+describe("an entry from a device that had not heard its category was deleted", () => {
+  // deleted alone, as a subcategory, along with its main category, and folded into another by a tidy-up
+  const GONE: { title: string; main: string; sub?: string; gone: (s: Snapshot) => Snapshot }[] = [
+    { title: "a main category", main: "Moved", gone: (s) => run(s, "categories.remove", { id: id(s, "Moved") }) },
+    { title: "a subcategory", main: "Home", sub: "Sub", gone: (s) => run(s, "categories.remove", { id: id(s, "Sub") }) },
+    { title: "a subcategory with its main category", main: "Home", sub: "Sub", gone: (s) => run(s, "categories.remove", { id: id(s, "Home") }) },
+    { title: "one merged into another", main: "Moved", gone: (s) => run(s, "categories.applyCleanup", { steps: [{ kind: "merge", sourceIds: [id(s, "Moved")], target: { id: id(s, "Other") } }] }) },
+  ];
+  test.each(GONE)("$title: it is kept, shown and counted under that category's name", ({ main, sub, gone }) => {
+    const s0 = setup();
+    const entry = fields(s0, main, sub);
+    for (const extra of [{}, { repeat: { frequency: "monthly" } }, { installment: { count: 2 } }]) {
+      const s = run(gone(s0), "transactions.create", { ...entry, ...extra });
+      const name = sub ? `${main} › ${sub}` : main;
+      for (const t of s.transactions) expect(names(s, t)).toBe(name);
+      const stats = statsByCategory(s, "2026-01-01", "2026-12-31", "expense");
+      expect([stats.total, stats.items.map((i) => i.name)]).toEqual([500, [main]]);
+      expect(txSearch(filedSnapshot(s), { q: "n" } as never)).toHaveLength(s.transactions.length);
+      // a schedule on a deleted main category waits, as one made before it was deleted does
+      if (s.repeats[0]?.kind === "repeat" && s.categories.find((c) => c.name === main)!.deletedAt) expect(run(s, "repeats.catchUp", { today: "2026-06-01" }).repeats[0]).toMatchObject({ active: false, pausedForDeleted: true });
+    }
+  });
+  test.each(GONE)("$title: an edit made there is kept too", ({ main, sub, gone }) => {
+    let s = setup();
+    s = run(s, "transactions.create", fields(s, "Other"));
+    const edit = { ...fields(s, main, sub, { amount: 900 }), id: s.transactions[0]._id };
+    s = run(gone(s), "transactions.update", edit);
+    expect([s.transactions[0].amount, names(s, s.transactions[0])]).toEqual([900, sub ? `${main} › ${sub}` : main]);
+  });
+  test("restoring the category has the entry in it", () => {
+    let s = setup();
+    const entry = fields(s, "Moved");
+    s = run(run(s, "categories.remove", { id: id(s, "Moved") }), "transactions.create", entry);
+    s = run(s, "categories.restore", { id: id(s, "Moved") });
+    expect(s.categories.find((c) => c._id === s.transactions[0].categoryId)).toMatchObject({ name: "Moved" });
+    expect(s.categories.find((c) => c.name === "Moved")!.deletedAt).toBeUndefined();
+  });
+  test("one naming a category that never existed, or of the other type, is still refused", () => {
+    const s = setup();
+    expect(() => run(s, "transactions.create", { ...fields(s, "Home"), categoryId: "nope" })).toThrow("Pick a category");
+    expect(() => run(s, "transactions.create", { ...fields(s, "Home"), type: "income" })).toThrow("type does not match");
+  });
+});

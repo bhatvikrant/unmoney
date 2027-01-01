@@ -327,3 +327,16 @@ test("fill-ups and upkeep keep arriving in the right place after their category 
   await op("categories.update", { id: petrol, parentId: next });
   await arrives(next, petrol);
 });
+
+test("a fill-up for a category that was deleted is refused with what to do, rather than filed where the user no longer looks", async () => {
+  const { t, user, post } = await setup();
+  const a = await user("a@x");
+  const sub = await t.run((ctx) => ctx.db.insert("categories", { userId: a.userId, type: "expense", name: "Petrol", parentId: a.category._id, order: 90 }));
+  const { url } = await a.as.action(api.unFuel.createLink, { accountId: a.account._id, categoryId: a.category._id, subcategoryId: sub });
+  for (const id of [sub, a.category._id]) {
+    await a.as.mutation(api.sync.apply, { ops: [{ id: `del${id}`, kind: "categories.remove", args: { id }, at: 5 }] });
+    const res = await post(url, fillUp());
+    expect([res.status, await res.text()]).toEqual([422, expect.stringContaining("category has been deleted")]);
+  }
+  expect(await a.entries()).toEqual([]);
+});
