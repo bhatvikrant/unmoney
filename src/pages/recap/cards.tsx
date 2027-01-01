@@ -40,7 +40,6 @@ const TINT: Record<StoryCard["kind"], string> = {
   months: "var(--chart-4)", top5: "var(--chart-7)", calendar: "var(--chart-8)", clock: "var(--chart-6)", methods: "var(--chart-3)", new: "var(--chart-4)", personality: "var(--chart-7)",
   insight: "var(--chart-1)", ideas: "var(--chart-3)",
 };
-const WEEKDAY_LONG = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 /** Text drawn on a solid chart colour: a fixed near-black in both themes (spec §4.2). */
 const ON_CHART = "#000";
 /** Text on the income and expense colours: white in the light theme, black in the dark one, where those colours are brighter (white was 3.3:1 there). */
@@ -85,7 +84,8 @@ export function CardFrame({ kind, children, className }: { kind: StoryCard["kind
     <section
       style={{ "--tint": TINT[kind] } as CSSProperties}
       className={cn(
-        "flex h-full flex-col select-none px-6 pt-14 pb-7 text-foreground",
+        // a size container, so what is in it can go by the card's own width and height inside its padding (`/card`)
+        "flex h-full flex-col select-none px-6 pt-14 pb-7 text-foreground [container:card/size]",
         "bg-[color-mix(in_srgb,var(--tint)_9%,var(--background))] dark:bg-[color-mix(in_srgb,var(--tint)_14%,var(--background))]",
         className,
       )}
@@ -116,13 +116,13 @@ const Foot = ({ children }: { children: ReactNode }) => <div className="mt-3.5 f
 const FootLink = ({ children, onClick }: { children: ReactNode; onClick?: () => void }) => (
   <button type="button" onClick={onClick} className="tap-target pointer-events-auto inline-flex shrink-0 items-center gap-1 font-medium text-foreground">{children}<ChevronRight className="size-3.5" /></button>
 );
-const Tiles = ({ children, three, className }: { children: ReactNode; three?: boolean; className?: string }) => <div className={cn("mt-3.5 grid gap-2", three ? "grid-cols-3" : "grid-cols-2", className)}>{children}</div>;
+const Tiles = ({ children, three, className }: { children: ReactNode; three?: boolean; className?: string }) => <div className={cn("mt-3.5 grid gap-2", three ? "grid-cols-3 @max-[300px]/card:*:px-[7px] @max-[300px]/card:[&_.tile-value]:text-sm" : "grid-cols-2", className)}>{children}</div>;
 function Tile({ label, value, hint, className, drill }: { label: ReactNode; value: ReactNode; hint?: ReactNode; className?: string; drill?: RecapDrill }) {
   const body = (
     <>
       <div className="mb-px flex items-center justify-between text-[10px] font-medium uppercase tracking-[0.06em] text-muted-foreground">{label}{drill ? <ChevronRight className="size-3" /> : null}</div>
-      <div className="truncate text-[17px] font-semibold tracking-[-0.01em]">{value}</div>
-      {hint ? <div className="truncate text-xs text-muted-foreground">{hint}</div> : null}
+      <div className="tile-value truncate text-[17px] font-semibold tracking-[-0.01em]">{value}</div>
+      {hint ? <div className="line-clamp-2 text-xs text-muted-foreground">{hint}</div> : null}
     </>
   );
   const box = cn("min-w-0 rounded-lg border bg-card px-[11px] py-[9px]", className);
@@ -170,9 +170,11 @@ const GUTTER = "-left-[18px] top-1/2 -translate-y-1/2";
 /** For a bar: near its foot, centred. */
 const BAR_FOOT = "bottom-2 left-1/2 -translate-x-1/2";
 /** A legend row that opens its entries: the three cells of `legendRow` on the Legend's own columns. */
-const TapRow = ({ drill, children, hint, label }: { drill: RecapDrill; children: ReactNode; hint?: boolean | string; label?: string }) => (
-  <Tap drill={drill} hint={hint} label={label} className="col-span-3 -mx-1.5 grid grid-cols-subgrid items-center rounded px-1.5 py-px pointer-coarse:py-3">{children}</Tap>
+const TapRow = ({ drill, children, hint, label, className }: { drill: RecapDrill; children: ReactNode; hint?: boolean | string; label?: string; className?: string }) => (
+  <Tap drill={drill} hint={hint} label={label} className={cn("col-span-3 -mx-1.5 grid grid-cols-subgrid items-center rounded px-1.5 py-px pointer-coarse:py-3", className)}>{children}</Tap>
 );
+/** For a TapRow whose entries open from somewhere else on the card as well: tight when the card is short. */
+const SHORT_ROW = "[@container_card_(max-height:600px)]:pointer-coarse:py-1";
 const Swatch = ({ color }: { color: string }) => <span className="size-2.5 shrink-0 rounded-[3px]" style={{ background: color }} />;
 /** A legend row: swatch, name, amount; three cells of the grid that holds them. */
 const legendRow = (key: string, color: string, name: ReactNode, amount: ReactNode, muted = false) => [
@@ -345,19 +347,20 @@ export function CategoriesCard({ card, month }: Props<"categories">) {
       <Vis>
         <div className="my-3.5 mb-3 flex max-h-[280px] min-h-[190px] flex-1 flex-col gap-[3px] overflow-hidden rounded-lg">
           {card.top.map((t, i) => (
-            <Tap key={t.id} drill={{ kind: "category", id: t.id }} hint={i === 0} label={`${t.name}: see its entries`} className="flex min-h-6 items-center justify-between px-3 text-sm font-medium pointer-coarse:min-h-11" style={{ flex: Math.max(t.pct, 0.02), background: colorAt(i, n), color: ON_CHART }}>
+            <Tap key={t.id} drill={{ kind: "category", id: t.id }} hint={i === 0} label={`${t.name}: see its entries`} className="flex min-h-6 items-center justify-between px-3 text-sm font-medium pointer-coarse:min-h-11 [@container_card_(max-height:500px)]:pointer-coarse:min-h-8" style={{ flex: Math.max(t.pct, 0.02), background: colorAt(i, n), color: ON_CHART }}>
               <span className="min-w-0 truncate">{t.name}</span><span className="ml-2 font-normal">{pct(t.pct)}</span>
             </Tap>
           ))}
           {card.rest.count ? (
-            <Tap drill={rest} label="See the other categories" className="flex min-h-6 items-center justify-between px-3 text-sm font-medium text-foreground pointer-coarse:min-h-11" style={{ flex: Math.max(card.rest.pct, 0.02), background: REST }}>
+            <Tap drill={rest} label="See the other categories" className="flex min-h-6 items-center justify-between px-3 text-sm font-medium text-foreground pointer-coarse:min-h-11 [@container_card_(max-height:500px)]:pointer-coarse:min-h-8" style={{ flex: Math.max(card.rest.pct, 0.02), background: REST }}>
               <span className="min-w-0 truncate">{plural(card.rest.count, "other category", "other categories")}</span><span className="ml-2 font-normal">{pct(card.rest.pct)}</span>
             </Tap>
           ) : null}
         </div>
+        {/* on a short card the legend closes up (its rows open what the bars do) so every bar fits at 44px, 32px on the very shortest */}
         <Legend>
-          {card.top.slice(0, 3).map((t, i) => <TapRow key={t.id} drill={{ kind: "category", id: t.id }}>{legendRow(t.id, colorAt(i, n), t.name, fmt(t.amount))}</TapRow>)}
-          {!year && card.rest.count ? <TapRow drill={rest}>{legendRow("rest", REST, "Everything else", fmt(card.rest.amount), true)}</TapRow> : null}
+          {card.top.slice(0, 3).map((t, i) => <TapRow key={t.id} drill={{ kind: "category", id: t.id }} className={SHORT_ROW}>{legendRow(t.id, colorAt(i, n), t.name, fmt(t.amount))}</TapRow>)}
+          {!year && card.rest.count ? <TapRow drill={rest} className={SHORT_ROW}>{legendRow("rest", REST, "Everything else", fmt(card.rest.amount), true)}</TapRow> : null}
         </Legend>
       </Vis>
       <Foot><span>{plural(n, "category", "categories")} · tap one for its entries</span><FootLink onClick={() => nav(statsPath(month))}>Open Stats</FootLink></Foot>
@@ -388,7 +391,7 @@ export function BiggestCard({ card }: Props<"biggest">) {
             <button key={r.tx._id} type="button" onClick={() => nav(`/t/${r.tx._id}`)} className="pointer-events-auto relative flex w-full items-center gap-3 border-b px-3 py-2.5 text-left last:border-b-0 hover:bg-accent/40 active:bg-accent">
               {i === 0 ? <HintDot className="top-1/2 left-1 -translate-y-1/2" /> : null}
               <span className="w-4 text-center text-xs text-muted-foreground">{i + 1}</span>
-              <div className={cn("min-w-0 flex-1 text-sm", i === 0 && "font-medium")}><span className="block truncate">{r.note}</span><small className="block truncate text-xs font-normal text-muted-foreground">{line(r.tx)}</small></div>
+              <div className={cn("min-w-0 flex-1 text-sm", i === 0 && "font-medium")}><span className="block truncate">{r.note}</span><small className="line-clamp-2 text-xs font-normal text-muted-foreground">{line(r.tx)}</small></div>
               <Money amount={r.amount} kind="expense" className="text-sm" />
             </button>
           ))}
@@ -787,9 +790,9 @@ export function CloserCard({ card, month, onClose }: Props<"closer">) {
     a.click();
     setTimeout(() => URL.revokeObjectURL(url), 10_000);
   }
-  // on a wide screen the card is 560 px tall, so the poster's rows and title tighten a little to fit without scrolling
+  // on a wide screen the card is 560 px tall, so the poster's title tightens a little; on any short card its rows close up until they all fit
   const row = (r: PosterRow) => (
-    <div key={r.key} className={cn("flex items-baseline justify-between gap-3 border-b py-2 text-sm last:border-b-0", year ? "lg:py-1" : "lg:py-1.5")}>
+    <div key={r.key} className="flex min-h-[21px] shrink basis-[37px] items-center justify-between gap-3 border-b text-sm last:border-b-0">
       <span className="whitespace-nowrap text-muted-foreground">{r.label}</span>
       <b className={cn("flex min-w-0 justify-end font-medium tabular", r.tone === "income" && "text-income", r.tone === "expense" && "text-expense", r.tone === "budgetLeft" && "text-budget-left")}>{r.name ? <><span className="truncate">{r.name}</span><span className="shrink-0 whitespace-pre"> · {r.value}</span></> : <span className="truncate">{r.value}</span>}</b>
     </div>
@@ -799,7 +802,7 @@ export function CloserCard({ card, month, onClose }: Props<"closer">) {
       <Label>Keep this one</Label>
       <Vis>
         {/* the poster: the thing to keep, and what Share and Download send as an image (poster.ts draws the same rows) */}
-        <div className="relative isolate overflow-hidden rounded-[14px] border bg-card px-4 pt-4 pb-3 shadow-card lg:pt-3">
+        <div className="relative isolate flex flex-col overflow-hidden rounded-[14px] border bg-card px-4 pt-4 pb-3 shadow-card *:shrink-0 lg:pt-3">
           {/* the watermark: the mark, large and faint, off the bottom-right corner */}
           <svg viewBox="128 160 256 192" aria-hidden="true" className="pointer-events-none absolute -right-6 -bottom-4 -z-10 w-48 fill-foreground opacity-[0.045]"><path d={MARK} /></svg>
           {year
@@ -807,7 +810,7 @@ export function CloserCard({ card, month, onClose }: Props<"closer">) {
             : <div className="text-[30px] font-semibold leading-none tracking-[-0.03em] lg:text-[26px]">{name}<br /><span className="font-medium text-muted-foreground">{y}</span></div>}
           <div className="mt-1.5 mb-3 text-xs text-muted-foreground lg:mb-2">{meta}</div>
           <Strip strip={s.strip} className="mb-1.5" />
-          <div>{rows.map(row)}</div>
+          <div className="flex min-h-0 flex-col !shrink">{rows.map(row)}</div>
           {/* the signature, quiet: no rule above it, at half strength */}
           <div className="mt-2.5 flex items-center gap-1.5 text-[11px] text-muted-foreground opacity-60">
             <Logo size={14} wordmark={false} />
@@ -874,7 +877,7 @@ export function MonthsCard({ card }: Props<"months">) {
         <div className="grid grid-cols-12 text-center text-[10px] text-muted-foreground">{card.perMonth.map((m) => <span key={m.month}>{MONTH_SHORT[parseMonthKey(m.month).m - 1][0]}</span>)}</div>
         <Tiles three>
           <Tile label="Above average" value={plural(card.aboveAvg, "month")} />
-          <Tile label="Quietest" value={longMonth(card.lightest)} drill={{ kind: "month", month: card.lightest }} />
+          <Tile label="Quietest" value={MONTH_SHORT[parseMonthKey(card.lightest).m - 1]} drill={{ kind: "month", month: card.lightest }} />
           <Tile label="Swing" value={`±${pct(card.swing)}`} hint="vs the average" />
         </Tiles>
       </Vis>
@@ -898,7 +901,7 @@ export function Top5Card({ card }: Props<"top5">) {
               <span className={cn("w-[30px] shrink-0 text-[28px] font-semibold leading-none tracking-[-0.03em]", i === 0 ? "text-foreground" : "text-muted-foreground")}>{i + 1}</span>
               <div className="min-w-0 flex-1 text-[17px] font-semibold tracking-[-0.01em]">
                 <span className="block truncate">{n.text}</span>
-                <small className="block truncate text-xs font-normal text-muted-foreground">{fmt(n.amount)} · {fmt(Math.round(n.amount / n.count))} each</small>
+                <small className="line-clamp-2 text-xs font-normal text-muted-foreground">{fmt(n.amount)} · {fmt(Math.round(n.amount / n.count))} each</small>
               </div>
               <span className="text-sm font-medium tabular">{n.count}×</span>
               <ChevronRight className="-ml-2 size-4 shrink-0 text-muted-foreground" />
@@ -953,7 +956,7 @@ export function CalendarCard({ card }: Props<"calendar">) {
         <Tiles three>
           <Tile label="No-spend" value={plural(card.noSpend, "day")} />
           <Tile label="Longest streak" value={plural(card.streak, "day")} hint="logging daily" />
-          <Tile label="Spend day" value={WEEKDAY_LONG[card.spendDay.weekday]} hint={`${pct(card.spendDay.share)} of the year`} />
+          <Tile label="Spend day" value={WEEKDAY_SHORT[card.spendDay.weekday]} hint={`${pct(card.spendDay.share)} of the year`} />
         </Tiles>
       </Vis>
       <Foot><span>Darker days cost more · tap a day for its entries</span></Foot>
@@ -1005,7 +1008,7 @@ export function MethodsCard({ card }: Props<"methods">) {
           {card.top.map((m) => (
             <Tap key={m.id} drill={{ kind: "account", id: m.id }} hint={m === lead && "-left-2 top-1/2 -translate-y-1/2"} label={`${m.name}: see its entries`} className="col-span-2 -mx-1.5 grid grid-cols-subgrid items-center rounded px-1.5 py-0.5 pointer-coarse:py-3">
               <div className="flex min-w-0 items-center gap-2">
-                <i className="block h-2 shrink-0 rounded-[2px]" style={{ width: Math.max(4, Math.round((m.amount / max) * 150)), background: "var(--tint)" }} />
+                <i className="block h-2 shrink-0 rounded-[2px]" style={{ width: `max(4px, calc(${(m.amount / max).toFixed(3)} * min(150px, 100cqi - 215px)))`, background: "var(--tint)" }} />
                 <span className="truncate">{m.name}</span>
               </div>
               <span className="tabular">{fmt(m.amount)}</span>
@@ -1013,7 +1016,7 @@ export function MethodsCard({ card }: Props<"methods">) {
           ))}
         </div>
       </Vis>
-      <Foot><span className="truncate">{foot}</span></Foot>
+      <Foot><span className="line-clamp-2">{foot}</span></Foot>
     </CardFrame>
   );
 }
