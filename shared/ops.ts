@@ -830,20 +830,17 @@ const isDate = (s: unknown): s is string => typeof s === "string" && /^\d{4}-\d{
 const nextOrder = (docs: { order: number }[]) => Math.max(-1, ...docs.map((d) => d.order)) + 1;
 
 /**
- * `was`: the entry being edited. Its own account may have been deleted since; any other deleted
- * account is refused, so nothing new lands where the user cannot see it. A deleted category is not:
- * the entry form asks for another, so it comes from a device that had not heard yet, and refusing
- * the entry would lose it. It is kept like the category's older entries, which show under its name.
+ * Checks an entry and files it where its category is now. A payment method or category deleted
+ * meanwhile is not refused: the entry form asks for another, so it comes from a device that had not
+ * heard yet, and refusing the entry would lose it. It is kept like the older entries there: shown,
+ * counted, and back in place if the method or category is restored. Gone for good is refused.
+ * `was`: the entry being edited.
  */
-function validateTx(w: Work, t: TxFields, was?: Pick<Doc<"transactions">, "accountId" | "toAccountId" | "categoryId" | "subcategoryId">): TxFields {
+function validateTx(w: Work, t: TxFields, was?: Pick<Doc<"transactions">, "categoryId" | "subcategoryId">): TxFields {
   if (!isDate(t.date)) throw new Error("Bad date");
   const get = (id: string) => w.get("categories", id);
-  // checked where it will be filed: the main category it still names may have been deleted after its own moved out of it
   if (t.type !== "transfer") t = refiled(t, get);
   const now = was && refiled(was, get);
-  for (const id of [t.accountId, t.type === "transfer" ? t.toAccountId : undefined]) {
-    if (id && id !== was?.accountId && id !== was?.toAccountId && w.get("accounts", id)?.deletedAt) throw new Error("That account has been deleted");
-  }
   checkAmount(t.amount);
   checkAmount(t.feeAmount);
   w.must("accounts", t.accountId, "Pick an account");
@@ -872,6 +869,22 @@ function validateTx(w: Work, t: TxFields, was?: Pick<Doc<"transactions">, "accou
     c.feeAmount = undefined;
   }
   return c;
+}
+
+/**
+ * A schedule takes no deleted payment method or category (its own, `was`, may have been deleted
+ * since): it would stop at once (repeats.catchUp), and refusing it loses no entry.
+ */
+function checkSchedulable(w: Work, t: Template, was?: Template): void {
+  const get = (id: string) => w.get("categories", id);
+  const ids = (x: Template) => {
+    const c = x.type === "transfer" ? undefined : refiled(x, get);
+    return [["accounts", x.accountId], ["accounts", x.type === "transfer" ? x.toAccountId : undefined], ["categories", c?.categoryId], ["categories", c?.subcategoryId]] as const;
+  };
+  const own = new Set<string | undefined>(was ? [...ids(was).map(([, id]) => id), was.categoryId, was.subcategoryId] : []);
+  for (const [table, id] of ids(t)) {
+    if (id && !own.has(id) && w.get(table, id)?.deletedAt) throw new Error(`That ${table === "accounts" ? "payment method" : "category"} has been deleted`);
+  }
 }
 
 const isCardKind = (k: string) => k === "card" || k === "debitCard";
@@ -1709,9 +1722,8 @@ const handlers: Handlers = {
     if (!from) throw new Error("No billing account set on this card");
     if (!Number.isInteger(amount) || amount <= 0) throw new Error("Amount must be positive");
     if (!isDate(date)) throw new Error("Bad date");
-    // money from a deleted method would come from nowhere: no visible balance goes down
     const source = w.must("accounts", from, "Pick an account to pay from");
-    if (source.deletedAt) throw new Error(`${source.name} has been deleted. Pick another account to pay from`);
+    // one deleted meanwhile on another device still paid (the form offers only live ones): kept, as validateTx keeps an entry
     if (from === id || resolveKind(source, w.snap.accountGroups) === "card") throw new Error("A card can't be paid from itself or another credit card");
     return w.insert("transactions", { type: "transfer", date, accountId: from, toAccountId: id, amount, note: `${card.name} payment`, tags: [], photoIds: [] });
   },
@@ -2262,6 +2274,7 @@ const handlers: Handlers = {
     if (patch.template) {
       // checked like any entry it will add, and an empty amount is refused rather than adding 0 every period
       if (!patch.template.amount) throw new Error("Enter an amount");
+      checkSchedulable(w, patch.template, rep.template);
       c.template = templateOf(validateTx(w, { ...patch.template, date: rep.nextDate, photoIds: [] }, rep.template));
     }
     w.patch("repeats", id, c);
@@ -2308,9 +2321,7 @@ const handlers: Handlers = {
     const rep = w.must("repeats", id, "That schedule is gone");
     if (!isDate(date) || !isDate(entryDate)) throw new Error("Bad date");
     if (rep.kind !== "repeat" || !rep.active || rep.nextDate !== date) throw new Error("That one was already added or skipped");
-    // the schedule stays as it is, so refusing loses nothing: another category can be picked for it
-    const tpl = refiled(rep.template, (c) => w.get("categories", c));
-    if ([tpl.categoryId, tpl.subcategoryId].some((c) => w.get("categories", c)?.deletedAt)) throw new Error("That category has been deleted");
+    checkSchedulable(w, rep.template);
     const t = validateTx(w, { ...rep.template, date: entryDate, photoIds: [] });
     const txId = w.insert("transactions", { ...t, repeatId: rep._id });
     moveRepeatOn(w, rep, date);
@@ -2327,6 +2338,7 @@ const handlers: Handlers = {
   "repeats.create": (w, { template, frequency, after, today, fromTransactionId }) => {
     if (!isDate(after) || !isDate(today)) throw new Error("Bad date");
     if (!(frequency in FREQUENCIES)) throw new Error("Bad frequency");
+    checkSchedulable(w, template);
     const t = validateTx(w, { ...template, date: after, photoIds: [] });
     const repeatId = w.insert("repeats", { kind: "repeat", frequency, startDate: after, nextDate: firstDateAfter(after, frequency, today), template: templateOf(t), active: true });
     const from = fromTransactionId ? w.get("transactions", fromTransactionId) : undefined;
