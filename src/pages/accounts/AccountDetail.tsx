@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useParams, useSearchParams } from "react-router";
 import { Archive, Pencil } from "lucide-react";
 import { toast } from "sonner";
@@ -19,11 +19,12 @@ import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { BalanceLine } from "@/pages/stats/charts";
+import { useHoldScroll } from "@/lib/useHoldScroll";
 import { TransactionList } from "@/components/tx/TransactionList";
 import { useMonthParam, useMonthsWithData, usePeriodNeighbours } from "@/lib/period-hooks";
 import { amountInput, dateLabel, monthLabel, reconciledLabel, LOCALE_DECIMAL } from "@/lib/format";
 import { drawsFromLinked } from "../../../shared/ledger";
-import { monthKey, parseMonthKey, yearRange } from "../../../shared/period";
+import { monthKey, monthRange, parseMonthKey, shiftMonthKey, yearRange } from "../../../shared/period";
 import { todayISO } from "../../../shared/dates";
 import { useToday } from "@/lib/today";
 import { toMinor } from "../../../shared/money";
@@ -36,19 +37,38 @@ export default function AccountDetail() {
   const { id } = useParams();
   const nav = useNavigate();
   const { settings, categoryById, accountName, accounts, accountById, fmt } = useApp();
-  const { month, range, setMonth } = useMonthParam();
+  const { month, setMonth } = useMonthParam();
   const [gran, setGran] = useState<"daily" | "monthly" | "yearly">("daily");
-  const r = gran === "yearly" ? yearRange(parseMonthKey(month).y, settings.monthStartDay) : range;
+  const yearly = gran === "yearly";
   const view = useView();
   const { resolveId } = useStore();
   const realId = resolveId(id ?? "");
   const monthsWithData = useMonthsWithData("transactions", realId);
   // Yearly steps between years this account has entries in, keeping the month; otherwise between its months.
-  const yearly = gran === "yearly";
   const nb = usePeriodNeighbours(yearly ? "yearly" : "monthly", yearly ? String(parseMonthKey(month).y) : month, monthsWithData.dates);
   const go = (k: string) => setMonth(yearly ? monthKey(Number(k), parseMonthKey(month).m) : k);
   const today = useToday();
-  const data = useMemo(() => accountGet(view, realId, gran, r.from, r.to, today), [view, realId, gran, r.from, r.to, today]);
+  // By month or year each point of the chart is a period, and the entries follow it: a tap or a slide picks one. The
+  // points stay put while it does (`end`, the month the chart ends at, as long as the month shown is among them). By
+  // day the points are the days of the month listed, so there is nothing to pick.
+  const byPeriod = gran !== "daily";
+  const points = yearly ? 6 : 12;
+  const back = (from: string, to: string) => { const a = parseMonthKey(from), b = parseMonthKey(to); return yearly ? a.y - b.y : (a.y - b.y) * 12 + a.m - b.m; };
+  const monthAt = (i: number) => shiftMonthKey(end, (i - points + 1) * (yearly ? 12 : 1));
+  const [heldEnd, setHeldEnd] = useState<string | null>(null);
+  const end = byPeriod && heldEnd && back(heldEnd, month) >= 0 && back(heldEnd, month) < points ? heldEnd : month;
+  // the point under a sliding finger; the URL gets it once the finger lifts
+  const [scrubbed, setScrubbed] = useState<{ month: string; over: string } | null>(null);
+  if (scrubbed && scrubbed.over !== month) setScrubbed(null);
+  const shown = scrubbed?.over === month ? scrubbed.month : month;
+  // the list may draw a moment after the chart, so a long year never holds up the finger
+  const listed = useDeferredValue(shown);
+  const rangeOf = (m: string) => (yearly ? yearRange(parseMonthKey(m).y, settings.monthStartDay) : monthRange(m, settings.monthStartDay));
+  const { from, to } = rangeOf(listed);
+  const data = useMemo(() => accountGet(view, realId, gran, from, to, today), [view, realId, gran, from, to, today]);
+  const { from: endFrom, to: endTo } = rangeOf(end);
+  const series = useMemo(() => accountGet(view, realId, gran, endFrom, endTo, today)?.series ?? [], [view, realId, gran, endFrom, endTo, today]);
+  const { ref: page, hold } = useHoldScroll();
   const payCard = useOp("accounts.payCard");
   const setArchived = useOp("accounts.setArchived");
   const confirm = useConfirm();
@@ -64,6 +84,15 @@ export default function AccountDetail() {
   const [cycle, setCycle] = useState<{ from: string; to: string } | null>(null);
   // quiet cycles (nothing charged or paid) are left out, except the open one
   const statements = useMemo(() => cardStatements(view, realId, today, 6).filter((st) => st.open || st.charges || st.payments), [view, realId, today]);
+  const pick = (i: number, done = true) => {
+    hold();
+    // a statement picked before gives way to the period
+    setCycle(null);
+    setScrubbed({ month: monthAt(i), over: month });
+    if (!done) return;
+    setHeldEnd(end);
+    setMonth(monthAt(i), true);
+  };
   const cycleTxs = useMemo(() => (cycle ? txSearch(view, { accountIds: [realId], from: cycle.from, to: cycle.to }) : null), [view, realId, cycle]);
   // "Pay" from the ledger's due reminder opens the payment straight away
   const [sp, setSp] = useSearchParams();
@@ -104,8 +133,9 @@ export default function AccountDetail() {
     <>
       <PageHeader back="/payment-methods" title={a.name} right={<><Button variant="ghost" size="icon" aria-label="Edit" onClick={() => nav(`/payment-methods/${a._id}/edit`)}><Pencil className="size-4" /></Button>
         <Select value={gran} onValueChange={(v) => setGran(v as typeof gran)}><SelectTrigger className="h-8 w-16" aria-label="Group by day, month or year"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="daily">D</SelectItem><SelectItem value="monthly">M</SelectItem><SelectItem value="yearly">Y</SelectItem></SelectContent></Select></>}
-        sub={<div className="mx-auto max-w-3xl"><MonthNav label={yearly ? String(parseMonthKey(month).y) : monthLabel(month)} onPrev={nb.prev ? () => go(nb.prev!) : undefined} onNext={nb.next ? () => go(nb.next!) : undefined} month={month} onPick={setMonth} withData={monthsWithData.months} spent={monthsWithData.spent} /></div>} />
+        sub={<div className="mx-auto max-w-3xl"><MonthNav label={yearly ? String(parseMonthKey(shown).y) : monthLabel(shown)} onPrev={nb.prev ? () => go(nb.prev!) : undefined} onNext={nb.next ? () => go(nb.next!) : undefined} month={month} onPick={setMonth} withData={monthsWithData.months} spent={monthsWithData.spent} /></div>} />
       <Page className="pb-8">
+        <div ref={page}>
         {a.archivedAt ? (
           <div className="mx-4 mt-3 flex items-center gap-3 rounded-lg border bg-muted/50 px-3 py-2 text-sm" role="status">
             <Archive className="size-4 shrink-0 text-muted-foreground" />
@@ -162,7 +192,7 @@ export default function AccountDetail() {
             </div>
           </div>
         ) : null}
-        {linked ? null : <div className="px-1"><BalanceLine data={data.series} /></div>}
+        {linked ? null : <div className="px-1"><BalanceLine data={series} onPick={byPeriod ? pick : undefined} onScrub={byPeriod ? pick : undefined} selected={byPeriod ? points - 1 - back(end, shown) : undefined} /></div>}
         {([["Expenses", data.expenses, "expense"], ["Income", data.income, "income"], ["Transfer in", data.transfersIn, "income"], ["Transfer out", data.transfersOut, "expense"]] as const).map(([title, list, kind]) => list.length ? (
           <div key={title} className="mt-3">
             <div className="flex justify-between px-4 py-1 text-xs text-muted-foreground"><span>{title}</span><Money amount={list.reduce((s, x) => s + x.amount, 0)} kind={kind} /></div>
@@ -196,6 +226,7 @@ export default function AccountDetail() {
           {cycle ? <button type="button" className="tap-target underline underline-offset-4 hover:text-foreground" onClick={() => setCycle(null)}>Show the month</button> : null}
         </div>
         <TransactionList txs={cycleTxs ?? data.transactions} emptyText={cycle ? "No transactions in this statement" : "No transactions in this period"} />
+        </div>
       </Page>
       <AdjustBalanceDialog open={adjusting} onOpenChange={setAdjusting} account={a} kind={data.kind} balance={data.balance} today={today} />
       <Dialog open={!!pay} onOpenChange={(o) => !o && setPay(null)}>

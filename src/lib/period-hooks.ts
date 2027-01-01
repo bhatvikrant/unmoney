@@ -7,14 +7,14 @@ import { kindsOf } from "../../shared/ledger";
 import { monthKeyForDate, monthRange, neighbourPeriod, shiftMonthKey, weekRange, yearRange, type MonthKey } from "../../shared/period";
 
 /** The month in the URL (?month=YYYY-MM), defaulting to today's logical month. */
-export function useMonthParam(): { month: MonthKey; setMonth: (m: MonthKey) => void; range: { from: string; to: string } } {
+export function useMonthParam(): { month: MonthKey; setMonth: (m: MonthKey, keepScroll?: boolean) => void; range: { from: string; to: string } } {
   const { settings } = useApp();
   const [params, setParams] = useSearchParams();
   const month = params.get("month") ?? monthKeyForDate(todayISO(), settings.monthStartDay);
-  const setMonth = (m: MonthKey) => {
+  const setMonth = (m: MonthKey, keepScroll = false) => {
     const next = new URLSearchParams(params);
     next.set("month", m);
-    setParams(next, { replace: true });
+    setParams(next, { replace: true, state: keepScroll ? { keepScroll } : undefined });
   };
   return { month, setMonth, range: monthRange(month, settings.monthStartDay) };
 }
