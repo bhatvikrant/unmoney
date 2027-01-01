@@ -309,6 +309,10 @@ describe("an entry from a device that had not heard its category was deleted", (
     s = run(gone(s), "transactions.update", edit);
     expect([s.transactions[0].amount, names(s, s.transactions[0])]).toEqual([900, sub ? `${main} › ${sub}` : main]);
   });
+  test.each(GONE)("$title: a new schedule is refused, as it would stop at once", ({ main, sub, gone }) => {
+    const s = setup();
+    expect(() => run(gone(s), "repeats.create", { template: template(s, main, sub), frequency: "monthly", after: "2026-01-10", today: "2026-01-10" })).toThrow("category has been deleted");
+  });
   test("restoring the category has the entry in it", () => {
     let s = setup();
     const entry = fields(s, "Moved");

@@ -279,3 +279,21 @@ test("an entry added offline to a category deleted on another device syncs and s
   expect(s.transactions.map((e) => [e.categoryId, e.amount])).toEqual([[x, 5], [p, 6]]);
   expect(stats(s).total).toBe(11);
 });
+
+test("an entry, a transfer and a card payment made offline with a payment method deleted on another device sync and stay", async () => {
+  const { user, settle } = await setup();
+  const a = await user("a");
+  const x = await a.cat("X");
+  const make = async (name: string, over: object = {}) => {
+    await a.apply("accounts.create", { name, kind: "bank", initialBalance: 0, includeInTotals: true, hidden: false, transferAsExpense: false, ...over });
+    return (await a.snapshot()).accounts.find((acc) => acc.name === name)!._id;
+  };
+  const [gone, bank] = [await make("Gone"), await make("Stays")];
+  const card = await make("Plastic", { kind: "card", billingAccountId: bank, settlementDay: 1, paymentDay: 15 });
+  const entry = (over: object) => ({ type: "expense", date: "2026-04-01", accountId: gone, categoryId: x, amount: 5, note: "", tags: [], photoIds: [], ...over });
+  const ops = [a.op("transactions.create", entry({})), a.op("transactions.create", entry({ type: "transfer", categoryId: undefined, accountId: bank, toAccountId: gone, amount: 6 })), a.op("accounts.payCard", { id: card, amount: 7, date: "2026-04-02", fromAccountId: gone })];
+  await a.apply("accounts.remove", { id: gone });
+  for (const r of await a.as.mutation(api.sync.apply, { ops })) expect(r).toMatchObject({ status: "applied" });
+  await settle();
+  expect((await a.snapshot()).transactions.map((e) => [e.amount, e.accountId, e.toAccountId])).toEqual([[5, gone, undefined], [6, bank, gone], [7, gone, card]]);
+});

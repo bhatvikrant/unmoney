@@ -1,6 +1,7 @@
-import { expect, test } from "vitest";
+import { describe, expect, test } from "vitest";
 import type { Id } from "../convex/_generated/dataModel";
 import { applyOp, emptySnapshot, type Snapshot } from "./ops";
+import { accountsList, statsByCategory, txSearch } from "./views";
 
 const ctx = { userId: "u" as Id<"users"> };
 let n = 0;
@@ -31,7 +32,7 @@ test("a bank cannot be deleted while a card is billed to it or a method spends f
   expect(run(s, "accounts.remove", { id: bank }).accounts.find((a) => a._id === bank)!.deletedAt).toBeDefined();
 });
 
-test("a card is paid only from a live method that is not a credit card", () => {
+test("a card is paid only from a method that is not a credit card; one deleted on another device meanwhile still counts", () => {
   let s = setup();
   const card = acc(s, "Card")._id;
   const pay = (from: string) => run(s, "accounts.payCard", { id: card, amount: 1000, date: "2026-10-01", fromAccountId: from });
@@ -40,7 +41,7 @@ test("a card is paid only from a live method that is not a credit card", () => {
   s = run(s, "accounts.create", { ...method, name: "Amex", kind: "card", billingAccountId: acc(s, "Bank")._id, settlementDay: 1, paymentDay: 15 });
   expect(() => pay(acc(s, "Amex")._id)).toThrow(/itself or another credit card/);
   s = run(s, "accounts.remove", { id: acc(s, "Cash")._id });
-  expect(() => pay(acc(s, "Cash")._id)).toThrow(/Cash has been deleted/);
+  expect(pay(acc(s, "Cash")._id).transactions).toMatchObject([{ type: "transfer", accountId: acc(s, "Cash")._id, toAccountId: card, amount: 1000 }]);
 });
 
 test("a bank account keeps the last 4 digits of its number; other non-card methods do not", () => {
@@ -70,4 +71,53 @@ test("a card keeps its network when an edit leaves it out; null, or no longer be
   expect(card().network).toBeUndefined();
   s = run(s, "accounts.create", { ...method, name: "Debit 2", kind: "debitCard", linkedAccountId: acc(s, "Bank")._id, network: "mastercard" });
   expect(acc(s, "Debit 2").network).toBe("mastercard");
+});
+
+describe("an entry from a device that had not heard its payment method was deleted", () => {
+  const entry = (s: Snapshot, over: object = {}) => ({ type: "expense", date: "2026-10-01", accountId: acc(s, "Cash")._id, categoryId: s.categories.find((c) => c.type === "expense")!._id, amount: 700, note: "late", tags: [], photoIds: [], ...over });
+  const gone = (s: Snapshot, name = "Cash") => run(s, "accounts.remove", { id: acc(s, name)._id });
+  const balance = (s: Snapshot, name: string) => accountsList(s, "2026-12-31").accounts.find((a) => a.name === name)?.balance;
+  const total = (s: Snapshot) => accountsList(s, "2026-12-31").total;
+
+  test("it is kept, listed and counted in Stats, and changes no live balance", () => {
+    const s0 = setup();
+    for (const extra of [{}, { type: "income", categoryId: s0.categories.find((c) => c.type === "income")!._id }, { installment: { count: 2 } }, { repeat: { frequency: "monthly" } }]) {
+      const before = gone(s0);
+      const s = run(before, "transactions.create", entry(s0, extra));
+      const type = "type" in extra ? "income" : "expense";
+      expect(statsByCategory(s, "2026-01-01", "2026-12-31", type).total).toBe(700);
+      expect(txSearch(s, { q: "late" } as never)).toHaveLength(s.transactions.length);
+      expect([total(s), balance(s, "Bank")]).toEqual([total(before), balance(before, "Bank")]);
+      if ("repeat" in extra) expect(run(s, "repeats.catchUp", { today: "2026-12-31" }).repeats[0]).toMatchObject({ active: false, pausedForDeleted: true });
+    }
+  });
+  test("restoring the method has the entry in its balance, the same as if it had never been deleted", () => {
+    const s0 = setup();
+    const never = run(s0, "transactions.create", entry(s0));
+    const s = run(run(gone(s0), "transactions.create", entry(s0)), "accounts.restore", { id: acc(s0, "Cash")._id });
+    expect([balance(s, "Cash"), total(s)]).toEqual([balance(never, "Cash"), total(never)]);
+  });
+  test("a transfer with one deleted side still moves the other", () => {
+    const s0 = setup();
+    const [cash, bank] = [acc(s0, "Cash")._id, acc(s0, "Bank")._id];
+    const at = balance(s0, "Bank")!;
+    const t = (accountId: string, toAccountId: string) => run(gone(s0), "transactions.create", entry(s0, { type: "transfer", categoryId: undefined, accountId, toAccountId }));
+    expect([balance(t(bank, cash), "Bank"), balance(t(cash, bank), "Bank")]).toEqual([at - 700, at + 700]);
+  });
+  test("one paid with a deleted debit card still comes out of its bank", () => {
+    const s0 = setup();
+    const s = run(gone(s0, "Debit"), "transactions.create", entry(s0, { accountId: acc(s0, "Debit")._id }));
+    expect(balance(s, "Bank")).toBe(balance(s0, "Bank")! - 700);
+  });
+  test("an edit that moved an entry to it is kept", () => {
+    const s0 = setup();
+    const s = run(s0, "transactions.create", entry(s0, { accountId: acc(s0, "Bank")._id }));
+    const edit = { ...entry(s, { amount: 900 }), id: s.transactions[0]._id };
+    expect(run(gone(s), "transactions.update", edit).transactions).toMatchObject([{ amount: 900, accountId: acc(s, "Cash")._id }]);
+  });
+  test("one deleted for good is still refused", () => {
+    const s0 = setup();
+    const s = run(s0, "accounts.permanentlyDelete", { id: acc(s0, "Cash")._id });
+    expect(() => run(s, "transactions.create", entry(s0))).toThrow("Pick an account");
+  });
 });
