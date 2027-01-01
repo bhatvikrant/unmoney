@@ -174,7 +174,9 @@ Google's sign-in and Gmail consent screens name the host of the address Google s
 
 A mailbox connected before the switch keeps working: its refresh token does not depend on the redirect address. The screens say "UnMoney" rather than a domain once Google has verified the app's branding ([docs/google-verification.md](docs/google-verification.md)); with the app's own domain in use, only `vikrantbhat.com` needs to be an authorized domain there.
 
-To see what a check would make of your own inbox without writing anything: `npx convex run gmail:dryRun '{"userId":"<your users id>"}'`.
+To see what a check would make of your own inbox without writing anything: `npx convex run gmail:dryRun '{"userId":"<your users id>","reason":"Checking my own inbox"}'`.
+
+`gmail:dryRun`, `gmail:readMail` and `gmail:auditMail` read a real person's mail, so they need a `reason` (15 characters or more) and write it to the access log before they fetch anything. The log is on the superadmin page, under Access log. Say what the problem is, not who the person is: the row already has that, and it is taken out if they delete their account.
 
 A connection keeps the sender list it was made with, so senders added to `DEFAULT_SENDERS` (`shared/gmail/query.ts`) reach existing connections only after a one-off run, once the new code is deployed:
 

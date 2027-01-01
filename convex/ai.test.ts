@@ -191,6 +191,7 @@ test("AI is off for everyone but the superadmin until the superadmin turns it on
   await asAdmin.mutation(api.admin.setAi, { userIds: [userId], on: true });
   expect(await allowed(asUser)).toBe(true);
   await expect(read(asUser)).rejects.toThrow("set up");
+  await asAdmin.mutation(api.admin.open, {});
   expect((await asAdmin.query(api.admin.overview, { from: "2026-11-01", to: "2026-11-30" })).users.find((u) => u.id === userId)?.ai).toBe(true);
 
   await asAdmin.mutation(api.admin.setAi, { userIds: [userId], on: false });

@@ -1,5 +1,7 @@
 /** One user on the superadmin dashboard: their use over the period, devices, what they store, latest sessions. */
-import { useQuery } from "convex/react";
+import { useEffect, useState } from "react";
+import { useConvex } from "convex/react";
+import type { FunctionReturnType } from "convex/server";
 import { formatDistanceToNowStrict } from "date-fns";
 import { TriangleAlert } from "lucide-react";
 import { api } from "../../../convex/_generated/api";
@@ -22,14 +24,25 @@ export function UserSheet({ userId, onClose, data, today, days }: { userId: stri
   return (
     <Sheet open={!!user} onOpenChange={(open) => { if (!open) onClose(); }}>
       <SheetContent className="overflow-y-auto data-[side=right]:w-full data-[side=right]:sm:max-w-xl">
-        {user ? <Body user={user} data={data} today={today} days={days} /> : null}
+        {user ? <Body key={user.id} user={user} data={data} today={today} days={days} /> : null}
       </SheetContent>
     </Sheet>
   );
 }
 
 function Body({ user, data, today, days }: { user: Overview["users"][number]; data: Overview; today: string; days: number }) {
-  const sessions = useQuery(api.admin.userSessions, { userId: user.id as Id<"users">, limit: 30 });
+  const convex = useConvex();
+  const [sessions, setSessions] = useState<FunctionReturnType<typeof api.admin.userSessions> | "failed">();
+  // opening someone is logged first: the server answers only once it is. Read once, as a live query would be refused when the visit runs out.
+  useEffect(() => {
+    let stale = false;
+    const userId = user.id as Id<"users">;
+    convex.mutation(api.admin.openUser, { userId })
+      .then(() => convex.query(api.admin.userSessions, { userId, limit: 30 }))
+      .then((s) => { if (!stale) setSessions(s); })
+      .catch(() => { if (!stale) setSessions("failed"); });
+    return () => { stale = true; };
+  }, [convex, user.id]);
   const from = addDays(today, -(days - 1));
   const daily = inRange(data.daily.filter((r) => r.userId === user.id), from, today);
   const stats = data.stats.find((s) => s.userId === user.id);
@@ -129,7 +142,7 @@ function Body({ user, data, today, days }: { user: Overview["users"][number]; da
 
         <section>
           <h3 className="mb-2 text-sm font-medium">Latest sessions</h3>
-          {sessions === undefined ? <Skeleton className="h-32" /> : (
+          {sessions === undefined ? <Skeleton className="h-32" /> : sessions === "failed" ? <p role="alert" className="text-sm text-destructive">Couldn’t load the sessions. Close this and open it again.</p> : (
             <ul className="divide-y rounded-md border text-sm">
               {sessions.map((s) => (
                 <li key={s.sessionId} className="flex items-center gap-2 px-3 py-2">

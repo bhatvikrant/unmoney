@@ -8,6 +8,7 @@ crons.hourly("check Gmail for new money mail", { minuteUTC: 20 }, internal.gmail
 crons.daily("prune old tombstones", { hourUTC: 3, minuteUTC: 20 }, internal.sync.pruneTombstones, {});
 crons.daily("prune resolved Gmail drafts", { hourUTC: 3, minuteUTC: 10 }, internal.sync.pruneDrafts, {});
 crons.daily("prune old usage sessions", { hourUTC: 3, minuteUTC: 30 }, internal.usage.pruneSessions, {});
+crons.daily("prune old access log rows", { hourUTC: 3, minuteUTC: 35 }, internal.accessLog.prune, {});
 crons.daily("delete photos no entry holds", { hourUTC: 3, minuteUTC: 50 }, internal.files.sweepUnused, {});
 crons.daily("delete uploads nobody claimed", { hourUTC: 3, minuteUTC: 55 }, internal.files.sweepUnclaimed, {});
 // weekly, not daily: a count reads every document of every user, which was a large part of the database I/O; "Refresh now" counts on demand

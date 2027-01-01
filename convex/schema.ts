@@ -2,6 +2,9 @@ import { defineSchema, defineTable } from "convex/server";
 import { authTables } from "@convex-dev/auth/server";
 import { v } from "convex/values";
 import { AI_FEATURE_KEYS } from "../shared/aiCost";
+import { ACCESS_ACTIONS, type AccessAction } from "../shared/accessLog";
+
+const ACCESS_KEYS = Object.keys(ACCESS_ACTIONS) as AccessAction[];
 
 export const txType = v.union(v.literal("income"), v.literal("expense"), v.literal("transfer"));
 /** What a payment method is. Decides behaviour: credit cards get billing cycles, debit cards (and linked UPIs) draw from a bank account. */
@@ -103,6 +106,17 @@ export default defineSchema({
     agreedAt: v.number(),
     withdrawnAt: v.optional(v.number()),
   }).index("by_user", ["userId"]),
+
+  /** When the superadmin looked at, or changed something for, other people (convex/accessLog.ts). Kept a year. */
+  accessLog: defineTable({
+    /** A key of ACCESS_ACTIONS (shared/accessLog.ts). */
+    action: v.union(...ACCESS_KEYS.map((a) => v.literal(a))),
+    /** Whose data; unset for the dashboard as a whole, and once that person deletes their account. */
+    userId: v.optional(v.id("users")),
+    accountDeleted: v.optional(v.boolean()),
+    /** Why, for a read of someone's Gmail. */
+    reason: v.optional(v.string()),
+  }).index("by_user_action", ["userId", "action"]),
 
   settings: defineTable({
     userId: v.id("users"),

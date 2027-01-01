@@ -134,7 +134,9 @@ export default function PrivacyPage() {
           </p>
           <p className="mt-3">
             No one at UnMoney reads your mail or the drafts made from it, unless you ask us to (for example, to look into a
-            draft that was read wrong), it is needed for security (such as investigating abuse), or the law requires it.
+            draft that was read wrong), it is needed for security (such as investigating abuse), or the law requires it. The
+            commands UnMoney has for looking into one person’s mail don’t run without a written reason, which is saved in an
+            access log before any mail is fetched.
           </p>
         </Section>
 
@@ -265,6 +267,7 @@ export default function PrivacyPage() {
             <li>Your entries (including ones saved from Gmail), and the rest of your ledger: until you delete them or your account.</li>
             <li>Receipt photos: when you remove a photo or delete its entry, the photo is deleted from the server about 14 days later. Until then Undo can still bring it back.</li>
             <li>Usage counts: each app session for 120 days; the daily totals made from them until you delete your account.</li>
+            <li>The access log described under Security: one year. If you delete your account, its rows stay but no longer say they were about you, and any reason written in them is removed.</li>
             <li>PostHog analytics and crash reports: up to one year, or until you delete your account. UnMoney then asks PostHog to delete them, which can take a few weeks.</li>
           </ul>
         </Section>
@@ -308,6 +311,12 @@ export default function PrivacyPage() {
           Data travels over HTTPS. The Gmail refresh token is encrypted before it is stored, with a key held only on the server.
           Mail is read only inside the server’s functions, never in the browser. Each account can reach only its own data.
           A link to a receipt photo is made only for the account that added it, and stops working after an hour.
+          <p className="mt-3">
+            The person who runs UnMoney has a dashboard with each account’s name, email, devices and usage counts, but no amounts, notes
+            or account names. An access log records each time they open one person’s details there, change who has AI, or run a
+            command that looks into someone’s mail, and when they open the dashboard itself (at most once an hour). Running the
+            service also means they can reach the database directly. That is not in the access log.
+          </p>
         </Section>
 
         <Section title="Children">
