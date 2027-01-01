@@ -77,7 +77,7 @@ export default function PrivacyPage() {
             When you attach a photo to an entry with no amount yet, UnMoney reads the total off it on your device, with the
             open-source Tesseract engine. The photo is not sent anywhere to be read, unless you turn on “Read photos with AI”
             (see “Reading mail and photos with Claude” below). The first time, your browser downloads the
-            engine and its English model (about 5 MB) from the jsDelivr CDN, which sees only that request, like any other download.
+            engine and its English model (about 5 MB) from UnMoney’s own site.
           </Sub>
           <Sub title="If you connect Gmail">
             Gmail is connected from More › Gmail, through a second Google consent screen that asks for read-only access to your

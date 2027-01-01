@@ -33,10 +33,45 @@
         {
           "key": "Permissions-Policy",
           "value": "camera=(), microphone=(self), geolocation=()"
-        },
+        }
+      ]
+    },
+    {
+      "source": "/(.*)",
+      "missing": [
+        {
+          "type": "host",
+          "value": "unmoney-.*\\.vercel\\.app"
+        }
+      ],
+      "headers": [
         {
           "key": "Content-Security-Policy",
-          "value": "default-src 'self'; script-src 'self' 'sha256-0TfTICEGmA8s6ei5U+7xSxyudQs0WpnlVwBfhkAW21I=' 'wasm-unsafe-eval' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data: https://*.convex.site https://*.googleusercontent.com; font-src 'self' data:; media-src 'self' blob: data:; worker-src 'self' blob:; manifest-src 'self'; connect-src 'self' https://*.convex.cloud wss://*.convex.cloud https://*.convex.site https://open.er-api.com https://cdn.jsdelivr.net; frame-ancestors 'none'; base-uri 'self'; object-src 'none'; form-action 'self'"
+          "value": "default-src 'self'; script-src 'self' 'sha256-0TfTICEGmA8s6ei5U+7xSxyudQs0WpnlVwBfhkAW21I=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data: https://brilliant-cheetah-609.convex.site https://*.googleusercontent.com; font-src 'self' data:; media-src 'self' blob: data:; worker-src 'self' blob:; manifest-src 'self'; connect-src 'self' https://brilliant-cheetah-609.convex.cloud wss://brilliant-cheetah-609.convex.cloud https://brilliant-cheetah-609.convex.site https://open.er-api.com; frame-ancestors 'none'; base-uri 'self'; object-src 'none'; form-action 'self'"
+        }
+      ]
+    },
+    {
+      "source": "/(.*)",
+      "has": [
+        {
+          "type": "host",
+          "value": "unmoney-.*\\.vercel\\.app"
+        }
+      ],
+      "headers": [
+        {
+          "key": "Content-Security-Policy",
+          "value": "default-src 'self'; script-src 'self' 'sha256-0TfTICEGmA8s6ei5U+7xSxyudQs0WpnlVwBfhkAW21I=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data: https://*.convex.site https://*.googleusercontent.com; font-src 'self' data:; media-src 'self' blob: data:; worker-src 'self' blob:; manifest-src 'self'; connect-src 'self' https://*.convex.cloud wss://*.convex.cloud https://*.convex.site https://open.er-api.com; frame-ancestors 'none'; base-uri 'self'; object-src 'none'; form-action 'self'"
+        }
+      ]
+    },
+    {
+      "source": "/ocr/(.*)",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=31536000, immutable"
         }
       ]
     },
@@ -77,7 +112,7 @@
       "destination": "https://brilliant-cheetah-609.convex.site/gmail/callback"
     },
     {
-      "source": "/(.*)",
+      "source": "/((?!ocr/).*)",
       "destination": "/index.html"
     }
   ]
