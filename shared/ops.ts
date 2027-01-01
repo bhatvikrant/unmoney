@@ -830,8 +830,10 @@ const isDate = (s: unknown): s is string => typeof s === "string" && /^\d{4}-\d{
 const nextOrder = (docs: { order: number }[]) => Math.max(-1, ...docs.map((d) => d.order)) + 1;
 
 /**
- * `was`: the entry being edited. Its own account and category may have been deleted since; any
- * other deleted account or category is refused, so nothing new lands where the user cannot see it.
+ * `was`: the entry being edited. Its own account may have been deleted since; any other deleted
+ * account is refused, so nothing new lands where the user cannot see it. A deleted category is not:
+ * the entry form asks for another, so it comes from a device that had not heard yet, and refusing
+ * the entry would lose it. It is kept like the category's older entries, which show under its name.
  */
 function validateTx(w: Work, t: TxFields, was?: Pick<Doc<"transactions">, "accountId" | "toAccountId" | "categoryId" | "subcategoryId">): TxFields {
   if (!isDate(t.date)) throw new Error("Bad date");
@@ -839,10 +841,8 @@ function validateTx(w: Work, t: TxFields, was?: Pick<Doc<"transactions">, "accou
   // checked where it will be filed: the main category it still names may have been deleted after its own moved out of it
   if (t.type !== "transfer") t = refiled(t, get);
   const now = was && refiled(was, get);
-  const kept = new Set([was?.accountId, was?.toAccountId, was?.categoryId, was?.subcategoryId, now?.categoryId, now?.subcategoryId].filter(Boolean));
-  for (const [table, id, what] of [["accounts", t.accountId, "account"], ["accounts", t.type === "transfer" ? t.toAccountId : undefined, "account"],
-    ["categories", t.type === "transfer" ? undefined : t.categoryId, "category"], ["categories", t.type === "transfer" ? undefined : t.subcategoryId, "category"]] as const) {
-    if (id && !kept.has(id) && w.get(table, id)?.deletedAt) throw new Error(`That ${what} has been deleted`);
+  for (const id of [t.accountId, t.type === "transfer" ? t.toAccountId : undefined]) {
+    if (id && id !== was?.accountId && id !== was?.toAccountId && w.get("accounts", id)?.deletedAt) throw new Error("That account has been deleted");
   }
   checkAmount(t.amount);
   checkAmount(t.feeAmount);
@@ -2308,6 +2308,9 @@ const handlers: Handlers = {
     const rep = w.must("repeats", id, "That schedule is gone");
     if (!isDate(date) || !isDate(entryDate)) throw new Error("Bad date");
     if (rep.kind !== "repeat" || !rep.active || rep.nextDate !== date) throw new Error("That one was already added or skipped");
+    // the schedule stays as it is, so refusing loses nothing: another category can be picked for it
+    const tpl = refiled(rep.template, (c) => w.get("categories", c));
+    if ([tpl.categoryId, tpl.subcategoryId].some((c) => w.get("categories", c)?.deletedAt)) throw new Error("That category has been deleted");
     const t = validateTx(w, { ...rep.template, date: entryDate, photoIds: [] });
     const txId = w.insert("transactions", { ...t, repeatId: rep._id });
     moveRepeatOn(w, rep, date);

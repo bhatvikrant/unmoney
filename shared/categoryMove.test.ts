@@ -104,7 +104,7 @@ test("an entry made offline lands where its category sits by the time it syncs",
 
 test("an entry still naming an old main category that was deleted since is kept, as its own category is alive", () => {
   let s = setup();
-  const [travel, bike, rides] = [id(s, "Travel"), id(s, "Bike"), id(s, "Rides")];
+  const [travel, bike] = [id(s, "Travel"), id(s, "Bike")];
   const entry = { accountId: s.accounts[0]._id, tags: [], photoIds: [], note: "", date: "2026-02-01", type: "expense", categoryId: travel, subcategoryId: bike, amount: 77 };
   s = move(s, "Bike");
   s = run(s, "categories.remove", { id: travel });
@@ -114,9 +114,6 @@ test("an entry still naming an old main category that was deleted since is kept,
   const flights = s.transactions.find((t) => t.amount === 3000)!._id;
   s = run(s, "transactions.bulkUpdate", { ids: [flights], categoryId: travel, subcategoryId: bike });
   expect(s.transactions.find((t) => t._id === flights)!.categoryId).toBe(bike);
-  // a category that is deleted itself still takes nothing new
-  s = run(s, "categories.remove", { id: rides });
-  expect(() => run(s, "transactions.create", { ...entry, categoryId: rides, subcategoryId: undefined })).toThrow("deleted");
 });
 
 test("what was learned for a merchant follows the category both ways", () => {

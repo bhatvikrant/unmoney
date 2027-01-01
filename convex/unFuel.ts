@@ -277,6 +277,10 @@ export const addEntry = internalMutation({
       }
     }
 
+    // an entry made in the app is kept in a category deleted meanwhile (ops.ts validateTx); one from here can be sent again once another is picked
+    for (const id of [where.categoryId, where.subcategoryId]) {
+      if (id && (await ctx.db.get(id))?.deletedAt) return { ok: false, status: 422, error: "UnMoney could not add it: That category has been deleted. Check where UnFuel's entries go, under More › UnFuel." };
+    }
     const [outcome] = await runOps(ctx, userId, [{
       id: opId, kind: "transactions.create", at: Date.now(),
       args: {
@@ -284,7 +288,7 @@ export const addEntry = internalMutation({
         amount, note: a.note, description: a.description, tags: [], photoIds: [],
       },
     }]);
-    // the payment method or category the link names is gone: said in words, for UnFuel to show
+    // the payment method the link names is gone: said in words, for UnFuel to show
     if (outcome.status === "rejected") return { ok: false, status: 422, error: `UnMoney could not add it: ${outcome.error}. Check where UnFuel's entries go, under More › UnFuel.` };
     await ctx.db.insert("syncOps", { userId, opId, kind: "transactions.create", status: "applied", idMap: outcome.idMap });
     await ctx.db.patch(link._id, { received: link.received + 1, lastReceivedAt: Date.now() });

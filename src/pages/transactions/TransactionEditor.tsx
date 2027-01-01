@@ -621,6 +621,10 @@ function Editor({ initial, id, existing, draft, panel }: { initial: Form; id?: I
     setBusy(true);
     try {
       const args = buildArgs();
+      // an old bookmark, draft or link can name a category deleted since; the save itself would keep it (shared/ops.ts validateTx).
+      // An entry being edited may stay in its own.
+      const gone = (c?: string) => !!c && c !== existing?.categoryId && c !== existing?.subcategoryId && categories.some((x) => x._id === c && x.deletedAt);
+      if (gone(args.categoryId) || gone(args.subcategoryId)) { setSheet("category"); throw new Error("That category has been deleted. Pick another one."); }
       if (isEdit) {
         if (inSeries && !scope) { setConfirm("scope"); setBusy(false); return; }
         await update({ id: id!, ...args, scope });
