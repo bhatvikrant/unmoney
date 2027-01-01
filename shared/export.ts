@@ -91,6 +91,7 @@ export function completeSheets(snap: Snapshot): { sheet: string; data: SheetRows
 
   const accounts: SheetRows = [["Payment method", "Group", "Type", "Opening balance", "Include in totals", "Hidden", "Transfer as expense", "Billing account", "Settlement day", "Payment day", "Linked account", "Bank", "Last 4 digits", "Card colour", "Card network", "Description", "Archived", "Deleted"]];
   for (const a of snap.accounts) {
+    if (a.purgedAt) continue;
     const g = a.groupId ? grp.get(a.groupId) : undefined;
     accounts.push([a.name, g && !g.deletedAt ? g.name : null, kindLabel(resolveKind(a, snap.accountGroups)), major(a.initialBalance), a.includeInTotals, a.hidden, a.transferAsExpense, name(acc, a.billingAccountId), a.settlementDay ?? null, a.paymentDay ?? null, name(acc, a.linkedAccountId), a.bankName ?? null, a.last4 ?? null, a.color ?? null, a.network ?? null, a.description ?? null, !!a.archivedAt, !!a.deletedAt]);
   }

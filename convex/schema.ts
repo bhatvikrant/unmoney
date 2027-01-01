@@ -222,6 +222,13 @@ export default defineSchema({
      */
     archivedAt: v.optional(v.number()),
     deletedAt: v.optional(v.number()),
+    /**
+     * Permanently deleted (deletedAt stays set). Its entries and details are gone and no screen lists it; what is left
+     * lets a device that was offline meanwhile still save an entry on it, which clears this (shared/ops.ts Work.reopen).
+     */
+    purgedAt: v.optional(v.number()),
+    /** Methods merged into this one: a device that had not heard yet still names them (shared/ops.ts followMerges). */
+    mergedIds: v.optional(v.array(v.id("accounts"))),
     /** The day the user last checked this balance against the bank's (accounts.adjustBalance). */
     reconciledAt: v.optional(v.string()),
     /**

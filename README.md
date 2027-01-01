@@ -240,7 +240,7 @@ What these tests are there to keep true:
 | Rule | Where it is tested |
 | --- | --- |
 | Moving a category changes no total, on any screen, online or offline | `shared/filing.test.ts`, `shared/categoryMove*.test.ts`, `convex/categoryMove.test.ts`, `e2e/category-moves.spec.ts` |
-| An entry saved on one device is never lost, whatever another deleted or moved meanwhile | "two devices working offline" in `convex/categoryMove.test.ts`, `e2e/deleted-while-offline.spec.ts` |
+| An entry saved on one device is never lost, whatever another deleted, merged or moved meanwhile | "two devices working offline" in `convex/categoryMove.test.ts`, `e2e/deleted-while-offline.spec.ts`, `shared/accounts.test.ts` |
 | The form and schedules take nothing deleted | `e2e/deleted-while-offline.spec.ts`, `shared/accounts.test.ts` |
 | `refile:everyone` writes nothing on a dry run, and only where an entry is filed otherwise | `convex/categoryMove.test.ts`, `e2e/category-moves.spec.ts` |
 
