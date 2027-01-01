@@ -1,6 +1,6 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useReducedMotion } from "framer-motion";
-import { Area, AreaChart, Bar, BarChart, CartesianGrid, Cell, Label, Pie, PieChart, ReferenceLine, Sector, XAxis, YAxis, type MouseHandlerDataParam } from "recharts";
+import { Area, AreaChart, Bar, BarChart, CartesianGrid, Cell, Label, Pie, PieChart, ReferenceLine, Sector, XAxis, YAxis } from "recharts";
 import type { PieSectorDataItem } from "recharts/types/polar/Pie";
 import { ChartContainer, ChartTooltip, ChartTooltipContent, type ChartConfig } from "@/components/ui/chart";
 import { useApp } from "@/lib/app";
@@ -70,17 +70,18 @@ export function CategoryPie({ items: all }: { items: { id: string; name: string;
 const barConfig = { major: { label: "Amount" } } satisfies ChartConfig;
 
 /**
- * The column under a tap, from where it landed in the plot area. Not the chart's own active index:
- * on a touch screen the click arrives before the tooltip moves, so that index is the previous column.
+ * The column under the pointer, from where it is in the plot area; outside it, null, or with `clamp` the nearest one.
+ * Not the chart's own active index: on a touch screen its events carry the state from before the move, one column behind.
  */
-function pickColumn(e: React.MouseEvent<HTMLElement>, n: number, onPick: (index: number) => void) {
+function columnAt(e: React.MouseEvent<HTMLElement>, n: number, clamp = false) {
   const plot = e.currentTarget.querySelector(".recharts-cartesian-grid")?.getBoundingClientRect();
-  if (!plot || !plot.width || e.clientX < plot.left || e.clientX > plot.right) return;
-  onPick(Math.min(n - 1, Math.floor(((e.clientX - plot.left) / plot.width) * n)));
+  if (!plot || !plot.width || !n || (!clamp && (e.clientX < plot.left || e.clientX > plot.right))) return null;
+  return Math.max(0, Math.min(n - 1, Math.floor(((e.clientX - plot.left) / plot.width) * n)));
 }
 
 /** `onPick`: tapping a bar (anywhere in its column, so a tiny bar is still easy to hit) opens that period. */
 /** `limit` draws the dashed line; `limits` (one per bar, else `limit`) decides which bars are over. */
+/** `onScrub`: a finger is on this bar, for what follows the chart as it slides; `done` once it lifts. iOS sends no click after a slide. */
 /** `selected`: the bar being looked at; the others are dimmed. */
 /**
  * A figure above the chart follows your finger or pointer across the bars, rolling to each bar's
@@ -88,17 +89,34 @@ function pickColumn(e: React.MouseEvent<HTMLElement>, n: number, onPick: (index:
  * It takes a tooltip's place. Only a move to another bar changes state, so a drag redraws the chart
  * once per bar.
  */
-export function TrendBars({ data, color = "var(--expense)", limit, limits, onPick, selected }: { data: { label: string; amount: number }[]; color?: string; limit?: number; limits?: number[]; onPick?: (index: number) => void; selected?: number }) {
+export function TrendBars({ data, color = "var(--expense)", limit, limits, onPick, onScrub, selected }: { data: { label: string; amount: number }[]; color?: string; limit?: number; limits?: number[]; onPick?: (index: number) => void; onScrub?: (index: number, done: boolean) => void; selected?: number }) {
   const { fmt, settings } = useApp();
   const reduce = useReducedMotion();
   const [hover, setHover] = useState<number | null>(null);
   const rows = data.map((d, i) => ({ ...d, major: toMajor(d.amount, settings.decimals), limit: limits?.[i] ?? limit }));
   const fillFor = (d: { amount: number; limit?: number }) => (d.limit === undefined ? color : d.amount > d.limit ? "var(--expense)" : "var(--income)");
-  const track = (state: MouseHandlerDataParam) => {
-    const i = state.activeTooltipIndex == null ? NaN : Number(state.activeTooltipIndex);
-    if (Number.isNaN(i) || i === hover) return;
+  // the bar under the finger while one is down
+  const finger = useRef<number | null>(null);
+  const track = (e: React.PointerEvent<HTMLElement>) => {
+    const touch = e.pointerType === "touch";
+    if (touch && !e.isPrimary) return;
+    // a slide that began on the bars keeps the first or last one when it runs past the edge
+    const i = columnAt(e, rows.length, touch && finger.current !== null);
+    if (i === null) return;
+    if (touch && i !== finger.current) {
+      if (finger.current === null) e.currentTarget.setPointerCapture(e.pointerId);
+      finger.current = i;
+      onScrub?.(i, false);
+    }
+    if (i === hover) return;
     setHover(i);
     play("tick");
+  };
+  // also when the browser takes the touch over to scroll: what shows is what stays picked
+  const lift = (e: React.PointerEvent<HTMLElement>) => {
+    if (e.pointerType !== "touch" || !e.isPrimary || finger.current === null) return;
+    onScrub?.(finger.current, true);
+    finger.current = null;
   };
   const focus = hover !== null && hover < rows.length ? hover : selected;
   const shown = rows[focus ?? rows.length - 1];
@@ -110,9 +128,9 @@ export function TrendBars({ data, color = "var(--expense)", limit, limits, onPic
           <RollingNumber value={fmt(shown.amount)} className="text-xl font-semibold tracking-tight" />
         </div>
       ) : null}
-      <ChartContainer config={barConfig} className={cn("h-48 w-full touch-pan-y", onPick && "cursor-pointer")} onClick={onPick ? (e) => pickColumn(e, rows.length, onPick) : undefined}>
-        <BarChart accessibilityLayer data={rows} margin={{ top: 12, right: 8, left: 0, bottom: 0 }} barCategoryGap="25%"
-          onMouseMove={track} onTouchStart={track} onTouchMove={track} onMouseLeave={() => setHover(null)}>
+      <ChartContainer config={barConfig} className={cn("h-48 w-full touch-pan-y", onPick && "cursor-pointer")} onClick={onPick ? (e) => { const i = columnAt(e, rows.length); if (i !== null) onPick(i); } : undefined}
+        onPointerDown={track} onPointerMove={track} onPointerUp={lift} onPointerCancel={lift} onPointerLeave={(e) => { if (e.pointerType !== "touch") setHover(null); }}>
+        <BarChart accessibilityLayer data={rows} margin={{ top: 12, right: 8, left: 0, bottom: 0 }} barCategoryGap="25%">
           <CartesianGrid vertical={false} />
           <XAxis dataKey="label" tickLine={false} axisLine={false} tickMargin={8} minTickGap={16} />
           <YAxis tickLine={false} axisLine={false} width={40} tickFormatter={axisTick} />

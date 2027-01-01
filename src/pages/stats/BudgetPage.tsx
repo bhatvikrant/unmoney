@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { useDeferredValue, useMemo, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router";
 import { useView } from "@/lib/store";
 import { budgetEntries, budgetHistory, budgetStatus, leftOutOf, statsTrend } from "../../../shared/views";
@@ -43,22 +43,28 @@ export default function BudgetPage() {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [status, openId, categoryById]);
   const patch = (next: Record<string, string | null>) => { const n = new URLSearchParams(sp); for (const [k, v] of Object.entries(next)) { if (v === null) n.delete(k); else n.set(k, v); } setSp(n, { replace: true }); };
-  const setDetail = (d: { item: BudgetItem; label: string } | null) => patch({ budget: d ? d.item.budget._id : null, bar: null });
+  // the bar under a sliding finger; the URL gets it once the finger lifts, as Safari refuses more than 100 URL changes in a few seconds
+  const [scrubbed, setScrubbed] = useState<string | null>(null);
+  const setDetail = (d: { item: BudgetItem; label: string } | null) => { setScrubbed(null); patch({ budget: d ? d.item.budget._id : null, bar: null }); };
   const today = useToday();
   // a finished period with budgets, none of them overspent: the one budget moment worth a bell
   const stayedUnder = !!status && status.range.to < today && (!!status.total || status.perCategory.length > 0)
     && [status.total, ...status.perCategory].every((b) => !b || b.spent <= b.limit);
   const ranges = p.trailing();
   const rangeKey = ranges.map((r) => r.key).join(",");
-  // the bar being looked at: the one tapped, else this period's
+  const pick = (i: number, done = true) => { const k = ranges[i]?.key; if (!k) return; setScrubbed(k); if (done) patch({ bar: k }); };
+  // the bar being looked at: the one under the finger or tapped, else this period's
   const barAt = (k: string | null) => (k ? ranges.findIndex((r) => r.key === k) : -1);
-  const picked = barAt(sp.get("bar")) >= 0 ? barAt(sp.get("bar")) : barAt(key) >= 0 ? barAt(key) : ranges.length - 1;
-  const bar = ranges[picked];
+  const picked = [scrubbed, sp.get("bar"), key].map(barAt).find((i) => i >= 0) ?? ranges.length - 1;
+  // the list may draw a moment after the chart, so a long month never holds up the finger
+  const listed = useDeferredValue(picked);
+  const bar = ranges[listed];
   const barLabel = !bar ? "" : period === "weekly" ? `${dateLabel(bar.from)} – ${dateLabel(bar.to)}` : period === "yearly" ? bar.key : monthLabel(bar.key);
   const barFrom = bar?.from, barTo = bar?.to;
   // what the open total leaves out (investments, savings…): the chart and the list count as its bar does
   const skip = useMemo(() => leftOutOf(view, view.budgets.find((b) => b._id === openId)), [view, openId]);
   const entries = useMemo(() => (detail && barFrom && barTo ? budgetEntries(view, detail.item.budget.categoryId, barFrom, barTo, skip) : []), [view, detail, barFrom, barTo, skip]);
+  const list = useMemo(() => <TransactionList txs={entries} emptyText="Nothing spent in this period" />, [entries]);
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const trend = useMemo(() => (detail ? statsTrend(view, "expense", detail.item.budget.categoryId, ranges, skip) : undefined), [view, detail, rangeKey, skip]);
   // each bar against its own period's limit (its override and carry), not this period's
@@ -121,13 +127,14 @@ export default function BudgetPage() {
       </Page>
       <Dialog open={!!detail} onOpenChange={(o) => !o && setDetail(null)}>
         {/* not focusing the chart on open: that would pin a tooltip over its first bar */}
-        <DialogContent className="max-h-[85dvh] grid-cols-[minmax(0,1fr)] grid-rows-[auto_auto_auto_minmax(0,1fr)] overflow-hidden" onOpenAutoFocus={(e) => e.preventDefault()}>
+        {/* a set height: sized to its list, the dialog would move the chart under a sliding finger */}
+        <DialogContent className="h-[46rem] max-h-[85dvh] grid-cols-[minmax(0,1fr)] grid-rows-[auto_auto_auto_minmax(0,1fr)] overflow-hidden" onOpenAutoFocus={(e) => e.preventDefault()}>
           <DialogHeader><DialogTitle>{detail?.label}</DialogTitle></DialogHeader>
           {trend && detail ? <TrendBars data={ranges.map((r, i) => ({ label: r.label, amount: trend[i]?.amount ?? 0 }))} limit={detail.item.limit} limits={limits}
-            selected={picked} onPick={(i) => patch({ bar: ranges[i]?.key ?? null })} /> : <div className="h-[13.5rem]" />}
+            selected={picked} onPick={pick} onScrub={pick} /> : <div className="h-[13.5rem]" />}
           {detail ? (
             <div className="space-y-0.5 text-xs text-muted-foreground">
-              <div>Budget <Money amount={limits?.[picked] ?? detail.item.limit} /> · tap a bar to see its entries.</div>
+              <div>Budget <Money amount={limits?.[picked] ?? detail.item.limit} /> · tap or slide to see entries.</div>
               {past.length > 1 ? past.map((s, i) => ({ s, next: past[i + 1] })).reverse().slice(0, 3).map(({ s, next }) => (
                 <div key={s.from ?? "start"}>
                   <Money amount={s.amount} /> {next ? `before ${periodKeyLabel(period, next.from!)}` : `from ${periodKeyLabel(period, s.from!)}`}
@@ -140,9 +147,10 @@ export default function BudgetPage() {
             <div className="-mx-4 -mb-4 flex min-h-0 flex-col border-t">
               <div className="flex items-baseline justify-between px-4 py-2 text-xs text-muted-foreground">
                 <span>{barLabel} · {entries.length} {entries.length === 1 ? "entry" : "entries"}</span>
-                <Money amount={trend?.[picked]?.amount ?? 0} kind="expense" className="text-sm font-medium" />
+                <Money amount={trend?.[listed]?.amount ?? 0} kind="expense" className="text-sm font-medium" />
               </div>
-              <div className="min-h-0 overflow-y-auto overscroll-contain"><TransactionList txs={entries} emptyText="Nothing spent in this period" /></div>
+              {/* keyed: each period starts at the top of its list */}
+              <div key={bar.key} className="min-h-0 overflow-y-auto overscroll-contain">{list}</div>
             </div>
           ) : null}
         </DialogContent>
