@@ -6,6 +6,7 @@
 import type { Doc, Id } from "../_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "../_generated/server";
 import { internal } from "../_generated/api";
+import { notePhotos } from "./photos";
 import { deleteSynced, insertSynced, patchSynced, replaceSynced } from "./changes";
 import {
   applyOp, draftScope, emptySnapshot, horizonFor, isTmpId, mergeTxScopes, OP_TABLES, rewriteIds, tmpIdsIn, txScope, type Op, type OpKind, type Snapshot, type Table, type TxScope,
@@ -225,5 +226,10 @@ async function writeDiff(ctx: MutationCtx, userId: Id<"users">, before: Snapshot
     await replaceSynced(ctx, userId, id as Id<Table>, value);
   }
   for (const { table, id } of deleted) await deleteSynced(ctx, userId, table, id as Id<Table>);
+  if (tables.has("transactions")) {
+    const touched = new Set([...replaced, ...deleted].filter((x) => x.table === "transactions").map((x) => x.id));
+    const now = [...inserted, ...replaced].filter((x) => x.table === "transactions").map((x) => x.doc);
+    await notePhotos(ctx, userId, before.transactions.filter((t) => touched.has(t._id)), now);
+  }
   return idMap;
 }

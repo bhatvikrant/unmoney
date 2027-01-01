@@ -1,13 +1,11 @@
-import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from "react";
-import { useQuery } from "convex/react";
+import { useId, useRef, useState, type KeyboardEvent } from "react";
 import { Camera, X } from "lucide-react";
-import { api } from "../../../convex/_generated/api";
 import type { Id } from "../../../convex/_generated/dataModel";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import { useStore } from "@/lib/store";
 import { compressImage } from "@/lib/image";
-import { isTmpId } from "../../../shared/ops";
+import { usePhotoLinks } from "@/lib/photoLinks";
 import { PhotoViewer } from "@/components/PhotoViewer";
 
 /**
@@ -23,11 +21,8 @@ export function PhotoField({ photoIds, onChange, onAmountRead, onPhotos, reading
   onPhotos?: (files: File[]) => void;
   readingPhoto?: boolean;
 }) {
-  const { enqueueUpload, photoUrl, rememberPhotoUrls, resolveId, status } = useStore();
-  const realIds = useMemo(() => photoIds.map((id) => resolveId(id)).filter((id) => !isTmpId(id)), [photoIds, resolveId]);
-  const fetched = useQuery(api.files.urls, realIds.length && status.connected ? { ids: realIds } : "skip");
-  useEffect(() => { if (fetched) rememberPhotoUrls(fetched); }, [fetched, rememberPhotoUrls]);
-  const urlOf = (id: string) => photoUrl(id) ?? fetched?.[resolveId(id)] ?? undefined;
+  const { enqueueUpload, status } = useStore();
+  const { urlOf, refresh } = usePhotoLinks(photoIds);
   const inputRef = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
   const [reading, setReading] = useState(false);
@@ -79,7 +74,7 @@ export function PhotoField({ photoIds, onChange, onAmountRead, onPhotos, reading
       {photoIds.map((id, i) => (
         <div key={id} className="relative size-20 rounded-md overflow-hidden bg-muted">
           {urlOf(id) ? (
-            <button type="button" aria-label="View photo" className="size-full" onClick={() => setViewing(i)}><img src={urlOf(id)} alt="" decoding="async" className="size-full object-cover" /></button>
+            <button type="button" aria-label="View photo" className="size-full" onClick={() => { refresh(); setViewing(i); }}><img src={urlOf(id)} alt="" decoding="async" className="size-full object-cover" /></button>
           ) : <div className="size-full flex items-center justify-center text-[10px] text-muted-foreground">{status.offline ? "offline" : "…"}</div>}
           <button type="button" aria-label="Remove photo" onClick={() => onChange(photoIds.filter((x) => x !== id))} className="absolute top-1 right-1 rounded-full bg-black/60 text-white p-0.5 after:absolute after:-inset-2 after:content-['']"><X className="size-3" /></button>
         </div>

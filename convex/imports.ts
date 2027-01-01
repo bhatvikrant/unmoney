@@ -91,14 +91,14 @@ export const addPending = internalMutation({
   },
 });
 
-/** Files waiting to be reviewed, newest first, with a URL to download each. */
+/** Files waiting to be reviewed, newest first. Each is downloaded by a link from files.links. */
 export const pending = query({
   args: {},
   handler: async (ctx) => {
     const userId = await getAuthUserId(ctx);
     if (!userId) return [];
     const rows = await ctx.db.query("pendingImports").withIndex("by_user", (q) => q.eq("userId", userId)).order("desc").collect();
-    return Promise.all(rows.map(async (r) => ({ _id: r._id, name: r.name, size: r.size, at: r._creationTime, url: await ctx.storage.getUrl(r.storageId) })));
+    return rows.map((r) => ({ _id: r._id, name: r.name, size: r.size, at: r._creationTime, storageId: r.storageId }));
   },
 });
 

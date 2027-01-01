@@ -92,6 +92,12 @@ Once, after the deploy that added `fileOwners`: record who owns the photos and i
 npx convex run --prod files:backfillOwners
 ```
 
+Once, after the deploy that added `unusedSince` (and after `backfillOwners`): look for photos whose entries were deleted before photos were cleaned up. Every photo is checked against its owner's entries in 14 days, and the ones no entry holds are deleted:
+
+```bash
+npx convex run --prod files:recheckAll
+```
+
 If the production URL ever changes, update it on the backend: `npx convex env set --prod SITE_URL https://<new host>`.
 
 ### Custom domain
@@ -128,6 +134,8 @@ How it fits together:
 - `src/lib/store.tsx` keeps the replica, the queue and the id map in IndexedDB (`src/lib/db.ts`), reads the server's tables once on a new device (`sync.table`; entries a page at a time through `sync.transactionsPage`, so no single query outgrows Convex's read limits) and from then on follows only what changed (`sync.changes`, by change number), replays queued ops on top, and drains the queue in order with the idempotent `sync.apply` mutation (`syncOps` table). A rejected op (for example a category deleted on another device meanwhile) is undone locally and reported in a toast.
 - On the server, an op loads only the entries it touches (`txScope` in `shared/ops.ts`: by id, by series, by account or by day), never the whole ledger. Actions that touch every entry (restore, delete all entries, change main currency) run as one server op up to 5,000 entries; beyond that the app splits them into one small op plus the entries in chunks of 500 by id (`src/lib/bulk.ts`), and after a chunked wipe or restore the server sweeps away older entries the device had not seen (`sync.sweepEntries`). Those screens, and imports, report success only once the server has confirmed every op.
 - Receipt photos are queued too: the file is kept in IndexedDB and uploaded when online. Photos already seen are cached by the service worker.
+- A photo is shown by a signed link to `/photo/<id>` on the Convex site that works for an hour (`convex/lib/photoLinks.ts`, signed with `JWT_PRIVATE_KEY`). Convex's own file links open for anyone and never stop, so the app is never given one.
+- A photo no entry holds any more is deleted 14 days later, by a nightly job that first reads the owner's entries to make sure (`convex/files.ts` `sweepUnused`). The wait is for Undo, safety copies and devices that were offline. An upload the app never claimed goes after a day.
 - A backup carries the receipt photos (`src/lib/backupFile.ts`): they are fetched when it is downloaded, so one made offline has the entries only and says how many photos it left out. Restoring queues each photo in the file that this account does not already have as a new upload and points the restored entries at it, which works offline like any other photo (offline it cannot ask what the account has, so it uploads them all).
 - The service worker (`vite-plugin-pwa`) precaches the app shell, so the app opens with no connection at all. The first load on a new device, and signing in still need a connection. When a new version is deployed, the app shows a "new version is ready" toast and reloads into it when you tap Reload (queued changes are in IndexedDB, so nothing is lost); installed apps check for a new version hourly and whenever they come back to the front. A copy more than 24 hours behind the deployed version updates itself the next time nothing is being typed (`src/lib/pwa.ts`, `ForcedUpdate`), never while offline.
 

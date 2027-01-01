@@ -6,7 +6,7 @@
  */
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router";
-import { useAction, useMutation, useQuery } from "convex/react";
+import { useAction, useConvex, useMutation, useQuery } from "convex/react";
 import { ConvexError } from "convex/values";
 import { toast } from "sonner";
 import { Check, Copy, Download, FileSpreadsheet, Loader2, Share2, Smartphone, WandSparkles } from "lucide-react";
@@ -56,6 +56,7 @@ export default function ImportPage() {
   const nav = useNavigate();
   const [sp, setSp] = useSearchParams();
   const pending = useQuery(api.imports.pending);
+  const convex = useConvex();
   const discard = useMutation(api.imports.discardPending);
   const confirm = useConfirm();
   const swipe = useSwipedRow();
@@ -102,11 +103,12 @@ export default function ImportPage() {
     } else if (pendingId && pending) {
       handled.current = key;
       const p = pending.find((x) => x._id === pendingId);
-      if (!p?.url) { toast.error("That file is no longer waiting. It may have been imported already."); closeReview(); return; }
+      if (!p) { toast.error("That file is no longer waiting. It may have been imported already."); closeReview(); return; }
       void (async () => {
         try {
-          const res = await fetch(p.url!);
-          if (!res.ok) throw new Error();
+          const url = (await convex.action(api.files.links, { ids: [p.storageId] }))[p.storageId];
+          const res = url ? await fetch(url) : null;
+          if (!res?.ok) throw new Error();
           await load(await res.blob(), p.name, { kind: "pending", id: p._id });
         } catch {
           toast.error("Could not download that file. Check your connection and try again.");

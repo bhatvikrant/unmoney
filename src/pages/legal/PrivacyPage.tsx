@@ -14,7 +14,7 @@ import { ASK_MAX_ROWS } from "../../../shared/askAi";
 
 /** Also the support and developer contact on Google's consent screen (docs/google-verification.md). */
 const CONTACT_EMAIL = "vik.bhat223@gmail.com";
-const UPDATED = "29 December 2026";
+const UPDATED = "1 January 2027";
 const USER_DATA_POLICY = "https://developers.google.com/terms/api-services-user-data-policy";
 const LIMITED_USE = "https://developers.google.com/terms/api-services-user-data-policy#additional_requirements_for_specific_api_scopes";
 
@@ -256,6 +256,7 @@ export default function PrivacyPage() {
             <li>Drafts you saved or dismissed: deleted 90 days after you did.</li>
             <li>The encrypted Gmail token and connection settings: until you disconnect Gmail or delete your account.</li>
             <li>Your entries (including ones saved from Gmail), and the rest of your ledger: until you delete them or your account.</li>
+            <li>Receipt photos: when you remove a photo or delete its entry, the photo is deleted from the server about 14 days later. Until then Undo can still bring it back.</li>
             <li>Usage counts: each app session for 120 days; the daily totals made from them until you delete your account.</li>
             <li>PostHog analytics, recordings and crash reports: up to one year, then deleted by PostHog.</li>
           </ul>
@@ -299,6 +300,7 @@ export default function PrivacyPage() {
         <Section title="Security">
           Data travels over HTTPS. The Gmail refresh token is encrypted before it is stored, with a key held only on the server.
           Mail is read only inside the server’s functions, never in the browser. Each account can reach only its own data.
+          A link to a receipt photo is made only for the account that added it, and stops working after an hour.
         </Section>
 
         <Section title="Children">

@@ -59,7 +59,7 @@ export function SplitDialog({ open, onOpenChange, txs }: { open: boolean; onOpen
 
   /**
    * Nothing is sent until this is tapped. The photo is the entry's first, fetched by the link the server
-   * gives only its owner (convex/files.ts urls) and shrunk the way photo reading shrinks it.
+   * gives only its owner (convex/files.ts links) and shrunk the way photo reading shrinks it.
    */
   async function readItems() {
     if (!one) return;
@@ -69,7 +69,7 @@ export function SplitDialog({ open, onOpenChange, txs }: { open: boolean; onOpen
     try {
       const photoId = resolveId(one.photoIds[0]);
       if (isTmpId(photoId)) return failed("The photo has not synced yet.");
-      const url = (await convex.query(api.files.urls, { ids: [photoId] }))[photoId];
+      const url = (await convex.action(api.files.links, { ids: [photoId] }))[photoId];
       const res = url ? await fetch(url, { signal: AbortSignal.timeout(30_000) }) : null;
       const blob = res?.ok ? await res.blob() : null;
       const small = blob ? await compressImage(new File([blob], "bill", { type: blob.type }), RECEIPT_MAX_EDGE) : null;

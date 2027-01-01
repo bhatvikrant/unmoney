@@ -40,8 +40,14 @@ registerRoute(new NavigationRoute(createHandlerBoundToURL("/index.html"), { deny
 // receipt photos: keep what was seen so they still show offline
 registerRoute(
   // images on screen only: a backup fetching every photo must not push the ones seen out of the 300 kept
-  ({ url, request }) => request.destination === "image" && /\.convex\.cloud$/.test(url.hostname) && url.pathname.startsWith("/api/storage/"),
-  new CacheFirst({ cacheName: "photos", plugins: [
+  ({ url, request }) => request.destination === "image" && url.origin !== self.location.origin && url.pathname.startsWith("/photo/"),
+  new CacheFirst({ cacheName: "receipts", plugins: [
+    {
+      // a link is signed anew every hour (src/lib/photoLinks.ts): the photo is known by its path alone
+      cacheKeyWillBeUsed: async ({ request }) => { const url = new URL(request.url); return url.origin + url.pathname; },
+      // an <img> asks without CORS, and an answer to that is opaque: Workbox would not keep it
+      requestWillFetch: async ({ request }) => new Request(request.url, { mode: "cors", credentials: "omit", referrerPolicy: "no-referrer" }),
+    },
     new ExpirationPlugin({ maxEntries: 300, maxAgeSeconds: 60 * 60 * 24 * 90 }),
     // a photo that came from the network, not the cache: the page counts it (src/lib/usage.ts)
     { fetchDidSucceed: async ({ event, response }) => {
@@ -51,6 +57,9 @@ registerRoute(
     } },
   ] }),
 );
+
+// photos kept under the links used before, which never stopped working
+self.addEventListener("activate", (event) => event.waitUntil(caches.delete("photos")));
 
 // bank logos: not precached, as most devices show two or three of them; kept once seen so they still show offline
 registerRoute(({ url }) => url.origin === self.location.origin && url.pathname.startsWith("/banks/"), new CacheFirst({ cacheName: "banks", plugins: [new ExpirationPlugin({ maxEntries: 60 })] }));

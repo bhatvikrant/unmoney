@@ -660,7 +660,7 @@ export const prepareBill = internalQuery({
 /**
  * Ask Claude to list what is on the bill in an entry's photo, so the entry can be split by who had
  * what. The same switch as photo reading, and at most SPLIT_MONTHLY_CAP bills a month. The app sends
- * the photo it shows the person (fetched by a link files.urls gives only its owner, then shrunk), so
+ * the photo it shows the person (fetched by a link files.links gives only its owner, then shrunk), so
  * nothing is read from storage here and nothing is kept. `amount` is the entry's: a bill whose total
  * is anything else is refused, like one whose lines do not add up. Nothing is saved.
  */
