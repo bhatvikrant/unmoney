@@ -1,7 +1,7 @@
 import { Link, useLocation, useNavigate } from "react-router";
 import { useAuthActions } from "@convex-dev/auth/react";
 import { resetAnalytics } from "@/lib/analytics";
-import { Bookmark, CalendarClock, ChartNoAxesCombined, ChevronRight, Coins, FileInput, Fuel, HardDriveDownload, Lock, Mail, Palette, PiggyBank, Repeat, SlidersHorizontal, Sparkles, Sprout, Tags, WalletCards } from "lucide-react";
+import { Bookmark, CalendarClock, ChartNoAxesCombined, ChevronRight, Coins, FileInput, Fuel, HardDriveDownload, Lock, Mail, Palette, PiggyBank, Repeat, SlidersHorizontal, Sparkles, Sprout, Tags, WalletCards, WandSparkles } from "lucide-react";
 import { useQuery } from "convex/react";
 import { api } from "../../../convex/_generated/api";
 import { useMemo, type ReactNode } from "react";
@@ -97,6 +97,7 @@ export default function SettingsPage() {
         </Section>
         <Section title="Preferences">
           {link(<SlidersHorizontal />, "Preferences", "/settings/preferences", { hint: "Period, start screen, entry form", under: ["/settings/period"] })}
+          {link(<WandSparkles />, "AI", "/settings/ai", { value: user?.aiEnabled === undefined ? undefined : user.ai ? "On" : user.aiEnabled ? "Off" : "Not enabled", hint: "What Claude may read, and your agreement" })}
           {link(<Palette />, "Style", "/settings/style")}
           {link(<Lock />, "Passcode", "/settings/passcode", { value: s.passcodeHash ? "On" : "Off" })}
         </Section>

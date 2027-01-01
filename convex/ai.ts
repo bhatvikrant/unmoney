@@ -4,7 +4,7 @@
  * limit, asks Claude, and checks the answer against the user's categories before returning it.
  * Nothing is changed here: the user reviews the suggestions and applies them as a normal op.
  */
-import Anthropic from "@anthropic-ai/sdk";
+import type Anthropic from "@anthropic-ai/sdk";
 import { ConvexError, v } from "convex/values";
 import { getAuthUserId } from "@convex-dev/auth/server";
 import { action, internalMutation, internalQuery, query, type ActionCtx } from "./_generated/server";
@@ -14,6 +14,7 @@ import schema from "./schema";
 import { loadSnapshot, loadTable } from "./lib/snapshot";
 import { toB64 } from "./lib/gmailCrypto";
 import { recordSpend } from "./lib/aiSpend";
+import { AiOff, callClaude } from "./lib/claude";
 import { aiAllowed } from "./lib/auth";
 import { reportServerError } from "./lib/posthog";
 import {
@@ -109,7 +110,7 @@ export const suggestCategoryCleanup = action({
     const userId = await getAuthUserId(ctx);
     if (!userId) throw new ConvexError("Sign in first");
     const prep = await ctx.runQuery(internal.ai.prepare, { userId, includeNotes, today });
-    if (!prep.allowed) throw new ConvexError("AI suggestions aren't turned on for your account");
+    if (!prep.allowed) throw new AiOff();
     if (!prep.eligible.ok) throw new ConvexError(prep.eligible.reason);
     const usage = prep.usage;
     // Nothing changed since the last run: show its answer again, free.
@@ -120,22 +121,22 @@ export const suggestCategoryCleanup = action({
     if (claimed === "ran") throw new ConvexError("AI suggestions were just made. Open Tidy up again to see them.");
     if (claimed === "tooMany") throw new ConvexError("AI suggestions didn't work a few times today. Try again tomorrow.");
 
-    const client = new Anthropic({ timeout: 60_000, maxRetries: 1 });
     let raw: unknown;
     try {
-      const res = await client.messages.create({
+      const res = await callClaude(ctx, userId, {
         model: AI_MODEL,
         max_tokens: 8000,
         output_config: { effort: "low", format: { type: "json_schema", schema: OUTPUT_SCHEMA as unknown as Record<string, unknown> } },
         system: SYSTEM_PROMPT,
         messages: [{ role: "user", content: JSON.stringify(prep.summary) }],
-      });
+      }, 60_000);
       console.log("tidy-ai", { userId, stop: res.stop_reason, input: res.usage.input_tokens, output: res.usage.output_tokens });
       await recordSpend(ctx, userId, "tidy", res);
       if (res.stop_reason === "refusal" || res.stop_reason === "max_tokens") throw new Error(`stopped: ${res.stop_reason}`);
       const text = res.content.find((b) => b.type === "text");
       raw = JSON.parse(text && text.type === "text" ? text.text : "{}").suggestions;
     } catch (e) {
+      if (e instanceof AiOff) throw e;
       console.error("tidy-ai failed", e instanceof Error ? e.message : e);
       await reportServerError("ai.suggestCategoryCleanup", e);
       throw new ConvexError("Couldn't get AI suggestions. Try again later.");
@@ -184,15 +185,15 @@ export const readReceipt = action({
     if (!(await ctx.runMutation(internal.usage.claimAi, { userId, feature: "receipt", cap: RECEIPT_MONTHLY_CAP }))) {
       throw new ConvexError(`AI has read ${RECEIPT_MONTHLY_CAP} photos this month, the most it reads. It starts again next month.`);
     }
-    const client = new Anthropic({ timeout: 45_000, maxRetries: 1 });
     try {
-      const res = await client.messages.create(receiptRequest(prep.input, mediaType, toB64(new Uint8Array(image))));
+      const res = await callClaude(ctx, userId, receiptRequest(prep.input, mediaType, toB64(new Uint8Array(image))), 45_000);
       console.log("receipt-ai", { userId, stop: res.stop_reason, input: res.usage.input_tokens, output: res.usage.output_tokens });
       await recordSpend(ctx, userId, "receipt", res, true);
       if (res.stop_reason === "refusal" || res.stop_reason === "max_tokens") throw new Error(`stopped: ${res.stop_reason}`);
       const text = res.content.find((b) => b.type === "text");
       return validateReceipt(JSON.parse(text && text.type === "text" ? text.text : "{}"), prep.ids, prep.categories, today);
     } catch (e) {
+      if (e instanceof AiOff) throw e;
       console.error("receipt-ai failed", e instanceof Error ? e.message : e);
       await reportServerError("ai.readReceipt", e);
       throw new ConvexError("Couldn't read the photo with AI. Fill it in yourself this time.");
@@ -240,16 +241,15 @@ export const askMoney = action({
     if (question.length > SEARCH_MAX_QUESTION) throw new ConvexError(`That question is too long for AI: keep it under ${SEARCH_MAX_QUESTION} characters`);
     if (!process.env.ANTHROPIC_API_KEY) throw new ConvexError("Asking AI isn't set up yet");
     const prep = await ctx.runQuery(internal.ai.prepareAsk, { userId, question, today: args.today });
-    if (!prep.allowed) throw new ConvexError("Asking AI isn't turned on for your account");
+    if (!prep.allowed) throw new AiOff();
     if (!(await ctx.runMutation(internal.usage.claimAi, { userId, feature: "search", cap: SEARCH_MONTHLY_CAP }))) {
       throw new ConvexError(`AI has answered ${SEARCH_MONTHLY_CAP} questions this month, the most it answers. It starts again next month.`);
     }
-    const client = new Anthropic({ timeout: 30_000, maxRetries: 1 });
     const messages: Anthropic.MessageParam[] = prep.messages as Anthropic.MessageParam[];
     let state = newAskState();
     try {
       for (let turn = 0; turn < ASK_MAX_TURNS; turn++) {
-        const res = await client.messages.create(askRequest(messages, turn === ASK_MAX_TURNS - 1));
+        const res = await callClaude(ctx, userId, askRequest(messages, turn === ASK_MAX_TURNS - 1), 30_000);
         console.log("ask-ai", { userId, turn, stop: res.stop_reason, input: res.usage.input_tokens, output: res.usage.output_tokens, cacheRead: res.usage.cache_read_input_tokens ?? 0 });
         await recordSpend(ctx, userId, "search", res, true);
         if (res.stop_reason === "tool_use") {
@@ -272,6 +272,7 @@ export const askMoney = action({
       }
       throw new Error("no answer after the last turn");
     } catch (e) {
+      if (e instanceof AiOff) throw e;
       console.error("ask-ai failed", e instanceof Error ? e.message : e);
       await reportServerError("ai.askMoney", e);
       throw new ConvexError("AI couldn't answer that question. Try asking it another way.");
@@ -315,21 +316,21 @@ export const quickEntry = action({
       throw new ConvexError(`Describe the entry in one short sentence, up to ${QUICK_MAX_SENTENCE} characters`);
     }
     const prep = await ctx.runQuery(internal.ai.prepareQuick, { userId });
-    if (!prep.allowed) throw new ConvexError("Filling in an entry from a sentence isn't turned on for your account");
+    if (!prep.allowed) throw new AiOff();
     if (!process.env.ANTHROPIC_API_KEY) throw new ConvexError("Filling in an entry from a sentence isn't set up yet");
     if (!(await ctx.runMutation(internal.usage.claimAi, { userId, feature: "quick", cap: QUICK_MONTHLY_CAP }))) {
       throw new ConvexError(`AI has filled in ${QUICK_MONTHLY_CAP} entries this month, the most it does. It starts again next month.`);
     }
     // someone is looking at the form: better to give up soon than to keep them waiting
-    const client = new Anthropic({ timeout: 15_000, maxRetries: 1 });
     try {
-      const res = await client.messages.create(quickRequest(prep.names, sentence, today));
+      const res = await callClaude(ctx, userId, quickRequest(prep.names, sentence, today), 15_000);
       console.log("quick-ai", { userId, stop: res.stop_reason, input: res.usage.input_tokens, cached: res.usage.cache_read_input_tokens ?? 0, output: res.usage.output_tokens });
       await recordSpend(ctx, userId, "quick", res, true);
       if (res.stop_reason === "refusal" || res.stop_reason === "max_tokens") throw new Error(`stopped: ${res.stop_reason}`);
       const text = res.content.find((b) => b.type === "text");
       return validateQuick(JSON.parse(text && text.type === "text" ? text.text : "{}"), prep.known, sentence, today);
     } catch (e) {
+      if (e instanceof AiOff) throw e;
       console.error("quick-ai failed", e instanceof Error ? e.message : e);
       await reportServerError("ai.quickEntry", e);
       throw new ConvexError("Couldn't fill that in. Enter it yourself this time.");
@@ -362,21 +363,21 @@ export const suggestBudgetLeaveOut = action({
     const userId = await getAuthUserId(ctx);
     if (!userId) throw new ConvexError("Sign in first");
     const prep = await ctx.runQuery(internal.ai.prepareBudget, { userId });
-    if (!prep.allowed) throw new ConvexError("AI suggestions aren't turned on for your account");
+    if (!prep.allowed) throw new AiOff();
     if (!process.env.ANTHROPIC_API_KEY) throw new ConvexError("AI suggestions aren't set up yet");
     if (!prep.input.categories.length) return [];
     if (!(await ctx.runMutation(internal.usage.claimAi, { userId, feature: "budget", cap: BUDGET_MONTHLY_CAP }))) {
       throw new ConvexError(`AI has suggested ${BUDGET_MONTHLY_CAP} times this month, the most it does. Tick them yourself this time.`);
     }
-    const client = new Anthropic({ timeout: 30_000, maxRetries: 1 });
     try {
-      const res = await client.messages.create(budgetRequest(prep.input));
+      const res = await callClaude(ctx, userId, budgetRequest(prep.input), 30_000);
       console.log("budget-ai", { userId, categories: prep.input.categories.length, stop: res.stop_reason, input: res.usage.input_tokens, output: res.usage.output_tokens });
       await recordSpend(ctx, userId, "budget", res, true);
       if (res.stop_reason === "refusal" || res.stop_reason === "max_tokens") throw new Error(`stopped: ${res.stop_reason}`);
       const text = res.content.find((b) => b.type === "text");
       return validateLeaveOut(JSON.parse(text && text.type === "text" ? text.text : "{}").leaveOut, prep.idMap);
     } catch (e) {
+      if (e instanceof AiOff) throw e;
       console.error("budget-ai failed", e instanceof Error ? e.message : e);
       await reportServerError("ai.suggestBudgetLeaveOut", e);
       throw new ConvexError("Couldn't get AI suggestions. Tick them yourself this time.");
@@ -414,9 +415,8 @@ export const suggestImport = action({
     if (!userId) throw new ConvexError("Sign in first");
     if (!lines.length || lines.length > STATEMENT_MAX_LINES) throw new ConvexError(`AI suggests for up to ${STATEMENT_MAX_LINES} different descriptions of a file`);
     const prep = await ctx.runQuery(internal.ai.prepareStatement, { userId });
-    if (!prep.allowed) throw new ConvexError("AI suggestions aren't turned on for your account");
+    if (!prep.allowed) throw new AiOff();
     if (!process.env.ANTHROPIC_API_KEY) throw new ConvexError("AI suggestions aren't set up yet");
-    const client = new Anthropic({ timeout: 60_000, maxRetries: 1 });
     // serialised once: every batch must send the same bytes to read what the first one cached
     const context = JSON.stringify(prep.context);
     const suggestions: (StatementSuggestion | null)[] = lines.map(() => null);
@@ -425,7 +425,7 @@ export const suggestImport = action({
       const batch = lines.slice(start, start + STATEMENT_BATCH);
       if (!(await ctx.runMutation(internal.usage.claimAi, { userId, feature: "statement", cap: STATEMENT_MONTHLY_CAP }))) { missed ??= "cap"; return; }
       try {
-        const res = await client.messages.create(statementRequest(context, batch));
+        const res = await callClaude(ctx, userId, statementRequest(context, batch), 60_000);
         console.log("statement-ai", { userId, rows: batch.length, stop: res.stop_reason, input: res.usage.input_tokens, cacheRead: res.usage.cache_read_input_tokens, output: res.usage.output_tokens });
         await recordSpend(ctx, userId, "statement", res, true);
         if (res.stop_reason === "refusal" || res.stop_reason === "max_tokens") throw new Error(`stopped: ${res.stop_reason}`);
@@ -434,6 +434,7 @@ export const suggestImport = action({
         // a row the model left out was still asked about: it is not sent again
         got.forEach((s, i) => { suggestions[start + i] = s ?? {}; });
       } catch (e) {
+        if (e instanceof AiOff) throw e;
         console.error("statement-ai failed", e instanceof Error ? e.message : e);
         await reportServerError("ai.suggestImport", e, { rows: batch.length });
         missed = "failed";
@@ -467,23 +468,23 @@ export const readLayout = action({
   handler: async (ctx, { header, rows, card }): Promise<StatementLayout> => {
     const userId = await getAuthUserId(ctx);
     if (!userId) throw new ConvexError("Sign in first");
-    if (!(await ctx.runQuery(internal.ai.allowed, { userId }))) throw new ConvexError("AI suggestions aren't turned on for your account");
+    if (!(await ctx.runQuery(internal.ai.allowed, { userId }))) throw new AiOff();
     if (!process.env.ANTHROPIC_API_KEY) throw new ConvexError("AI suggestions aren't set up yet");
     const input = buildLayoutInput(header, rows, card);
     if (input.columns.length < 2) throw new ConvexError("That file has no columns to match");
     if (!(await ctx.runMutation(internal.usage.claimAi, { userId, feature: "statement", cap: STATEMENT_MONTHLY_CAP }))) {
       throw new ConvexError("AI has made as many suggestions as it does in a month. It starts again next month.");
     }
-    const client = new Anthropic({ timeout: 45_000, maxRetries: 1 });
     let layout: StatementLayout | null;
     try {
-      const res = await client.messages.create(layoutRequest(input));
+      const res = await callClaude(ctx, userId, layoutRequest(input), 45_000);
       console.log("statement-layout-ai", { userId, columns: input.columns.length, stop: res.stop_reason, input: res.usage.input_tokens, output: res.usage.output_tokens });
       await recordSpend(ctx, userId, "statement", res, true);
       if (res.stop_reason === "refusal" || res.stop_reason === "max_tokens") throw new Error(`stopped: ${res.stop_reason}`);
       const text = res.content.find((b) => b.type === "text");
       layout = validateLayout(JSON.parse(text && text.type === "text" ? text.text : "{}"), input);
     } catch (e) {
+      if (e instanceof AiOff) throw e;
       console.error("statement-layout-ai failed", e instanceof Error ? e.message : e);
       await reportServerError("ai.readLayout", e);
       throw new ConvexError("Couldn't ask AI about this file. Match the columns yourself.");
@@ -575,23 +576,23 @@ export const reviewGmail = action({
       throw new ConvexError(`AI looks at up to ${REVIEW_MAX_GROUPS} groups at a time`);
     }
     const data = await reviewData(ctx, userId);
-    if (!data.allowed) throw new ConvexError("AI suggestions aren't turned on for your account");
+    if (!data.allowed) throw new AiOff();
     if (!process.env.ANTHROPIC_API_KEY) throw new ConvexError("AI suggestions aren't set up yet");
     const prep = { ...reviewInputFor(groups, data), categories: data.categories };
     if (!prep.input.groups.length) return groups.map(() => null);
     if (!(await ctx.runMutation(internal.usage.claimAi, { userId, feature: "review", cap: REVIEW_MONTHLY_CAP }))) {
       throw new ConvexError("AI has given as much advice as it does in a month. It starts again next month.");
     }
-    const client = new Anthropic({ timeout: 60_000, maxRetries: 1 });
     let answers: (GroupReview | null)[];
     try {
-      const res = await client.messages.create(reviewRequest(prep.input));
+      const res = await callClaude(ctx, userId, reviewRequest(prep.input), 60_000);
       console.log("review-ai", { userId, groups: prep.input.groups.length, stop: res.stop_reason, input: res.usage.input_tokens, cacheRead: res.usage.cache_read_input_tokens, output: res.usage.output_tokens });
       await recordSpend(ctx, userId, "review", res, true);
       if (res.stop_reason === "refusal" || res.stop_reason === "max_tokens") throw new Error(`stopped: ${res.stop_reason}`);
       const text = res.content.find((b) => b.type === "text");
       answers = validateReview(JSON.parse(text && text.type === "text" ? text.text : "{}").groups, prep.input, prep.categories);
     } catch (e) {
+      if (e instanceof AiOff) throw e;
       console.error("review-ai failed", e instanceof Error ? e.message : e);
       await reportServerError("ai.reviewGmail", e, { groups: prep.input.groups.length });
       throw new ConvexError("Couldn't get AI advice. You can still decide the groups yourself.");
@@ -616,7 +617,7 @@ export const suggestGmailFields = action({
     if (!userId) throw new ConvexError("Sign in first");
     if (!ids.length || ids.length > FIELDS_MAX_ENTRIES) throw new ConvexError(`AI picks for up to ${FIELDS_MAX_ENTRIES} entries at a time`);
     const data = await reviewData(ctx, userId);
-    if (!data.allowed) throw new ConvexError("AI suggestions aren't turned on for your account");
+    if (!data.allowed) throw new AiOff();
     if (!process.env.ANTHROPIC_API_KEY) throw new ConvexError("AI suggestions aren't set up yet");
     const byId = new Map(data.open.map((d) => [d._id as string, d]));
     // only the ones still waiting, and not transfers (they have two methods and no category)
@@ -626,16 +627,16 @@ export const suggestGmailFields = action({
     if (!(await ctx.runMutation(internal.usage.claimAi, { userId, feature: "fields", cap: FIELDS_MONTHLY_CAP }))) {
       throw new ConvexError("AI has picked as many categories as it does in a month. It starts again next month.");
     }
-    const client = new Anthropic({ timeout: 90_000, maxRetries: 1 });
     let answers: (Fields | null)[];
     try {
-      const res = await client.messages.create(fieldsRequest(input));
+      const res = await callClaude(ctx, userId, fieldsRequest(input), 90_000);
       console.log("fields-ai", { userId, entries: input.entries.length, stop: res.stop_reason, input: res.usage.input_tokens, cacheRead: res.usage.cache_read_input_tokens, output: res.usage.output_tokens });
       await recordSpend(ctx, userId, "fields", res, true);
       if (res.stop_reason === "refusal" || res.stop_reason === "max_tokens") throw new Error(`stopped: ${res.stop_reason}`);
       const text = res.content.find((b) => b.type === "text");
       answers = validateFields(JSON.parse(text && text.type === "text" ? text.text : "{}").entries, input, data.categories);
     } catch (e) {
+      if (e instanceof AiOff) throw e;
       console.error("fields-ai failed", e instanceof Error ? e.message : e);
       await reportServerError("ai.suggestGmailFields", e, { entries: input.entries.length });
       throw new ConvexError("Couldn't get AI picks. You can still pick them yourself.");
@@ -676,15 +677,15 @@ export const readBill = action({
     if (!(await ctx.runMutation(internal.usage.claimAi, { userId, feature: "split", cap: SPLIT_MONTHLY_CAP }))) {
       throw new ConvexError(`AI has read ${SPLIT_MONTHLY_CAP} bills this month, the most it reads. It starts again next month.`);
     }
-    const client = new Anthropic({ timeout: 60_000, maxRetries: 1 });
     try {
-      const res = await client.messages.create(splitRequest(prep.currency, mediaType, toB64(new Uint8Array(image))));
+      const res = await callClaude(ctx, userId, splitRequest(prep.currency, mediaType, toB64(new Uint8Array(image))), 60_000);
       console.log("split-ai", { userId, stop: res.stop_reason, input: res.usage.input_tokens, output: res.usage.output_tokens });
       await recordSpend(ctx, userId, "split", res, true);
       if (res.stop_reason === "refusal" || res.stop_reason === "max_tokens") throw new Error(`stopped: ${res.stop_reason}`);
       const text = res.content.find((b) => b.type === "text");
       return validateBill(JSON.parse(text && text.type === "text" ? text.text : "{}"), prep.decimals, amount);
     } catch (e) {
+      if (e instanceof AiOff) throw e;
       console.error("split-ai failed", e instanceof Error ? e.message : e);
       await reportServerError("ai.readBill", e);
       throw new ConvexError("Couldn't read the bill from the photo.");

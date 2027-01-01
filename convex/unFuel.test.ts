@@ -1,6 +1,7 @@
 /// <reference types="vite/client" />
 import { convexTest } from "convex-test";
 import { expect, test, vi } from "vitest";
+import { AI_CONSENT_VERSION } from "../shared/aiConsent";
 import schema from "./schema";
 import { api, internal } from "./_generated/api";
 import type { Doc } from "./_generated/dataModel";
@@ -268,7 +269,7 @@ test("with AI on, Claude reads the category names and its pick is used when it h
   });
   try {
     const a = await user("ai@x");
-    await t.run((ctx) => ctx.db.patch(a.userId, { aiEnabled: true }));
+    await t.run(async (ctx) => { await ctx.db.patch(a.userId, { aiEnabled: true }); await ctx.db.insert("aiConsents", { userId: a.userId, version: AI_CONSENT_VERSION, agreedAt: 1 }); });
     const cats = ((await a.as.query(api.sync.table, { table: "categories" })) as Doc<"categories">[]).filter((c) => c.type === "expense" && !c.parentId).sort((x, y) => x.order - y.order);
     const { url } = await a.as.action(api.unFuel.createLink, { accountId: a.account._id, categoryId: a.category._id });
     expect((await post(url, fillUp({ ref: "s1", kind: "upkeep", note: "Service" }))).status).toBe(200);
@@ -285,7 +286,7 @@ test("with AI on, Claude reads the category names and its pick is used when it h
 
     // an answer that points at nothing of theirs: the rules decide
     const b = await user("ai2@x");
-    await t.run((ctx) => ctx.db.patch(b.userId, { aiEnabled: true }));
+    await t.run(async (ctx) => { await ctx.db.patch(b.userId, { aiEnabled: true }); await ctx.db.insert("aiConsents", { userId: b.userId, version: AI_CONSENT_VERSION, agreedAt: 1 }); });
     answer = { use: 999, create: null };
     const { url: url2 } = await b.as.action(api.unFuel.createLink, { accountId: b.account._id, categoryId: b.category._id });
     expect((await post(url2, fillUp({ ref: "s3", kind: "upkeep", note: "Service" }))).status).toBe(200);

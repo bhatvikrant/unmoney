@@ -3,12 +3,13 @@ import { convexTest } from "convex-test";
 import { expect, test, vi } from "vitest";
 import schema from "./schema";
 import { api, internal } from "./_generated/api";
-import type { Doc } from "./_generated/dataModel";
+import type { Doc, Id } from "./_generated/dataModel";
 import { SUPERADMIN_EMAIL, dayAt } from "../shared/admin";
 import { QUICK_MAX_SENTENCE, QUICK_MONTHLY_CAP } from "../shared/quickAi";
 import { SEARCH_MAX_QUESTION, SEARCH_MONTHLY_CAP } from "../shared/searchAi";
 import { ASK_MODEL, ASK_PROMPT } from "../shared/askAi";
 import { SPLIT_MONTHLY_CAP } from "../shared/billSplit";
+import { AI_CONSENT_VERSION } from "../shared/aiConsent";
 import { STATEMENT_MAX_LINES, STATEMENT_MODEL } from "../shared/statementAi";
 
 const modules = import.meta.glob("./**/*.ts");
@@ -16,6 +17,9 @@ const modules = import.meta.glob("./**/*.ts");
 // Claude is never called from tests: where one needs an answer, it says what Claude would have sent back.
 const claude = vi.hoisted(() => vi.fn());
 vi.mock("@anthropic-ai/sdk", () => ({ default: class { messages = { create: claude }; } }));
+
+/** They agreed to AI themselves (More › AI): what these tests turn on and off is the superadmin's half. */
+const agreed = (t: ReturnType<typeof convexTest>, ...ids: Id<"users">[]) => t.run(async (ctx) => { for (const userId of ids) await ctx.db.insert("aiConsents", { userId, version: AI_CONSENT_VERSION, agreedAt: 1 }); });
 
 test("photo reading: only for someone who turned it on, counted before Claude is asked, up to the month's limit", async () => {
   const t = convexTest({ schema, modules });
@@ -40,6 +44,7 @@ test("photo reading: only for someone who turned it on, counted before Claude is
 test("questions in Search: a bad one is refused before anything is counted, then counted up to the month's limit", async () => {
   const t = convexTest({ schema, modules });
   const userId = await t.run((ctx) => ctx.db.insert("users", { email: "a@example.com" }));
+  await agreed(t, userId);
   const asUser = t.withIdentity({ subject: `${userId}|session` });
   await asUser.mutation(api.sync.apply, { ops: [{ id: "op1", kind: "settings.completeOnboarding", args: { currency: "INR" }, at: 1 }] });
 
@@ -67,6 +72,7 @@ test("questions in Search: a bad one is refused before anything is counted, then
 test("a question answered: Claude looks entries up, the server does the sums, and the answer names the entries it used", async () => {
   const t = convexTest({ schema, modules });
   const userId = await t.run((ctx) => ctx.db.insert("users", { email: "a@example.com", aiEnabled: true }));
+  await agreed(t, userId);
   const asUser = t.withIdentity({ subject: `${userId}|session` });
   await asUser.mutation(api.sync.apply, { ops: [{ id: "op1", kind: "settings.completeOnboarding", args: { currency: "INR" }, at: 1 }] });
   const accounts = (await asUser.query(api.sync.table, { table: "accounts" })) as Doc<"accounts">[];
@@ -113,6 +119,7 @@ test("an entry from a sentence: only with AI turned on, names only, and stopped 
     await ctx.db.insert("transactions", { userId, type: "expense", date: "2026-11-20", accountId: hdfc, categoryId: food, amount: 123456, note: "Swiggy", description: "Dinner for two", tags: [], photoIds: [] });
     return userId;
   });
+  await agreed(t, userId);
   const asUser = t.withIdentity({ subject: `${userId}|session` });
   const fill = (sentence = "450 swiggy dinner hdfc yesterday") => asUser.action(api.ai.quickEntry, { sentence, today: "2026-11-25" });
   // not turned on by the superadmin: refused before anything is counted or sent
@@ -166,6 +173,7 @@ test("AI is off for everyone but the superadmin until the superadmin turns it on
     } as never);
     return ids;
   });
+  await agreed(t, admin, userId);
   const asAdmin = t.withIdentity({ subject: `${admin}|s` });
   const asUser = t.withIdentity({ subject: `${userId}|s` });
   const read = (as: typeof asUser) => as.action(api.ai.readReceipt, { image: new Uint8Array([1, 2, 3]).buffer, mediaType: "image/webp", type: "expense", today: "2026-11-25" });
@@ -192,6 +200,7 @@ test("AI is off for everyone but the superadmin until the superadmin turns it on
 test("statement suggestions: only for someone AI is turned on for, a capped number of rows, each call counted first", async () => {
   const t = convexTest({ schema, modules });
   const [admin, userId] = await t.run(async (ctx) => [await ctx.db.insert("users", { email: SUPERADMIN_EMAIL }), await ctx.db.insert("users", { email: "a@example.com" })] as const);
+  await agreed(t, admin, userId);
   const asAdmin = t.withIdentity({ subject: `${admin}|s` });
   const asUser = t.withIdentity({ subject: `${userId}|s` });
   const lines = [{ text: "UPI-SWIGGY-8812", kind: "out" as const }];
@@ -216,6 +225,7 @@ test("statement suggestions: only for someone AI is turned on for, a capped numb
 test("a file's layout is worked out by AI only for someone AI is turned on for", async () => {
   const t = convexTest({ schema, modules });
   const [admin, userId] = await t.run(async (ctx) => [await ctx.db.insert("users", { email: SUPERADMIN_EMAIL }), await ctx.db.insert("users", { email: "a@example.com" })] as const);
+  await agreed(t, admin, userId);
   const file = { header: ["Buchungstag", "Verwendungszweck", "Betrag"], rows: [["01.10.2026", "REWE SAGT DANKE", "-45,90"]], card: false };
   await expect(t.action(api.ai.readLayout, file)).rejects.toThrow("Sign in");
   await expect(t.withIdentity({ subject: `${userId}|s` }).action(api.ai.readLayout, file)).rejects.toThrow("turned on for your account");
@@ -228,6 +238,7 @@ test("a file's layout is worked out by AI only for someone AI is turned on for",
 test("bill splitting: only with AI allowed and photo reading turned on, and no more than the month's bills", async () => {
   const t = convexTest({ schema, modules });
   const userId = await t.run((ctx) => ctx.db.insert("users", { email: "a@example.com" }));
+  await agreed(t, userId);
   const asUser = t.withIdentity({ subject: `${userId}|s` });
   const read = (over: object = {}) => asUser.action(api.ai.readBill, { image: new Uint8Array([1, 2, 3]).buffer, mediaType: "image/webp", amount: 110000, ...over });
   const calls = () => t.run(async (ctx) => (await ctx.db.query("aiDaily").collect()).reduce((n, r) => n + r.calls, 0));

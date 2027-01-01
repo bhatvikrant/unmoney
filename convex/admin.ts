@@ -9,7 +9,7 @@ import { paginationOptsValidator } from "convex/server";
 import { internalAction, internalMutation, internalQuery, mutation, query } from "./_generated/server";
 import { internal } from "./_generated/api";
 import type { Doc, Id, TableNames } from "./_generated/dataModel";
-import { currentUserId, type AnyCtx } from "./lib/auth";
+import { aiAccess, currentUserId, type AnyCtx } from "./lib/auth";
 import { dayAt, hourAt, isSuperadmin } from "../shared/admin";
 
 export async function requireSuperadmin(ctx: AnyCtx): Promise<Id<"users">> {
@@ -30,7 +30,7 @@ export const overview = query({
     const users = await Promise.all((await ctx.db.query("users").collect()).map(async (u) => {
       // the last change the user's app saved: seen even by a build too old to report usage
       const op = await ctx.db.query("syncOps").withIndex("by_user", (q) => q.eq("userId", u._id)).order("desc").first();
-      return { id: u._id, name: u.name ?? null, email: u.email ?? null, image: u.image ?? null, joinedAt: u._creationTime, lastSyncAt: op?._creationTime ?? null, ai: !!u.aiEnabled };
+      return { id: u._id, name: u.name ?? null, email: u.email ?? null, image: u.image ?? null, joinedAt: u._creationTime, lastSyncAt: op?._creationTime ?? null, ai: !!u.aiEnabled, aiAgreed: (await aiAccess(ctx, u._id)).agreed };
     }));
     const devices = (await ctx.db.query("usageDevices").collect()).map(({ _id, _creationTime, ...d }) => d);
     const daily = (await ctx.db.query("usageDaily").withIndex("by_day", (q) => q.gte("day", from).lte("day", to)).take(DAILY_LIMIT + 1))
@@ -53,7 +53,7 @@ export const userSessions = query({
   },
 });
 
-/** Turn AI on or off for some users (lib/auth.ts aiAllowed). Off is how everyone starts. */
+/** Enable AI or not for some users. Off is how everyone starts. It works for them only once they have agreed to it too (lib/auth.ts aiAccess), which nobody can do for them. */
 export const setAi = mutation({
   args: { userIds: v.array(v.id("users")), on: v.boolean() },
   handler: async (ctx, { userIds, on }) => {

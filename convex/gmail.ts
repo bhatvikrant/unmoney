@@ -5,7 +5,6 @@
  * rest), and writes draft entries. Mail bodies and tokens exist only inside the actions here:
  * the refresh token is stored encrypted, drafts keep ids and the extracted fields, never the mail.
  */
-import Anthropic from "@anthropic-ai/sdk";
 import { ConvexError, v } from "convex/values";
 import { getAuthUserId } from "@convex-dev/auth/server";
 import { action, httpAction, internalAction, internalMutation, internalQuery, mutation, query, type ActionCtx, type MutationCtx, type QueryCtx } from "./_generated/server";
@@ -14,6 +13,7 @@ import { internal } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";
 import schema from "./schema";
 import { aiAllowed, requireUser } from "./lib/auth";
+import { AiOff, callClaude } from "./lib/claude";
 import { currentRev, deleteSynced, insertSynced, patchSynced } from "./lib/changes";
 import { runOps } from "./lib/snapshot";
 import { decryptText, encryptText, hasTokenKey, sign, verify } from "./lib/gmailCrypto";
@@ -778,15 +778,14 @@ function learnAccounts(prep: Prep, read: Read): Record<string, Id<"accounts">> {
 /** One batch of mail no rule could read. `reuse`: more batches for this person follow within minutes, so the part they share is cached. */
 async function askClaude(ctx: ActionCtx, userId: Id<"users">, mails: Mail[], read: Read, reuse: boolean): Promise<ReturnType<typeof validateAiResults>> {
   const { input, ids } = buildAiInput(mails, { categories: read.categories, accounts: read.accounts, mainCurrency: read.settings.mainCurrency });
-  const client = new Anthropic({ timeout: 90_000, maxRetries: 1 });
-  const res = await client.messages.create({
+  const res = await callClaude(ctx, userId, {
     model: AI_MODEL,
     // every field is filled for every mail (shared/gmail/ai.ts ITEM_FIELDS): a batch of 10 ran to ~2.5k tokens with thinking
     max_tokens: 8000,
     output_config: { effort: AI_EFFORT, format: { type: "json_schema", schema: OUTPUT_SCHEMA as unknown as Record<string, unknown> } },
     system: SYSTEM_PROMPT,
     messages: [{ role: "user", content: aiContent(input, reuse) }],
-  });
+  }, 90_000);
   console.log("gmail-ai", { mails: mails.length, stop: res.stop_reason, input: res.usage.input_tokens, output: res.usage.output_tokens, cacheWrite: res.usage.cache_creation_input_tokens, cacheRead: res.usage.cache_read_input_tokens });
   await recordSpend(ctx, userId, "gmail", res);
   if (res.stop_reason === "refusal" || res.stop_reason === "max_tokens") throw new Error(`model stopped: ${res.stop_reason}`);
@@ -888,6 +887,13 @@ async function collect(ctx: ActionCtx, prep: Prep, startedAt: number, range?: Ra
           if (r.sameAs) { same.add(`${r.mailId}|${r.sameAs}`); same.add(`${r.sameAs}|${r.mailId}`); }
         }
       } catch (e) {
+        if (e instanceof AiOff) {
+          // turned off while this check ran: nothing was sent, and the rest is left as it would be with AI off
+          aiCalls--;
+          aiSkipped += forAi.length - i;
+          notes.push("AI was turned off during this check, so mail no rule could read was left");
+          break;
+        }
         console.error("gmail-ai failed", e instanceof Error ? e.message : e);
         await reportServerError("gmail.ai", e, { batch: batch.length });
         aiSkipped += batch.length;

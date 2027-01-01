@@ -15,7 +15,6 @@
  * retry on its side cannot make a second entry. A leaked link can only add expenses to that one
  * payment method and category; it reads nothing.
  */
-import Anthropic from "@anthropic-ai/sdk";
 import { v, type Infer } from "convex/values";
 import { getAuthUserId } from "@convex-dev/auth/server";
 import { action, httpAction, internalMutation, internalQuery, mutation, query, type ActionCtx, type MutationCtx, type QueryCtx } from "./_generated/server";
@@ -26,6 +25,7 @@ import { runOps } from "./lib/snapshot";
 import { UPKEEP_AI_MODEL, UPKEEP_OUTPUT_SCHEMA, UPKEEP_SYSTEM_PROMPT, pickUpkeepCategory, upkeepInput, validateUpkeepAnswer, type Cat, type UpkeepPick } from "../shared/upkeepCategory";
 import { aiAllowed } from "./lib/auth";
 import { recordSpend } from "./lib/aiSpend";
+import { callClaude } from "./lib/claude";
 import { parseNumber } from "../shared/money";
 
 /** A fill-up as JSON is a few hundred bytes. */
@@ -177,13 +177,13 @@ async function askUpkeepCategory(ctx: ActionCtx, linkId: Id<"unFuelLinks">, curr
   if (!job) return null;
   const { input, ids } = upkeepInput(job.cats, job.fuel);
   try {
-    const res = await new Anthropic({ timeout: 20_000, maxRetries: 1 }).messages.create({
+    const res = await callClaude(ctx, job.userId, {
       model: UPKEEP_AI_MODEL,
       max_tokens: 1000,
       output_config: { effort: "low", format: { type: "json_schema", schema: UPKEEP_OUTPUT_SCHEMA as unknown as Record<string, unknown> } },
       system: UPKEEP_SYSTEM_PROMPT,
       messages: [{ role: "user", content: JSON.stringify(input) }],
-    });
+    }, 20_000);
     await recordSpend(ctx, job.userId, "upkeep", res);
     if (res.stop_reason !== "end_turn") return null;
     const text = res.content.find((b) => b.type === "text");

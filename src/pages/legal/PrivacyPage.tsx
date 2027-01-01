@@ -140,6 +140,13 @@ export default function PrivacyPage() {
 
         <Section title="Reading mail and photos with Claude">
           <p>
+            Nothing described in this section happens unless two things are true: the superadmin has enabled AI for your
+            account, and you have agreed to it in More › AI. It is off until then. UnMoney’s server checks both before each
+            request to Anthropic, a company in the United States. You can turn AI off on the same page at any time; what was
+            already sent can’t be called back. UnMoney keeps the date you agreed, the version of the text you agreed to and the
+            date you turned it off, until you delete your account.
+          </p>
+          <p className="mt-3">
             Most bank and shop mail is read by rules that run on UnMoney’s server. When a mail looks like a payment but no rule
             can read it, its sender, subject, date received and up to 2,500 characters of its text are sent to Anthropic’s API,
             where the Claude model picks out the amount, date and merchant, says in one line what the mail is about, and sets

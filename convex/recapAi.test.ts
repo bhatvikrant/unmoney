@@ -4,6 +4,7 @@ import { expect, test, vi } from "vitest";
 import schema from "./schema";
 import { api, internal } from "./_generated/api";
 import type { Doc } from "./_generated/dataModel";
+import { AI_CONSENT_VERSION } from "../shared/aiConsent";
 import type { Op } from "../shared/ops";
 import { RECAP_MONTHLY_CAP } from "../shared/recapAi";
 
@@ -15,6 +16,7 @@ vi.stubEnv("ANTHROPIC_API_KEY", "");
 async function setup() {
   const t = convexTest({ schema, modules });
   const userId = await t.run((ctx) => ctx.db.insert("users", { email: "a@example.com", aiEnabled: true }));
+  await t.run((ctx) => ctx.db.insert("aiConsents", { userId, version: AI_CONSENT_VERSION, agreedAt: 1 }));
   const as = t.withIdentity({ subject: `${userId}|session` });
   const op: Op = { id: "op1", kind: "settings.completeOnboarding", args: { currency: "INR" }, at: 1 };
   await as.mutation(api.sync.apply, { ops: [op] });

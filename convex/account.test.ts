@@ -32,6 +32,7 @@ test("deleting an account removes every document, file and sign-in of that user,
         userId, source: "gmail", messageId: "m", extraMessageIds: [], threadId: "t", receivedAt: 1, from: "a@b", subject: "s",
         proposal: { type: "expense", date: "2026-01-01", amount: 1, note: "" }, confidence: "high", how: "rule", status: "open",
       });
+      await ctx.db.insert("aiConsents", { userId, version: "1", agreedAt: 1 });
       await ctx.db.insert("aiUsage", { userId, lastRunAt: 1, summaryHash: "h", result: [] });
       await ctx.db.insert("recapInsights", { userId, key: "2026-01", hash: "h", at: 1, insights: ["x"], budgets: [] });
     });

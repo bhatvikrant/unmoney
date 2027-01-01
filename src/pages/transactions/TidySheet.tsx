@@ -81,7 +81,7 @@ export function TidySheet<T extends Item>({ items, alike, taken, transactions, o
   const clubbed = groups.reduce((n, g) => n + g.items.length, 0);
   const claimed = useMemo(() => new Set([...taken, ...[...alike.values()].map((t) => t._id as string)]), [alike, taken]);
 
-  // ---- Ask AI: only for someone the superadmin turned AI on for (convex/lib/auth.ts aiAllowed) ----
+  // ---- Ask AI: only for someone AI works for: enabled by the superadmin, and agreed to (convex/lib/auth.ts aiAccess) ----
   const { user } = useStore();
   const reviewGmail = useAction(api.ai.reviewGmail);
   const [reviews, setReviews] = useState<Record<string, GroupReview>>({});

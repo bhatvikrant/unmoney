@@ -40,6 +40,7 @@ const STEPS: { name: string; take: (ctx: MutationCtx, userId: Id<"users">) => Pr
   ...(["settings", "accountGroups", "accounts", "repeats", "bookmarks", "budgets", "currencies", "importLinks", "unFuelLinks", "unfuelLinks", "categoryCleanups", "history", "gmailConnections", "gmailMemory", "gmailPending", "drafts", "aiUsage", "syncState"] as const).map((t) => ({
     name: t, take: (ctx: MutationCtx, u: Id<"users">) => ctx.db.query(t).withIndex("by_user", (q) => q.eq("userId", u)).take(BATCH),
   })),
+  { name: "aiConsents", take: (ctx, u) => ctx.db.query("aiConsents").withIndex("by_user", (q) => q.eq("userId", u)).take(BATCH) },
   // usage counts (convex/usage.ts) and what the superadmin dashboard counted of this user
   { name: "usageSessions", take: (ctx, u) => ctx.db.query("usageSessions").withIndex("by_user_started", (q) => q.eq("userId", u)).take(BATCH) },
   { name: "usageDaily", take: (ctx, u) => ctx.db.query("usageDaily").withIndex("by_user_day", (q) => q.eq("userId", u)).take(BATCH) },

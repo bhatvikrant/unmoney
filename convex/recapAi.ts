@@ -6,7 +6,6 @@
  * have changed, up to RECAP_MONTHLY_CAP runs a month. Nothing in the ledger is changed here: a
  * suggested budget is set by the person, as an ordinary budget op.
  */
-import Anthropic from "@anthropic-ai/sdk";
 import { ConvexError, v } from "convex/values";
 import { getAuthUserId } from "@convex-dev/auth/server";
 import { action, internalMutation, internalQuery, query } from "./_generated/server";
@@ -15,6 +14,7 @@ import schema from "./schema";
 import { loadSnapshot } from "./lib/snapshot";
 import { aiAllowed } from "./lib/auth";
 import { recordSpend } from "./lib/aiSpend";
+import { AiOff, callClaude } from "./lib/claude";
 import { reportServerError } from "./lib/posthog";
 import { addDays } from "../shared/dates";
 import { monthRange, yearRange } from "../shared/period";
@@ -78,8 +78,7 @@ export const ask = action({
     if (!userId) throw new ConvexError("Sign in first");
     if (!KEY.test(key)) throw new ConvexError("That recap can't be read");
     const { allowed, facts, stored } = await ctx.runQuery(internal.recapAi.prepare, { userId, key });
-    // off for everyone until the superadmin turns it on for them (lib/auth.ts aiAllowed)
-    if (!allowed) throw new ConvexError("AI insights aren't turned on for your account");
+    if (!allowed) throw new AiOff();
     if (!facts) throw new ConvexError("There isn't a recap for this period yet");
     // nothing changed since the last run: show its answer again, free
     if (stored && stored.hash === facts.hash) return answerOf(stored);
@@ -87,9 +86,8 @@ export const ask = action({
     if (!(await ctx.runMutation(internal.usage.claimAi, { userId, feature: "recap", cap: RECAP_MONTHLY_CAP }))) {
       throw new ConvexError(`AI has written insights ${RECAP_MONTHLY_CAP} times this month, the most it does. It starts again next month.`);
     }
-    const client = new Anthropic({ timeout: 60_000, maxRetries: 1 });
     try {
-      const res = await client.messages.create(recapRequest(facts.input));
+      const res = await callClaude(ctx, userId, recapRequest(facts.input), 60_000);
       console.log("recap-ai", { userId, key, stop: res.stop_reason, input: res.usage.input_tokens, output: res.usage.output_tokens });
       await recordSpend(ctx, userId, "recap", res, true);
       if (res.stop_reason === "refusal" || res.stop_reason === "max_tokens") throw new Error(`stopped: ${res.stop_reason}`);
@@ -101,6 +99,7 @@ export const ask = action({
       await ctx.runMutation(internal.recapAi.store, { userId, key, ...out });
       return out;
     } catch (e) {
+      if (e instanceof AiOff) throw e;
       console.error("recap-ai failed", e instanceof Error ? e.message : e);
       await reportServerError("recapAi.ask", e);
       throw new ConvexError("Couldn't get insights. Try again later.");

@@ -108,6 +108,7 @@ const AccountGroupSettings = screen(() => import("@/pages/settings/AccountGroupS
 const DeletedAccounts = screen(() => import("@/pages/settings/DeletedAccounts"));
 const TransferExpenseSettings = screen(() => import("@/pages/settings/TransferExpenseSettings"));
 const PaymentMethodsSettings = screen(() => import("@/pages/settings/PaymentMethodsSettings"));
+const AiSettings = screen(() => import("@/pages/settings/AiSettings"));
 const PreferencesSettings = screen(() => import("@/pages/settings/PreferencesSettings"));
 const GmailSettings = screen(() => import("@/pages/settings/GmailSettings"));
 const UnFuelSettings = screen(() => import("@/pages/settings/UnFuelSettings"));
@@ -297,6 +298,7 @@ const SignedIn = memo(function SignedIn({ settings: s, user }: { settings: NonNu
             <Route path="transfer-expense" element={<TransferExpenseSettings />} />
             <Route path="payment-methods" element={<PaymentMethodsSettings />} />
             <Route path="preferences" element={<PreferencesSettings />} />
+            <Route path="ai" element={<AiSettings />} />
             <Route path="gmail" element={<GmailSettings />} />
             <Route path="unfuel" element={<UnFuelSettings />} />
           </Route>
