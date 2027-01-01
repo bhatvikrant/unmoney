@@ -436,7 +436,7 @@ export const OP_TABLES: Record<OpKind, Table[]> = {
   "accounts.payCard": ["accounts", "transactions"],
   "accounts.adjustBalance": ["accounts", "transactions"],
   "categories.create": ["categories"],
-  "categories.update": ["categories"],
+  "categories.update": ["categories", "transactions", "repeats", "bookmarks"],
   "categories.remove": ["categories"],
   "categories.restore": ["categories"],
   "categories.reorder": ["categories"],
@@ -557,6 +557,8 @@ export function txScope(op: Op): TxScope {
       return { dates: [...new Set(dates)] };
     }
     case "transactions.rescale": return { ids: a.ids as string[] };
+    // a category that moves takes its entries along; a rename touches none
+    case "categories.update": return a.parentId === undefined ? {} : { categoryIds: [id] };
     // a tidy-up moves the entries of the categories its steps name
     case "categories.applyCleanup": {
       const ref = (r: CatRef | undefined) => (r && "id" in r ? [r.id] : []);
@@ -987,6 +989,32 @@ function categoryInUse(w: Work, id: string): boolean {
     || w.snap.repeats.some((r) => refs(r.template)) || w.snap.bookmarks.some((b) => refs(b.template));
 }
 
+/**
+ * Re-file every entry (and, with `templates`, every repeat and bookmark) of `type` that `fn` maps
+ * somewhere new. `moved` hears of each one with where it was.
+ */
+function refile(w: Work, type: CatType, fn: (p: Pair, note: string) => Pair | null, templates = true, moved?: (table: "transactions" | "repeats" | "bookmarks", id: string, from: Pair) => void): void {
+  for (const tx of w.snap.transactions) {
+    if (tx.type !== type) continue;
+    const cur = pairOf(tx);
+    const next = fn(cur, tx.note);
+    if (!next || samePair(cur, next)) continue;
+    moved?.("transactions", tx._id, cur);
+    w.patch("transactions", tx._id, { categoryId: next[0], subcategoryId: next[1] });
+  }
+  if (!templates) return;
+  for (const table of ["repeats", "bookmarks"] as const) {
+    for (const d of w.snap[table]) {
+      if (d.template.type !== type) continue;
+      const cur = pairOf(d.template);
+      const next = fn(cur, d.template.note);
+      if (!next || samePair(cur, next)) continue;
+      moved?.(table, d._id, cur);
+      w.patch(table, d._id as never, { template: clean({ ...d.template, categoryId: next[0], subcategoryId: next[1] }) } as never);
+    }
+  }
+}
+
 function applyCleanup(w: Work, steps: CleanupStep[]): CleanupResult {
   const at = w.at;
   type Rec = Doc<"categoryCleanups">;
@@ -1013,29 +1041,11 @@ function applyCleanup(w: Work, steps: CleanupStep[]): CleanupResult {
   const rememberBudget = (b: Doc<"budgets">) => {
     if (!budgetsBefore.has(b._id)) budgetsBefore.set(b._id, clean({ id: b._id, categoryId: b.categoryId, period: b.period, amount: b.amount, overrides: b.overrides, earlier: b.earlier, since: b.since }));
   };
-  /** Re-file every entry (and, unless told otherwise, every repeat and bookmark) of `type` that `fn` maps somewhere new. */
-  const remap = (type: CatType, fn: (p: Pair, note: string) => Pair | null, templates = true) => {
-    for (const tx of w.snap.transactions) {
-      if (tx.type !== type) continue;
-      const cur = pairOf(tx);
-      const next = fn(cur, tx.note);
-      if (!next || samePair(cur, next)) continue;
-      if (!entryFrom.has(tx._id)) entryFrom.set(tx._id, cur);
-      w.patch("transactions", tx._id, { categoryId: next[0], subcategoryId: next[1] });
-    }
-    if (!templates) return;
-    for (const table of ["repeats", "bookmarks"] as const) {
-      for (const d of w.snap[table]) {
-        if (d.template.type !== type) continue;
-        const cur = pairOf(d.template);
-        const next = fn(cur, d.template.note);
-        if (!next || samePair(cur, next)) continue;
-        const key = `${table}:${d._id}`;
-        if (!tplFrom.has(key)) tplFrom.set(key, { table, id: d._id, from: cur });
-        w.patch(table, d._id as never, { template: clean({ ...d.template, categoryId: next[0], subcategoryId: next[1] }) } as never);
-      }
-    }
-  };
+  /** refile, remembering where each thing was first for the undo. */
+  const remap = (type: CatType, fn: (p: Pair, note: string) => Pair | null, templates = true) => refile(w, type, fn, templates, (table, id, from) => {
+    if (table === "transactions") { if (!entryFrom.has(id)) entryFrom.set(id, from); }
+    else if (!tplFrom.has(`${table}:${id}`)) tplFrom.set(`${table}:${id}`, { table, id, from });
+  });
   /** A category's budgets follow it into `toId`: summed into a budget of the same period there, dropped if `toId` already budgets another period. */
   const moveBudgets = (fromId: CatId, toId: CatId) => {
     for (const b of w.snap.budgets.filter((x) => x.categoryId === fromId)) {
@@ -1732,7 +1742,14 @@ const handlers: Handlers = {
         patch.parentId = parentId;
       }
     }
+    const was = w.must("categories", id);
     w.patch("categories", id, patch);
+    if (!("parentId" in patch) || patch.parentId === was.parentId) return;
+    // what was filed under it goes along. Only where it was filed until now: the server loads just those (txScope)
+    const [from, to] = [placeOf(was), placeOf(w.must("categories", id))];
+    let moved = 0;
+    refile(w, was.type, ([c, sc]) => (c === id || (sc === id && c === from[0]) ? to : null), true, (table) => { if (table === "transactions") moved++; });
+    if (moved > CLEANUP_MAX_ENTRIES) throw new Error(`Too many entries to move at once (${moved})`);
   },
   "categories.remove": (w, { id }) => {
     w.must("categories", id);

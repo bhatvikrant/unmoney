@@ -289,6 +289,19 @@ describe("daily schedules", () => {
 });
 
 describe("tidying up categories on a ledger past the read limit", () => {
+  test("moving a category re-files its entries on the server too", async () => {
+    const { t, userId, apply, food, seed, all } = await setup();
+    const trips = await t.run((ctx) => ctx.db.insert("categories", { userId, type: "expense", name: "Trips", order: 99 }));
+    await seed(30, () => ({ categoryId: trips, note: "trip" }));
+    await seed(7, () => ({ note: "food" }));
+    const filed = async (note: string) => [...new Set((await all()).filter((x) => x.note === note).map((x) => `${x.categoryId}|${x.subcategoryId ?? ""}`))];
+    expect((await apply("categories.update", { id: trips, parentId: food._id })).status).toBe("applied");
+    expect(await filed("trip")).toEqual([`${food._id}|${trips}`]);
+    expect((await apply("categories.update", { id: trips, parentId: null })).status).toBe("applied");
+    expect(await filed("trip")).toEqual([`${trips}|`]);
+    expect(await filed("food")).toEqual([`${food._id}|`]);
+  });
+
   test("a merge and its undo move exactly the entries of the merged category", async () => {
     const { t, userId, apply, accounts, food, seed } = await setup();
     const cats = await t.run((ctx) => ctx.db.query("categories").withIndex("by_user_type", (q) => q.eq("userId", userId).eq("type", "expense")).collect());

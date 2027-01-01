@@ -35,7 +35,7 @@ export default function CategoryDetail() {
   // a subcategory opened from its main category's breakdown: its entries are in the main one's bucket
   const parentId = categoryById.get(id)?.parentId;
   const bucket = parentId ?? id;
-  const list = useMemo(() => statsEntries(view, p.range.from, p.range.to, type).filter((e) => e.bucket === bucket && (!parentId || e.t.subcategoryId === id)).map((e) => e.t).sort(byDateDesc), [view, id, bucket, parentId, p.range.from, p.range.to, type]);
+  const list = useMemo(() => statsEntries(view, p.range.from, p.range.to, type).filter((e) => e.bucket === bucket && (!parentId || e.sub === id)).map((e) => e.t).sort(byDateDesc), [view, id, bucket, parentId, p.range.from, p.range.to, type]);
   const main = breakdown?.items.find((i) => i.id === bucket);
   const item = parentId ? main?.children.find((c) => c.id === id) : main;
   const name = isTransfer ? `Transfer to ${accountName(id.slice(9))}` : parentId ? `${categoryById.get(parentId)?.name ?? ""} › ${categoryById.get(id)?.name ?? ""}` : categoryById.get(id)?.name ?? item?.name ?? "Category";

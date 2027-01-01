@@ -18,7 +18,7 @@ import { kindsOf } from "./ledger";
 import type { Snapshot } from "./ops";
 import { elapsedFraction, periodKey, periodRange } from "./period";
 import { upcomingOccurrences } from "./upcoming";
-import { ledgerOf, leftOutOf, settingsOf, type BudgetStatus } from "./views";
+import { filer, ledgerOf, leftOutOf, settingsOf, type BudgetStatus } from "./views";
 
 export type BudgetPace = {
   /** What the period is likely to end at, bills still due included. */
@@ -86,8 +86,7 @@ export function budgetPace(snap: Snapshot, period: Doc<"budgets">["period"], sta
   };
   const ledger = ledgerOf(snap);
   // a subcategory counts under its main category, as budgetStatus counts it
-  const parentOf = new Map(snap.categories.filter((c) => c.type === "expense").map((c) => [c._id as string, (c.parentId ?? c._id) as string]));
-  const mainOf = (id: string | undefined) => (id ? parentOf.get(id) ?? id : undefined);
+  const fileOf = filer(snap);
   const from = ranges[PERIODS].from;
   let first = today;
   for (const t of snap.transactions) {
@@ -97,14 +96,14 @@ export function budgetPace(snap: Snapshot, period: Doc<"budgets">["period"], sta
     if (!e) continue;
     // a schedule's entries are known amounts: exact in this period, and no part of the pattern learnt from earlier ones
     if (t.repeatId && t.date < range.from) continue;
-    add(t.date, mainOf(t.categoryId), e, !!t.repeatId || t.date > today);
+    add(t.date, fileOf(t).main, e, !!t.repeatId || t.date > today);
   }
   // bills still due become entries later: counted here once, on their dates, as budgets will count them
   for (const o of upcomingOccurrences(snap, addDays(today, 1), range.to, today)) {
     const p = o.repeat.template;
     if (p.type === "income") continue;
     const e = kindsOf({ _id: "", ...p, date: o.date } as Parameters<typeof kindsOf>[0], ledger).expense;
-    if (e) add(o.date, p.type === "expense" ? mainOf(p.categoryId) : undefined, e, true);
+    if (e) add(o.date, p.type === "expense" ? fileOf(p).main : undefined, e, true);
   }
 
   const day = diffDays(range.from, today) + 1;
