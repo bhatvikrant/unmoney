@@ -23,7 +23,7 @@ export default function PreferencesSettings() {
   const { user, userId } = useStore();
   const [recapAi, setRecapAi] = useState(() => recapAiAuto(userId));
   const sounds = useSoundsEnabled();
-  const [reports, setReports] = useState(analyticsEnabled);
+  const [reports, setReports] = useState(() => analyticsEnabled(userId));
   return (
     <>
       <PageHeader back="/settings" title="Preferences" />
@@ -46,9 +46,9 @@ export default function PreferencesSettings() {
           <Row label="Time input" hint="Record the time of each entry" info="Adds a time field next to the date when you enter a transaction. Turn it off if you only care about the day." right={(id) => <Switch aria-labelledby={id} checked={s.timeInputEnabled} onCheckedChange={(v) => update({ patch: { timeInputEnabled: v } })} />} />
           <Row label="Sounds" hint="Kept on this device" info="Quiet sounds when you make a transfer, pay a card, delete an entry, open a menu or drag across a chart. Nothing plays on its own. On iPhone the ringer switch silences them too." right={(id) => <Switch aria-labelledby={id} checked={sounds} onCheckedChange={(v) => { setSoundsEnabled(v); if (v) play("ding"); }} />} />
         </Section>
-        {analyticsConfigured ? (
+        {analyticsConfigured && userId ? (
           <Section title="Privacy">
-            <Row label="Usage reports" hint="Kept on this device" info="Which screens and buttons are used, masked recordings of the screens, and crash reports. They help find bugs. Your amounts, notes, names and photos are never part of them. Turn this off and nothing is sent from this device." right={(id) => <Switch aria-labelledby={id} checked={reports} onCheckedChange={(v) => { setAnalyticsEnabled(v); setReports(v); }} />} />
+            <Row label="Usage reports" hint="Off unless you turn it on" info="Sends which screens and buttons are used, and crash reports, to help find bugs. Your amounts, notes, names and photos are never part of them, and your screen is never recorded. The choice is for this device and resets when you sign out. UnMoney still keeps basic counts, such as time in the app and screens visited, in its own database." right={(id) => <Switch aria-labelledby={id} checked={reports} onCheckedChange={(v) => { setAnalyticsEnabled(userId, v); setReports(v); }} />} />
           </Section>
         ) : null}
       </Page>

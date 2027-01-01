@@ -79,3 +79,26 @@ test("deleting an account removes every document, file and sign-in of that user,
   expect(left.refreshTokens).toBe(1);
   vi.useRealTimers();
 }, 120_000);
+
+test("deleting an account asks PostHog to delete its data too, twice, and tries again when it does not answer", async () => {
+  vi.useFakeTimers();
+  process.env.POSTHOG_PERSONAL_API_KEY = "phx_test";
+  process.env.POSTHOG_PROJECT_ID = "42";
+  const fetch = vi.fn().mockRejectedValueOnce(new TypeError("network")).mockImplementation(async () => new Response("{}", { status: 202 }));
+  vi.stubGlobal("fetch", fetch);
+  try {
+    const t = convexTest({ schema, modules });
+    const userId = await t.run((ctx) => ctx.db.insert("users", { email: "gone@x" }));
+    await t.withIdentity({ subject: `${userId}|s` }).mutation(api.account.deleteMyAccount, { confirm: "DELETE" });
+    expect(fetch).not.toHaveBeenCalled();
+    await t.finishAllScheduledFunctions(vi.runAllTimers);
+    // one that failed, its second try, and the later pass
+    expect(fetch).toHaveBeenCalledTimes(3);
+    for (const [, init] of fetch.mock.calls) expect(JSON.parse(init.body).distinct_ids).toEqual([userId]);
+  } finally {
+    vi.unstubAllGlobals();
+    delete process.env.POSTHOG_PERSONAL_API_KEY;
+    delete process.env.POSTHOG_PROJECT_ID;
+    vi.useRealTimers();
+  }
+});

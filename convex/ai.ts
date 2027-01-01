@@ -137,7 +137,7 @@ export const suggestCategoryCleanup = action({
       raw = JSON.parse(text && text.type === "text" ? text.text : "{}").suggestions;
     } catch (e) {
       console.error("tidy-ai failed", e instanceof Error ? e.message : e);
-      await reportServerError("ai.suggestCategoryCleanup", e, { userId });
+      await reportServerError("ai.suggestCategoryCleanup", e);
       throw new ConvexError("Couldn't get AI suggestions. Try again later.");
     }
     const suggestions = validateSuggestions(raw, prep.categories, prep.idMap, prep.subcategoriesEnabled);
@@ -194,7 +194,7 @@ export const readReceipt = action({
       return validateReceipt(JSON.parse(text && text.type === "text" ? text.text : "{}"), prep.ids, prep.categories, today);
     } catch (e) {
       console.error("receipt-ai failed", e instanceof Error ? e.message : e);
-      await reportServerError("ai.readReceipt", e, { userId });
+      await reportServerError("ai.readReceipt", e);
       throw new ConvexError("Couldn't read the photo with AI. Fill it in yourself this time.");
     }
   },
@@ -273,7 +273,7 @@ export const askMoney = action({
       throw new Error("no answer after the last turn");
     } catch (e) {
       console.error("ask-ai failed", e instanceof Error ? e.message : e);
-      await reportServerError("ai.askMoney", e, { userId });
+      await reportServerError("ai.askMoney", e);
       throw new ConvexError("AI couldn't answer that question. Try asking it another way.");
     }
   },
@@ -331,7 +331,7 @@ export const quickEntry = action({
       return validateQuick(JSON.parse(text && text.type === "text" ? text.text : "{}"), prep.known, sentence, today);
     } catch (e) {
       console.error("quick-ai failed", e instanceof Error ? e.message : e);
-      await reportServerError("ai.quickEntry", e, { userId });
+      await reportServerError("ai.quickEntry", e);
       throw new ConvexError("Couldn't fill that in. Enter it yourself this time.");
     }
   },
@@ -378,7 +378,7 @@ export const suggestBudgetLeaveOut = action({
       return validateLeaveOut(JSON.parse(text && text.type === "text" ? text.text : "{}").leaveOut, prep.idMap);
     } catch (e) {
       console.error("budget-ai failed", e instanceof Error ? e.message : e);
-      await reportServerError("ai.suggestBudgetLeaveOut", e, { userId });
+      await reportServerError("ai.suggestBudgetLeaveOut", e);
       throw new ConvexError("Couldn't get AI suggestions. Tick them yourself this time.");
     }
   },
@@ -435,7 +435,7 @@ export const suggestImport = action({
         got.forEach((s, i) => { suggestions[start + i] = s ?? {}; });
       } catch (e) {
         console.error("statement-ai failed", e instanceof Error ? e.message : e);
-        await reportServerError("ai.suggestImport", e, { userId, context: { rows: batch.length } });
+        await reportServerError("ai.suggestImport", e, { rows: batch.length });
         missed = "failed";
       }
     };
@@ -485,7 +485,7 @@ export const readLayout = action({
       layout = validateLayout(JSON.parse(text && text.type === "text" ? text.text : "{}"), input);
     } catch (e) {
       console.error("statement-layout-ai failed", e instanceof Error ? e.message : e);
-      await reportServerError("ai.readLayout", e, { userId });
+      await reportServerError("ai.readLayout", e);
       throw new ConvexError("Couldn't ask AI about this file. Match the columns yourself.");
     }
     if (!layout) throw new ConvexError("AI couldn't work out this file's columns. Match them yourself.");
@@ -593,7 +593,7 @@ export const reviewGmail = action({
       answers = validateReview(JSON.parse(text && text.type === "text" ? text.text : "{}").groups, prep.input, prep.categories);
     } catch (e) {
       console.error("review-ai failed", e instanceof Error ? e.message : e);
-      await reportServerError("ai.reviewGmail", e, { userId, context: { groups: prep.input.groups.length } });
+      await reportServerError("ai.reviewGmail", e, { groups: prep.input.groups.length });
       throw new ConvexError("Couldn't get AI advice. You can still decide the groups yourself.");
     }
     // back in the order asked, with nothing for the groups that were not sent
@@ -637,7 +637,7 @@ export const suggestGmailFields = action({
       answers = validateFields(JSON.parse(text && text.type === "text" ? text.text : "{}").entries, input, data.categories);
     } catch (e) {
       console.error("fields-ai failed", e instanceof Error ? e.message : e);
-      await reportServerError("ai.suggestGmailFields", e, { userId, context: { entries: input.entries.length } });
+      await reportServerError("ai.suggestGmailFields", e, { entries: input.entries.length });
       throw new ConvexError("Couldn't get AI picks. You can still pick them yourself.");
     }
     const out: (Fields | null)[] = ids.map(() => null);
@@ -686,7 +686,7 @@ export const readBill = action({
       return validateBill(JSON.parse(text && text.type === "text" ? text.text : "{}"), prep.decimals, amount);
     } catch (e) {
       console.error("split-ai failed", e instanceof Error ? e.message : e);
-      await reportServerError("ai.readBill", e, { userId });
+      await reportServerError("ai.readBill", e);
       throw new ConvexError("Couldn't read the bill from the photo.");
     }
   },

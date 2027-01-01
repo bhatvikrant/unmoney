@@ -31,7 +31,7 @@ export function framesOf(stack: string) {
 export async function reportServerError(
   where: string,
   error: unknown,
-  opts: { userId?: string; context?: Record<string, string | number | boolean | undefined> } = {},
+  context: Record<string, string | number | boolean | undefined> = {},
 ): Promise<void> {
   const key = process.env.POSTHOG_KEY;
   if (!key) return;
@@ -47,8 +47,8 @@ export async function reportServerError(
       body: JSON.stringify({
         api_key: key,
         event: "$exception",
-        // the user's own id, as the app identifies them (src/lib/analytics.ts), or one bucket for server jobs
-        distinct_id: opts.userId ?? "convex-server",
+        // never whose request it was: usage reports are opt-in (src/lib/analytics.ts), and the server cannot see that choice
+        distinct_id: "convex-server",
         properties: {
           // the shape PostHog's own SDKs send (@posthog/core error-properties-builder)
           $exception_list: [{
@@ -61,8 +61,8 @@ export async function reportServerError(
           source: "convex",
           where,
           stack: e.stack,
-          ...(opts.userId ? {} : { $process_person_profile: false }),
-          ...opts.context,
+          $process_person_profile: false,
+          ...context,
         },
       }),
     });
@@ -71,4 +71,30 @@ export async function reportServerError(
   } finally {
     clearTimeout(timer);
   }
+}
+
+/**
+ * Ask PostHog to delete what it holds about a user: the person, their events and any recordings from when
+ * there were some. Needs a personal API key (phx_...) that may write persons and session recordings:
+ *   npx convex env set POSTHOG_PERSONAL_API_KEY phx_...
+ *   npx convex env set POSTHOG_PROJECT_ID 12345
+ * Returns false when those are not set; throws when PostHog did not take the request.
+ */
+export async function deletePerson(userId: string): Promise<boolean> {
+  const key = process.env.POSTHOG_PERSONAL_API_KEY;
+  const project = process.env.POSTHOG_PROJECT_ID;
+  if (!key || !project) return false;
+  // the API lives on the app's host, not the one events go to
+  const host = (process.env.POSTHOG_HOST ?? "https://us.i.posthog.com").replace(/\/$/, "").replace(".i.posthog.com", ".posthog.com");
+  const res = await fetch(`${host}/api/projects/${encodeURIComponent(project)}/persons/bulk_delete/`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Authorization: `Bearer ${key}` },
+    signal: AbortSignal.timeout(20_000),
+    body: JSON.stringify({ distinct_ids: [userId], delete_events: true, delete_recordings: true }),
+  });
+  if (!res.ok) throw new Error(`PostHog answered ${res.status}`);
+  // it accepts the request and lists what failed inside
+  const { deletion_errors: failed } = (await res.json()) as { deletion_errors?: unknown[] };
+  if (failed?.length) throw new Error("PostHog could not delete everything");
+  return true;
 }

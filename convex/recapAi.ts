@@ -102,7 +102,7 @@ export const ask = action({
       return out;
     } catch (e) {
       console.error("recap-ai failed", e instanceof Error ? e.message : e);
-      await reportServerError("recapAi.ask", e, { userId });
+      await reportServerError("recapAi.ask", e);
       throw new ConvexError("Couldn't get insights. Try again later.");
     }
   },
