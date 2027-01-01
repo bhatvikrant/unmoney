@@ -390,9 +390,13 @@ export default defineSchema({
   fileOwners: defineTable({
     userId: v.id("users"),
     storageId: v.id("_storage"),
+    /** When the last entry holding this photo let go of it (lib/photos.ts). files.sweepUnused deletes it once that is long enough ago. */
+    unusedSince: v.optional(v.number()),
   })
     .index("by_storage", ["storageId"])
-    .index("by_user", ["userId"]),
+    .index("by_user", ["userId"])
+    .index("by_user_unused", ["userId", "unusedSince"])
+    .index("by_unused", ["unusedSince"]),
 
   /**
    * The last "Tidy up" of a user's categories, with what it changed, so it can be undone for 30

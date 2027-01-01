@@ -615,7 +615,7 @@ export function OfflineProvider({ children }: { children: ReactNode }) {
     await local.wipe();
     await clearSafetyCopies().catch(() => {});
     // what else this device keeps of the user: cached receipt photos, a file shared in, and preferences
-    if ("caches" in window) await Promise.all([caches.delete("photos"), caches.delete(SHARE_CACHE)]).catch(() => {});
+    if ("caches" in window) await Promise.all([caches.delete("photos"), caches.delete("receipts"), caches.delete(SHARE_CACHE)]).catch(() => {});
     try {
       for (const k of Object.keys(localStorage)) if (k.startsWith("unmoney")) localStorage.removeItem(k);
     } catch {

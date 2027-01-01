@@ -23,6 +23,8 @@ import type * as lib_changes from "../lib/changes.js";
 import type * as lib_fxFeed from "../lib/fxFeed.js";
 import type * as lib_gmailApi from "../lib/gmailApi.js";
 import type * as lib_gmailCrypto from "../lib/gmailCrypto.js";
+import type * as lib_photoLinks from "../lib/photoLinks.js";
+import type * as lib_photos from "../lib/photos.js";
 import type * as lib_posthog from "../lib/posthog.js";
 import type * as lib_snapshot from "../lib/snapshot.js";
 import type * as migrations from "../migrations.js";
@@ -56,6 +58,8 @@ declare const fullApi: ApiFromModules<{
   "lib/fxFeed": typeof lib_fxFeed;
   "lib/gmailApi": typeof lib_gmailApi;
   "lib/gmailCrypto": typeof lib_gmailCrypto;
+  "lib/photoLinks": typeof lib_photoLinks;
+  "lib/photos": typeof lib_photos;
   "lib/posthog": typeof lib_posthog;
   "lib/snapshot": typeof lib_snapshot;
   migrations: typeof migrations;

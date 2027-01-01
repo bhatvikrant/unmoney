@@ -6,6 +6,7 @@ import { internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
 import { loadTable, runOps, type OpOutcome } from "./lib/snapshot";
 import { currentRev, deleteSynced } from "./lib/changes";
+import { notePhotos } from "./lib/photos";
 import { TABLES, rewriteIds, type Op, type OpKind, type Table } from "../shared/ops";
 import type { ChangedDocs, Changes } from "../shared/changes";
 
@@ -144,7 +145,9 @@ export const sweepEntries = internalMutation({
   args: { userId: v.id("users"), before: v.number(), cursor: v.optional(v.union(v.string(), v.null())) },
   handler: async (ctx, { userId, before, cursor = null }) => {
     const res = await ctx.db.query("transactions").withIndex("by_user_date", (q) => q.eq("userId", userId)).paginate({ numItems: 1000, cursor });
-    for (const t of res.page) if (t._creationTime < before) await deleteSynced(ctx, userId, "transactions", t._id);
+    const old = res.page.filter((t) => t._creationTime < before);
+    for (const t of old) await deleteSynced(ctx, userId, "transactions", t._id);
+    await notePhotos(ctx, userId, old, []);
     if (!res.isDone) await ctx.scheduler.runAfter(0, internal.sync.sweepEntries, { userId, before, cursor: res.continueCursor });
   },
 });

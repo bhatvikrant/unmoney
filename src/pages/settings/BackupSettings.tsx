@@ -37,7 +37,7 @@ export default function BackupSettings() {
     const real = ids.filter((id) => !isTmpId(id)) as Id<"_storage">[];
     // the socket being down means the URL query would wait for it; photos are fetched 6 at a time
     for (let i = 0; status.connected && i < real.length; i += 200) {
-      const got = await orGiveUp(convex.query(api.files.urls, { ids: real.slice(i, i + 200) }).catch(() => ({} as Record<string, string | null>)));
+      const got = await orGiveUp(convex.action(api.files.links, { ids: real.slice(i, i + 200) }).catch(() => ({} as Record<string, string | null>)));
       // no answer: the connection went after Download was tapped. The backup is made with what has been fetched.
       if (!got) break;
       const urls = Object.entries(got);

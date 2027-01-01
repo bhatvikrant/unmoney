@@ -81,6 +81,8 @@ export async function readAll(): Promise<{ snapshot: Snapshot | null; meta: Meta
     ]);
     const meta = { ...defaultMeta() };
     keys.forEach((k, i) => { if (metaValues[i] !== undefined) (meta as Record<string, unknown>)[k] = metaValues[i]; });
+    // links from before they were signed (convex/files.ts) open for anyone who has one: not kept
+    meta.photoUrls = Object.fromEntries(Object.entries(meta.photoUrls).filter(([, url]) => !url.includes("/api/storage/")));
     let snapshot: Snapshot | null = null;
     if (meta.hasSnapshot) {
       snapshot = emptySnapshot();
