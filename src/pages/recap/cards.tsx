@@ -28,6 +28,7 @@ import { fillMoney, RECAP_ONE_OFFS_MAX, type RecapAiCard, type RecapInsights, ty
 import type { FindingChart, FindingType } from "../../../shared/recapFindings";
 import { statsByCategory, type Tx } from "../../../shared/views";
 import { decodeDrill, useDrill, useHints } from "./drill";
+import { emWidth } from "./fit";
 import { MARK, posterImage, posterRows, type Poster, type PosterRow } from "./poster";
 import { Logo } from "@/components/shell/Logo";
 import { useOverText, useShortMoney } from "@/lib/budgetText";
@@ -98,7 +99,12 @@ const Label = ({ children }: { children: ReactNode }) => (
     <i className="size-1.5 shrink-0 rounded-[2px]" style={{ background: "var(--tint)" }} />{children}
   </div>
 );
-const Num = ({ children, className }: { children: ReactNode; className?: string }) => <div className={cn("mt-1 mb-2.5 text-[60px] font-semibold leading-none tracking-[-0.04em] tabular", className)}>{children}</div>;
+/** The card's big number: 60px, or as large as fits the card on one line. */
+const Num = ({ text, className }: { text: string; className?: string }) => (
+  <div className="@container mt-1 mb-2.5">
+    <div className={cn("font-semibold leading-none tracking-[-0.04em] whitespace-nowrap tabular", className)} style={{ fontSize: `min(60px, ${(100 / emWidth(text)).toFixed(2)}cqi)` }}>{text}</div>
+  </div>
+);
 const H = ({ children, className, xl }: { children: ReactNode; className?: string; xl?: boolean }) => (
   <h2 className={cn("mb-1.5 font-semibold", xl ? "text-[44px] leading-none tracking-[-0.035em]" : "text-2xl leading-[1.15] tracking-[-0.02em]", className)}>{children}</h2>
 );
@@ -298,7 +304,7 @@ export function TotalCard({ card, month }: Props<"total">) {
     <CardFrame kind="total">
       <Vis>
         <Label>You spent</Label>
-        <Num><Money amount={card.amount} kind="expense" /></Num>
+        <Num text={fmt(card.amount)} className="text-expense" />
         {card.change !== undefined && card.prevLabel ? <Ctx className="flex items-center gap-1"><Delta change={card.change} /> {card.prevLabel}</Ctx> : null}
         {year && card.perMonth !== undefined
           ? <Ctx>about <B><Money amount={card.perMonth} /> a month</B> · <Money amount={card.perDay} /> a day</Ctx>
@@ -362,7 +368,7 @@ export function CategoriesCard({ card, month }: Props<"categories">) {
 export function BiggestCard({ card }: Props<"biggest">) {
   const nav = useNavigate();
   const drill = useDrill();
-  const { accountName, categoryLabel } = useApp();
+  const { fmt, accountName, categoryLabel } = useApp();
   const title = (tx: Tx) => tx.note.trim() || categoryLabel(tx) || (tx.type === "transfer" ? `Transfer to ${accountName(tx.toAccountId)}` : "Uncategorised");
   const line = (tx: Tx) => [tx.type === "transfer" ? "Transfer" : categoryLabel(tx) || "Uncategorised", accountName(tx.accountId), dayLabel(tx.date)].join(" · ");
   const year = card.scope === "year";
@@ -374,7 +380,7 @@ export function BiggestCard({ card }: Props<"biggest">) {
     <CardFrame kind="biggest">
       <Vis>
         <Label>Biggest single spend</Label>
-        <Num><Money amount={card.amount} kind="expense" /></Num>
+        <Num text={fmt(card.amount)} className="text-expense" />
         <H className="line-clamp-2">{title(card.tx)}</H>
         <Ctx><B>{pct(card.share)}</B> of {period} in one entry{year ? ` · ${dayLabel(card.tx.date)}` : ""}</Ctx>
         <div className="mt-[22px] overflow-hidden rounded-lg border bg-card">
@@ -540,7 +546,7 @@ export function InOutCard({ card }: Props<"inout">) {
     <CardFrame kind="inout">
       <Vis>
         <Label>In vs out</Label>
-        <Num>{over ? 100 - card.keptPct : card.keptPct}%</Num>
+        <Num text={`${over ? 100 - card.keptPct : card.keptPct}%`} />
         <H className="-mt-1">of what came in, {over ? "spent" : "kept"}</H>
         <div className="my-3.5 mb-2.5 flex h-12 gap-1 overflow-hidden rounded-md">
           <i className={cn("flex h-full items-center overflow-hidden bg-expense px-2.5 text-[13px] font-medium whitespace-nowrap", ON_SIGNAL)} style={{ width: spentShare < 1 ? pct(spentShare) : undefined, flex: spentShare < 1 ? undefined : 1 }}>Spent {fmt(card.spent)}</i>
@@ -579,7 +585,7 @@ export function InvestedCard({ card }: Props<"invested">) {
     <CardFrame kind="invested">
       <Vis>
         <Label>Invested</Label>
-        <Num>{fmt(card.total)}</Num>
+        <Num text={fmt(card.total)} />
         <H className="-mt-1">into {plural(card.sips.length, "SIP")}</H>
         <Ctx>{plural(card.count, "payment")}, not counted as spending{year && card.perMonth ? ` · about ${fmt(card.perMonth)} a month` : ""}</Ctx>
         <Legend className="mt-4">
@@ -785,7 +791,7 @@ export function CloserCard({ card, month, onClose }: Props<"closer">) {
   const row = (r: PosterRow) => (
     <div key={r.key} className={cn("flex items-baseline justify-between gap-3 border-b py-2 text-sm last:border-b-0", year ? "lg:py-1" : "lg:py-1.5")}>
       <span className="whitespace-nowrap text-muted-foreground">{r.label}</span>
-      <b className={cn("min-w-0 truncate text-right font-medium tabular", r.tone === "income" && "text-income", r.tone === "expense" && "text-expense", r.tone === "budgetLeft" && "text-budget-left")}>{r.value}</b>
+      <b className={cn("flex min-w-0 justify-end font-medium tabular", r.tone === "income" && "text-income", r.tone === "expense" && "text-expense", r.tone === "budgetLeft" && "text-budget-left")}>{r.name ? <><span className="truncate">{r.name}</span><span className="shrink-0 whitespace-pre"> · {r.value}</span></> : <span className="truncate">{r.value}</span>}</b>
     </div>
   );
   return (
@@ -1212,7 +1218,7 @@ export function IdeasCard({ budgets, month }: { budgets: RecapInsights["budgets"
   return (
     <CardFrame kind="ideas">
       <Label>Try a budget</Label>
-      <H className="truncate">{categoryById.get(b.categoryId)?.name} at <RollingNumber value={short(amount)} /></H>
+      <H className="flex"><span className="truncate">{categoryById.get(b.categoryId)?.name}</span><span className="shrink-0 whitespace-pre"> at <RollingNumber value={short(amount)} /></span></H>
       <Ctx>Would have held <B>{held} of {spent.length}</B> {spent.length === 1 ? "month" : "months"}</Ctx>
       {b.why ? <Ctx className="line-clamp-2 text-[13px]">{fillMoney(b.why, fmt)}</Ctx> : null}
       <Vis>
