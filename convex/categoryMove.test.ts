@@ -397,3 +397,29 @@ describe("two devices working offline", () => {
   // without these the runs above would prove nothing
   test("the runs did save entries on things already deleted", () => { expect(lateTotal).toBeGreaterThan(20); });
 });
+
+test("entries made offline with a payment method merged away or deleted for good on another device sync and stay", async () => {
+  const { t, user } = await setup();
+  const u = await user("a");
+  const method = { kind: "bank", initialBalance: 0, includeInTotals: true, hidden: false, transferAsExpense: false };
+  const make = async (name: string) => (await u.apply("accounts.create", { ...method, name }))[0] as Id<"accounts">;
+  const [merged, kept, gone] = [await make("Merged"), await make("Kept"), await make("Gone")];
+  const food = await u.cat("Snacks");
+  const entry = (accountId: string, note: string) => u.op("transactions.create", { type: "expense", date: "2026-05-01", accountId, categoryId: food, amount: 100, note, tags: [], photoIds: [] });
+  await u.send(entry(gone, "old"));
+  await u.apply("accounts.merge", { sourceIds: [merged], targetId: kept });
+  await u.apply("accounts.remove", { id: gone });
+  await u.apply("accounts.permanentlyDelete", { id: gone });
+  const late = [entry(merged, "on merged"), entry(gone, "on gone"), entry(kept, "on kept")];
+  for (let i = 0; i < 2; i++) expect((await u.as.mutation(api.sync.apply, { ops: late })).map((r) => r.status)).toEqual(["applied", "applied", "applied"]); // the retry adds nothing
+  const s = await u.snapshot();
+  expect(s.transactions.map((x) => [x.note, x.accountId])).toEqual([["on merged", kept], ["on gone", gone], ["on kept", kept]]);
+  expect(s.accounts.find((a) => a._id === gone)).toMatchObject({ name: "Gone", deletedAt: expect.any(Number) });
+  expect(s.accounts.find((a) => a._id === gone)).not.toHaveProperty("purgedAt");
+  // a method made and merged away in one offline batch never had an id to remember
+  const made = u.op("accounts.create", { ...method, name: "Brief" });
+  const r = await u.as.mutation(api.sync.apply, { ops: [made, u.op("accounts.merge", { sourceIds: [`tmp_${made.id}_1`], targetId: kept })] });
+  expect(r.map((x) => x.status)).toEqual(["applied", "applied"]);
+  expect((await u.snapshot()).accounts.find((a) => a._id === kept)!.mergedIds).toEqual([merged]);
+  void t;
+});

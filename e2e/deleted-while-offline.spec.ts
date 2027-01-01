@@ -87,3 +87,39 @@ test("an expense, a transfer and a card payment saved offline with a deleted pay
   await expect(main.getByText("Oldbank").first()).toBeVisible();
   await expect(main).toContainText("670.00");
 });
+
+test("entries saved offline with a method merged away, and with one deleted for good, are kept where they can be seen", async ({ phone, user, another }) => {
+  const food = await user.category("Snacks");
+  const merged = await user.method("Oldbank"), kept = await user.method("Mainbank"), gone = await user.method("Lostbank");
+  await user.entry({ accountId: kept, categoryId: food, amount: 100, note: "Old one" });
+  await user.entry({ accountId: gone, categoryId: food, amount: 900, note: "Wiped" });
+  const onMerged = await user.bookmark({ accountId: merged, categoryId: food, amount: 50_000, note: "On merged" });
+  const onGone = await user.bookmark({ accountId: gone, categoryId: food, amount: 20_000, note: "On gone" });
+  await phone.ready(user, "Old one", "Wiped");
+
+  await phone.offline();
+  await phone.added(onMerged);
+  await phone.added(onGone);
+  // on another device
+  await user.op("accounts.merge", { sourceIds: [merged], targetId: kept });
+  await user.op("accounts.remove", { id: gone });
+  const other = await another();
+  await user.op("accounts.permanentlyDelete", { id: gone });
+  await phone.online();
+
+  await user.holds({ "Old one": [100, kept], "On merged": [50_000, kept], "On gone": [20_000, gone] }, (e) => [e.amount, e.accountId]);
+  expect(phone.said.filter((t) => LOST.test(t))).toEqual([]);
+  await phone.stats({ Snacks: { total: "701.00" } });
+  const main = phone.page.getByRole("main");
+  await phone.page.goto("/payment-methods");
+  await expect(main).toContainText("1,499.00"); // 1,000 + 1,000 − 1 − 500
+  await expect(main.getByText("Lostbank")).toHaveCount(0);
+
+  // listed as deleted again on the other device, holding just the late entry once restored
+  await other.page.goto("/settings/deleted-payment-methods");
+  await expect(other.page.getByRole("main").getByText("Lostbank")).toBeVisible();
+  await user.op("accounts.restore", { id: gone });
+  await phone.page.goto("/payment-methods");
+  await expect(main.getByText("Lostbank").first()).toBeVisible();
+  await expect(main).toContainText("200.00");
+});

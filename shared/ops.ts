@@ -475,7 +475,7 @@ export const OP_TABLES: Record<OpKind, Table[]> = {
   "sips.update": ["settings"],
   "sips.remove": ["settings", "transactions"],
   "bookmarks.create": ["accounts", "categories", "transactions", "bookmarks"],
-  "bookmarks.update": ["bookmarks", "categories"],
+  "bookmarks.update": ["bookmarks", "accounts", "categories"],
   "bookmarks.remove": ["bookmarks"],
   "bookmarks.reorder": ["bookmarks"],
   "budgets.upsert": ["categories", "budgets"],
@@ -702,10 +702,25 @@ class Work {
   must<T extends Table>(table: T, id: string | undefined, msg = "Not found"): Doc<T> {
     const d = this.get(table, id);
     if (!d) throw new Error(msg);
+    // one permanently deleted is gone for everything done to the method itself, but not for money paid with it (reopen)
+    if (table === "accounts" && "purgedAt" in d && d.purgedAt && this.op.kind.startsWith("accounts.") && this.op.kind !== "accounts.payCard") throw new Error(msg);
     return d;
   }
+  /**
+   * An entry written on a permanently deleted method comes from a device that had not heard: the method is listed
+   * under Deleted payment methods again, with that entry, for the user to restore or delete once more.
+   */
+  private reopen(t: { accountId?: string; toAccountId?: string }): void {
+    for (const id of [t.accountId, t.toAccountId]) {
+      const a = this.get("accounts", id);
+      if (a?.purgedAt) this.patch("accounts", a._id, { purgedAt: undefined });
+    }
+  }
   insert<T extends Table>(table: T, doc: Insertable<T>): Id<T> {
-    if (table === "transactions") doc = this.fileUnderSip(doc as Insertable<"transactions">) as Insertable<T>;
+    if (table === "transactions") {
+      this.reopen(doc as Insertable<"transactions">);
+      doc = this.fileUnderSip(doc as Insertable<"transactions">) as Insertable<T>;
+    }
     doc = this.filed(table, doc as Partial<Doc<T>>) as Insertable<T>;
     this.n++;
     const _id = `${TMP_PREFIX}${this.op.id}_${this.n}` as Id<T>;
@@ -757,6 +772,7 @@ class Work {
     const arr = this.t(table);
     const i = this.index(table).get(id) ?? -1;
     if (i < 0) throw new Error("Not found");
+    if (table === "transactions") this.reopen(patch as Partial<Doc<"transactions">>);
     const files = table === "transactions" ? "categoryId" in patch || "subcategoryId" in patch : "template" in patch;
     const next = { ...arr[i], ...patch };
     arr[i] = clean(files ? this.filed(table, next) : next);
@@ -788,11 +804,45 @@ class Work {
 
 // ---------- reducer ----------
 
-export function applyOp(base: Snapshot, op: Op, ctx: OpCtx): { snap: Snapshot; result: unknown } {
+/** Ops about entries, and what makes them: the ones that go on meaning the same when a method they name was merged. */
+const FOLLOWS_MERGES = /^(transactions|drafts|repeats|bookmarks|sips)\.|^accounts\.payCard$|^settings\.setDefaultAccount$/;
+
+/** The op with every payment method merged away meanwhile replaced by the one it was merged into. */
+function followMerges(base: Snapshot, op: Op): Op {
+  if (!FOLLOWS_MERGES.test(op.kind)) return op;
+  const into: Record<string, string> = Object.create(null);
+  let any = false;
+  for (const a of base.accounts) for (const id of a.mergedIds ?? []) { into[id] = a._id; any = true; }
+  return any ? ({ ...op, args: rewriteIds(op.args, into) } as Op) : op;
+}
+
+export function applyOp(base: Snapshot, sent: Op, ctx: OpCtx): { snap: Snapshot; result: unknown } {
+  const op = followMerges(base, sent);
   const w = new Work(base, op, ctx);
+  if (op !== sent && op.kind === "transactions.create") feeOfLostTransfer(w, sent.args as OpArgs<"transactions.create">, op.args as OpArgs<"transactions.create">);
   const result = run(w, op.kind, op.args as never);
   for (const line of describeOp(op.kind, op.args, base, w.snap, result)) logHistory(w, line);
   return { snap: w.snap, result };
+}
+
+/** The category a transfer's fee goes to when it has to stand on its own. */
+function feeCategory(w: Work): Id<"categories"> {
+  return w.snap.categories.find((c) => c.type === "expense" && !c.parentId && !c.deletedAt && c.name.trim().toLowerCase() === "transfer fee")?._id
+    ?? w.insert("categories", { type: "expense", name: "Transfer Fee", order: nextOrder(w.snap.categories.filter((c) => c.type === "expense")) });
+}
+const feeNote = (note: string | undefined) => (note ? `Fee: ${note}` : "Transfer fee");
+
+/**
+ * A transfer between two methods that are one by now moves nothing. As when they were merged
+ * (accounts.merge), its fee stays, as an expense; without one there is nothing to keep, and the user is told.
+ */
+function feeOfLostTransfer(w: Work, sent: OpArgs<"transactions.create">, now: OpArgs<"transactions.create">): void {
+  if (now.type !== "transfer" || now.accountId !== now.toAccountId || sent.accountId === sent.toAccountId) return;
+  if (!now.feeAmount) throw new Error("Those payment methods have been merged, so there is nothing to move");
+  Object.assign(now, {
+    type: "expense", toAccountId: undefined, amount: now.feeAmount, feeAmount: undefined, categoryId: feeCategory(w), subcategoryId: undefined, note: feeNote(now.note),
+    subAmount: undefined, subCurrency: undefined, exchangeRate: undefined, repeat: undefined, installment: undefined,
+  });
 }
 
 /** Adds a history line; the same line again soon after (reordering step by step) just updates the last one. */
@@ -833,7 +883,8 @@ const nextOrder = (docs: { order: number }[]) => Math.max(-1, ...docs.map((d) =>
  * Checks an entry and files it where its category is now. A payment method or category deleted
  * meanwhile is not refused: the entry form asks for another, so it comes from a device that had not
  * heard yet, and refusing the entry would lose it. It is kept like the older entries there: shown,
- * counted, and back in place if the method or category is restored. Gone for good is refused.
+ * counted, and back in place if the method or category is restored. A method permanently deleted is
+ * listed as deleted again (Work.reopen), and one merged away stands for the one kept (followMerges).
  * `was`: the entry being edited.
  */
 function validateTx(w: Work, t: TxFields, was?: Pick<Doc<"transactions">, "categoryId" | "subcategoryId">): TxFields {
@@ -1601,9 +1652,13 @@ const handlers: Handlers = {
     resumePaused(w);
   },
   "accounts.permanentlyDelete": (w, { id }) => {
-    w.must("accounts", id);
+    const a = w.must("accounts", id);
     w.removeWhere("transactions", (t) => t.accountId === id || t.toAccountId === id);
-    w.delete("accounts", id);
+    // what stays, unlisted, is its name and how it takes money, for an entry still on its way from another device
+    w.patch("accounts", id, {
+      deletedAt: a.deletedAt ?? w.at, purgedAt: w.at, initialBalance: 0, groupId: undefined, kind: resolveKind(a, w.snap.accountGroups) as AccountKind, archivedAt: undefined, reconciledAt: undefined,
+      description: undefined, billingAccountId: undefined, settlementDay: undefined, paymentDay: undefined, bankName: undefined, last4: undefined, color: undefined, network: undefined, creditLimit: undefined, noDueTracking: undefined,
+    });
   },
   "accounts.reorder": (w, { items }) => {
     items.forEach((it, i) => {
@@ -1648,17 +1703,14 @@ const handlers: Handlers = {
     // Transfers between the methods being merged mean nothing afterwards: drop them, keeping a fee as an expense.
     let droppedTransfers = 0;
     let moved = 0;
-    let feeCat: Id<"categories"> | undefined;
-    const feeCategory = () => feeCat ??= (w.snap.categories.find((c) => c.type === "expense" && !c.parentId && !c.deletedAt && c.name.trim().toLowerCase() === "transfer fee")?._id
-      ?? w.insert("categories", { type: "expense", name: "Transfer Fee", order: nextOrder(w.snap.categories.filter((c) => c.type === "expense")) }));
     for (const t of [...w.snap.transactions]) {
       const touches = merging.has(t.accountId) || (t.toAccountId !== undefined && merging.has(t.toAccountId));
       if (!touches) continue;
       if (t.type === "transfer" && t.toAccountId && merging.has(t.accountId) && merging.has(t.toAccountId)) {
         if (t.feeAmount) {
           w.insert("transactions", {
-            type: "expense", date: t.date, time: t.time, accountId: targetId, categoryId: feeCategory(), amount: t.feeAmount,
-            note: t.note ? `Fee: ${t.note}` : "Transfer fee", description: t.description, tags: t.tags, photoIds: [],
+            type: "expense", date: t.date, time: t.time, accountId: targetId, categoryId: feeCategory(w), amount: t.feeAmount,
+            note: feeNote(t.note), description: t.description, tags: t.tags, photoIds: [],
           });
         }
         w.delete("transactions", t._id);
@@ -1689,7 +1741,9 @@ const handlers: Handlers = {
       }
     }
     // Opening balances add up, so the kept method ends with the combined balance.
-    w.patch("accounts", targetId, { initialBalance: target.initialBalance + sources.reduce((s, a) => s + a.initialBalance, 0) });
+    // One made in this same batch has no id any other device could name.
+    const mergedIds = [...(target.mergedIds ?? []), ...sources.flatMap((a) => [a._id, ...(a.mergedIds ?? [])])].filter((id) => !isTmpId(id));
+    w.patch("accounts", targetId, { initialBalance: target.initialBalance + sources.reduce((s, a) => s + a.initialBalance, 0), mergedIds: mergedIds.length ? mergedIds : undefined });
     const s = w.settings();
     if (s?.defaultAccountId && merging.has(s.defaultAccountId)) w.patch("settings", s._id, { defaultAccountId: targetId });
     for (const a of sources) w.delete("accounts", a._id);
@@ -1949,7 +2003,7 @@ const handlers: Handlers = {
     if (!m) throw new Error("That entry was not merged");
     // a payment method, category or schedule gone since (merged away, tidied up) falls back to what the entry has now
     const back = (s: EntrySnapshot): EntrySnapshot => {
-      const has = (table: "accounts" | "categories" | "repeats", ref: string | undefined) => !!ref && !!w.get(table, ref);
+      const has = (table: "accounts" | "categories" | "repeats", ref: string | undefined) => { const d = w.get(table, ref); return !!d && !("purgedAt" in d && d.purgedAt); };
       const r: EntrySnapshot = { ...s };
       if (!has("accounts", r.accountId)) r.accountId = t.accountId;
       if (r.type === "transfer" && !has("accounts", r.toAccountId)) r.toAccountId = t.toAccountId;
@@ -2529,8 +2583,9 @@ const handlers: Handlers = {
     }
     const accountIds = new Map<string, Id<"accounts">>();
     for (const a of data.accounts ?? []) {
-      const { billingAccountId, linkedAccountId, ...rest } = strip(a);
-      void billingAccountId; void linkedAccountId;
+      // the ids of methods merged long ago mean nothing among the restored copies
+      const { billingAccountId, linkedAccountId, mergedIds, ...rest } = strip(a);
+      void billingAccountId; void linkedAccountId; void mergedIds;
       const kind = resolveKind({ kind: a.kind as string | undefined, groupId: a.groupId as string | undefined }, oldGroups);
       // A method whose group is not in the backup comes back outside any group.
       accountIds.set(a._id as string, w.insert("accounts", { ...rest, kind, groupId: groupIds.get(a.groupId as string) } as never));

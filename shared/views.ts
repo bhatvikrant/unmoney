@@ -216,7 +216,7 @@ export function creditAvailable(a: Pick<AccountRow, "creditLimit" | "balance" | 
 
 export function accountsListDeleted(snap: Snapshot) {
   return {
-    accounts: snap.accounts.filter((a) => a.deletedAt).map((a) => ({ ...a, groupName: snap.accountGroups.find((g) => g._id === a.groupId)?.name })),
+    accounts: snap.accounts.filter((a) => a.deletedAt && !a.purgedAt).map((a) => ({ ...a, groupName: snap.accountGroups.find((g) => g._id === a.groupId)?.name })),
     groups: snap.accountGroups.filter((g) => g.deletedAt),
   };
 }
@@ -458,7 +458,7 @@ export function backupExport(view: Snapshot) {
     exportedAt: new Date().toISOString(),
     settings: settings && omit(settings, PASSCODE_FIELDS),
     accountGroups: snap.accountGroups,
-    accounts: snap.accounts,
+    accounts: snap.accounts.filter((a) => !a.purgedAt),
     categories: snap.categories,
     transactions: snap.transactions,
     repeats: snap.repeats,
