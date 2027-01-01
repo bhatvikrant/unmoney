@@ -1,13 +1,13 @@
 /**
  * Reads the amount off a receipt photo, on the device. Tesseract (WebAssembly) and its English model
- * load from the jsDelivr CDN the first time a photo is attached, and the model is kept in IndexedDB
+ * load from the app's own address (scripts/vite-ocr.ts) the first time a photo is attached, and the model is kept in IndexedDB
  * after that; the photo itself never leaves the device for this. Nothing here throws: when the
  * engine can't load (offline on first use) or the amount isn't clear, the answer is null.
  */
 // The whole module is loaded only once a photo is attached (src/components/tx/fields.tsx imports it lazily),
 // so Tesseract is imported here directly. Importing it lazily from here as well put Vite's preload helper,
 // which the whole app uses, in this chunk, and every page load then fetched it.
-import { createWorker, PSM, type Bbox, type RecognizeOptions, type Worker, type Word } from "tesseract.js";
+import { createWorker, OEM, PSM, type Bbox, type RecognizeOptions, type Worker, type Word } from "tesseract.js";
 import { prepareForOcr } from "./receiptImage";
 import { MIN_WORD_CONFIDENCE, parseAmount, pickAmount, type OcrLine, type OcrWord } from "./receiptAmount";
 
@@ -19,7 +19,9 @@ let idle: ReturnType<typeof setTimeout> | undefined;
 const MAX_REREADS = 10;
 
 function getWorker(): Promise<Worker> {
-  worker ??= createWorker("eng").catch((e) => {
+  // every path is given: what is left out, Tesseract.js fetches from a CDN, which the Content-Security-Policy refuses
+  const from = location.origin + (import.meta.env.VITE_OCR_PATH as string);
+  worker ??= createWorker("eng", OEM.LSTM_ONLY, { workerPath: `${from}/worker.min.js`, corePath: from, langPath: from, workerBlobURL: false }).catch((e) => {
     worker = null;
     throw e;
   });

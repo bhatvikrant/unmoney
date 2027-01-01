@@ -3,6 +3,8 @@ import react from "@vitejs/plugin-react";
 import tailwindcss from "@tailwindcss/vite";
 import { VitePWA } from "vite-plugin-pwa";
 import { defineConfig } from "vite";
+import { cspCheck } from "./scripts/vite-csp.ts";
+import { OCR_PATH, ocrFiles } from "./scripts/vite-ocr.ts";
 
 /**
  * What the More page shows as the version: when this build was made, in Indian time, as
@@ -20,9 +22,12 @@ export default defineConfig({
   define: {
     "import.meta.env.VITE_APP_VERSION": JSON.stringify(version),
     "import.meta.env.VITE_APP_BUILT_AT": JSON.stringify(builtAt.getTime()),
+    "import.meta.env.VITE_OCR_PATH": JSON.stringify(OCR_PATH),
   },
   plugins: [
     react(),
+    cspCheck(),
+    ocrFiles(),
     // /version.json: what the newest deploy is. Never precached (not in globPatterns), so src/lib/pwa.ts always
     // reads it from the server and can tell an app running an old copy from its service worker that it is behind.
     {
@@ -53,12 +58,12 @@ export default defineConfig({
       strategies: "injectManifest",
       srcDir: "src",
       filename: "sw.ts",
-      // The receipt reader (src/lib/ocr.ts) is fetched the first time a photo is attached, and needs its engine
-      // from jsDelivr then anyway, so precaching it would only cost every device a download it may never use.
+      // The receipt reader (src/lib/ocr.ts) and its engine (ocr/, scripts/vite-ocr.ts) are fetched the first
+      // time a photo is attached: precaching them would only cost every device a download it may never use.
       // The superadmin dashboard (src/pages/admin, lazy in App.tsx) is fetched when it is opened, never precached onto
       // everyone's device. What only it uses lands in its own chunk, named after the page.
       // Bank logos (public/banks) are fetched when a method names that bank, and kept by src/sw.ts from then on.
-      injectManifest: { globPatterns: ["**/*.{js,css,html,svg,png,ico,woff2,mp3}"], globIgnores: ["**/AdminPage-*.js", "**/ocr-*.js", "og.png", "banks/**"] },
+      injectManifest: { globPatterns: ["**/*.{js,css,html,svg,png,ico,woff2,mp3}"], globIgnores: ["**/AdminPage-*.js", "**/ocr-*.js", "ocr/**", "og.png", "banks/**"] },
       includeAssets: ["icon.svg", "favicon.ico", "apple-touch-icon-180x180.png"],
       manifest: {
         id: "/",
