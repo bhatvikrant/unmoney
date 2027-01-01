@@ -2,6 +2,7 @@
  * Read models computed from a Snapshot. These are the old Convex queries, rewritten as pure
  * functions so every screen can render from the local replica without a network.
  */
+import { filer, isIn, isInAny, type Filing, storedSnapshot } from "./filing";
 import type { Doc, Id } from "../convex/_generated/dataModel";
 import { PASSCODE_FIELDS, type Snapshot } from "./ops";
 import {
@@ -224,6 +225,7 @@ export function accountGet(snap: Snapshot, id: string, granularity: "daily" | "m
   const account = snap.accounts.find((a) => a._id === id);
   if (!account) return null;
   const ledger = ledgerOf(snap);
+  const fileOf = filer(snap);
   const all = snap.transactions;
   const balance = computeBalances(all, ledger, today).get(id) ?? 0;
   const upcoming = computeBalances(all, ledger, undefined, today).get(id) ?? 0;
@@ -281,8 +283,8 @@ export function accountGet(snap: Snapshot, id: string, granularity: "daily" | "m
     if (!touches) continue;
     txs.push(tx);
     const k = kindsOf(tx, ledger);
-    if (tx.type === "expense" && (tx.accountId === id || holderOf(ledger, tx.accountId) === id)) add(expenses, tx.categoryId ?? "none", k.expense);
-    if (tx.type === "income" && (tx.accountId === id || holderOf(ledger, tx.accountId) === id)) add(income, tx.categoryId ?? "none", k.income);
+    if (tx.type === "expense" && (tx.accountId === id || holderOf(ledger, tx.accountId) === id)) add(expenses, fileOf(tx).main ?? "none", k.expense);
+    if (tx.type === "income" && (tx.accountId === id || holderOf(ledger, tx.accountId) === id)) add(income, fileOf(tx).main ?? "none", k.income);
     if (tx.type === "transfer") {
       if (tx.accountId === id || holderOf(ledger, tx.accountId) === id) add(transfersOut, tx.toAccountId ?? "none", tx.amount + (tx.feeAmount ?? 0));
       if (tx.toAccountId === id || (tx.toAccountId && holderOf(ledger, tx.toAccountId) === id)) add(transfersIn, tx.accountId, tx.amount);
@@ -448,7 +450,8 @@ const omit = <T extends object, K extends string>(o: T, keys: readonly K[]): Omi
   return out;
 };
 
-export function backupExport(snap: Snapshot) {
+export function backupExport(view: Snapshot) {
+  const snap = storedSnapshot(view);
   const settings = settingsOf(snap);
   return {
     version: 1,
@@ -472,31 +475,37 @@ export type CategoryStat = { id: string; name: string; amount: number; children:
 
 /**
  * Every entry the Stats tab counts for a period, with the amount it counts and its bucket: a main
- * category id, "none" (uncategorised), "transfer:<account>" or "fees". The category screen lists
+ * category id, "none" (uncategorised), "transfer:<account>" or "fees", and its subcategory. The category screen lists
  * a bucket's entries from this, so its list always adds up to the figure on the Stats tab.
  */
 export function statsEntries(snap: Snapshot, from: string, to: string, type: "income" | "expense") {
   const ledger = ledgerOf(snap);
   const catIds = new Set(snap.categories.filter((c) => c.type === type).map((c) => c._id as string));
-  const out: { t: Doc<"transactions">; amount: number; bucket: string }[] = [];
+  const fileOf = filer(snap);
+  const out: ({ t: Doc<"transactions"> } & EntryBucket)[] = [];
   for (const t of snap.transactions) {
     if (t.date < from || t.date > to) continue;
     const k = kindsOf(t, ledger);
     const amount = type === "income" ? k.income : k.expense;
     if (!amount) continue;
-    for (const b of entryBuckets(t, amount, catIds)) out.push({ t, ...b });
+    for (const b of entryBuckets(t, amount, catIds, fileOf)) out.push({ t, ...b });
   }
   return out;
 }
+
+export type EntryBucket = { bucket: string; sub?: string; amount: number };
 
 /**
  * Splits what an entry counts into its Stats buckets. A transfer counts its amount (when the target
  * counts as spending) under "transfer:<account>" and its fee under "fees", so one transfer can be two.
  */
-export function entryBuckets(t: Doc<"transactions">, amount: number, catIds: Set<string>): { bucket: string; amount: number }[] {
-  if (t.type !== "transfer") return [{ bucket: t.categoryId && catIds.has(t.categoryId) ? t.categoryId : "none", amount }];
+export function entryBuckets(t: Doc<"transactions">, amount: number, catIds: Set<string>, fileOf: (t: Doc<"transactions">) => Filing): EntryBucket[] {
+  if (t.type !== "transfer") {
+    const { main, sub } = fileOf(t);
+    return [main && catIds.has(main) ? { bucket: main, sub, amount } : { bucket: "none", amount }];
+  }
   const fee = Math.min(t.feeAmount ?? 0, amount);
-  const out: { bucket: string; amount: number }[] = [];
+  const out: EntryBucket[] = [];
   if (amount - fee) out.push({ bucket: `transfer:${t.toAccountId ?? ""}`, amount: amount - fee });
   if (fee) out.push({ bucket: "fees", amount: fee });
   return out;
@@ -516,7 +525,7 @@ export function statsByCategory(snap: Snapshot, from: string, to: string, type: 
     return m;
   };
   let total = 0;
-  for (const { t, amount, bucket } of statsEntries(snap, from, to, type)) {
+  for (const { t, amount, bucket, sub: subId } of statsEntries(snap, from, to, type)) {
     total += amount;
     if (bucket.startsWith("transfer:")) {
       ensure(bucket, `Transfer to ${t.toAccountId ? accName.get(t.toAccountId) ?? "account" : "account"}`).amount += amount;
@@ -526,7 +535,7 @@ export function statsByCategory(snap: Snapshot, from: string, to: string, type: 
     const cat = catById.get(bucket);
     const m = ensure(bucket, cat?.name ?? "Uncategorised");
     m.amount += amount;
-    const sub = t.subcategoryId ? catById.get(t.subcategoryId) : undefined;
+    const sub = subId ? catById.get(subId) : undefined;
     const childKey = sub?._id ?? "none";
     const child = m.children.get(childKey) ?? { id: childKey, name: sub?.name ?? "(no subcategory)", amount: 0 };
     child.amount += amount;
@@ -543,8 +552,8 @@ export function statsByCategory(snap: Snapshot, from: string, to: string, type: 
 export function statsTrend(snap: Snapshot, type: "income" | "expense", categoryId: string | undefined, ranges: { key: string; from: string; to: string }[], skip?: Set<string>) {
   if (!ranges.length) return [];
   const ledger = ledgerOf(snap);
-  const parentOf = new Map(snap.categories.filter((c) => c.type === type).map((c) => [c._id as string, (c.parentId ?? c._id) as string]));
-  const catIds = new Set(parentOf.keys());
+  const fileOf = filer(snap);
+  const catIds = new Set<string>(snap.categories.filter((c) => c.type === type).map((c) => c._id));
   return ranges.map((r) => {
     let amount = 0;
     for (const t of snap.transactions) {
@@ -553,16 +562,10 @@ export function statsTrend(snap: Snapshot, type: "income" | "expense", categoryI
       let a = type === "income" ? k.income : k.expense;
       if (!a) continue;
       if (categoryId) {
-        if (t.type === "transfer") {
-          // only the part of the transfer in this bucket: the amount, or the fee for "fees"
-          a = entryBuckets(t, a, catIds).reduce((s, b) => s + (b.bucket === categoryId ? b.amount : 0), 0);
-          if (!a) continue;
-        } else {
-          if (t.type !== type || categoryId.startsWith("transfer:") || categoryId === "fees") continue;
-          const main = t.categoryId ? parentOf.get(t.categoryId) ?? t.categoryId : "none";
-          if (main !== categoryId && t.subcategoryId !== categoryId) continue;
-        }
-      } else if (skip?.size && t.type === "expense" && t.categoryId && skip.has(parentOf.get(t.categoryId) ?? t.categoryId)) continue;
+        // the same buckets as statsEntries, so a bar is always the figure its period shows
+        // (of a transfer, only the part in this bucket: the amount, or the fee for "fees")
+        a = entryBuckets(t, a, catIds, fileOf).reduce((s, b) => s + (b.bucket === categoryId || b.sub === categoryId ? b.amount : 0), 0);
+      } else if (skip?.size && t.type === "expense" && isInAny(fileOf(t), skip)) continue;
       amount += a;
     }
     return { key: r.key, amount };
@@ -599,22 +602,21 @@ export function budgetStatus(snap: Snapshot, period: Doc<"budgets">["period"], k
   if (!settings) return null;
   const ledger = ledgerOf(snap);
   const range = periodRange(period, key, settings.monthStartDay, settings.weekStartDay);
-  const parentOf = new Map(snap.categories.filter((c) => c.type === "expense").map((c) => [c._id, c.parentId ?? c._id]));
+  const fileOf = filer(snap);
+  const budgets = snap.budgets.filter((b) => b.period === period);
+  // what the total counts: everything but the categories it leaves out
+  const skip = leftOutOf(snap, budgets.find((b) => !b.categoryId));
   const spentByCat = new Map<string, number>();
   let spentAll = 0;
   for (const t of snap.transactions) {
     if (t.date < range.from || t.date > range.to) continue;
     const k = kindsOf(t, ledger);
     if (!k.expense) continue;
-    spentAll += k.expense;
-    if (t.categoryId) {
-      const main = parentOf.get(t.categoryId) ?? t.categoryId;
-      spentByCat.set(main, (spentByCat.get(main) ?? 0) + k.expense);
-    }
+    const f = fileOf(t);
+    if (!isInAny(f, skip)) spentAll += k.expense;
+    // under its subcategory too: a budget stays with its category when that moves under another
+    for (const c of [f.main, f.sub]) if (c) spentByCat.set(c, (spentByCat.get(c) ?? 0) + k.expense);
   }
-  const budgets = snap.budgets.filter((b) => b.period === period);
-  // what the total counts: everything but the categories it leaves out
-  for (const c of leftOutOf(snap, budgets.find((b) => !b.categoryId))) spentAll -= spentByCat.get(c) ?? 0;
   const carried = carryOver(snap, budgets, period, key);
   const items = budgets
     .map((b) => {
@@ -635,12 +637,12 @@ export function budgetStatus(snap: Snapshot, period: Doc<"budgets">["period"], k
  */
 export function budgetEntries(snap: Snapshot, categoryId: string | undefined, from: string, to: string, skip?: Set<string>): Doc<"transactions">[] {
   const ledger = ledgerOf(snap);
-  const parentOf = new Map(snap.categories.filter((c) => c.type === "expense").map((c) => [c._id as string, (c.parentId ?? c._id) as string]));
+  const fileOf = filer(snap);
   return snap.transactions
     .filter((t) => {
       if (t.date < from || t.date > to || !kindsOf(t, ledger).expense) return false;
-      const main = t.categoryId ? parentOf.get(t.categoryId) ?? t.categoryId : undefined;
-      return categoryId ? main === categoryId : !(main && skip?.has(main));
+      const f = fileOf(t);
+      return categoryId ? isIn(f, categoryId) : !isInAny(f, skip);
     })
     .sort(byDateDesc);
 }
@@ -664,14 +666,14 @@ export function budgetAverage(snap: Snapshot, categoryId: string | undefined, pe
   const index = (k: string) => { const { y, m } = parseMonthKey(k); return y * 12 + m; };
   const n = index(current) - index(startKey);
   const ledger = ledgerOf(snap);
-  const parentOf = new Map(snap.categories.filter((c) => c.type === "expense").map((c) => [c._id as string, (c.parentId ?? c._id) as string]));
+  const fileOf = filer(snap);
   let spent = 0;
   for (const t of snap.transactions) {
     if (t.date < from || t.date > to) continue;
     const e = kindsOf(t, ledger).expense;
     if (!e) continue;
-    const main = t.categoryId ? parentOf.get(t.categoryId) ?? t.categoryId : undefined;
-    if (categoryId ? main !== categoryId : main && skip?.has(main)) continue;
+    const f = fileOf(t);
+    if (categoryId ? !isIn(f, categoryId) : isInAny(f, skip)) continue;
     spent += e;
   }
   const per = period === "weekly" ? (spent * 7) / (diffDays(from, to) + 1) : period === "yearly" ? (spent * 12) / n : spent / n;
@@ -698,7 +700,7 @@ function carryOver(snap: Snapshot, budgets: Doc<"budgets">[], period: Doc<"budge
   const from = periodRange(period, earliest, msd, wsd).from;
   const to = periodRange(period, key, msd, wsd).from;
   const ledger = ledgerOf(snap);
-  const parentOf = new Map(snap.categories.filter((c) => c.type === "expense").map((c) => [c._id as string, (c.parentId ?? c._id) as string]));
+  const fileOf = filer(snap);
   const skip = leftOutOf(snap, budgets.find((b) => !b.categoryId));
   // spent per period key, per main category and in all ("", less what the total leaves out)
   const spent = new Map<string, Map<string, number>>();
@@ -712,9 +714,9 @@ function carryOver(snap: Snapshot, budgets: Doc<"budgets">[], period: Doc<"budge
     const e = kindsOf(t, ledger).expense;
     if (!e) continue;
     const k = periodKey(period, t.date, msd, wsd);
-    const main = t.categoryId ? parentOf.get(t.categoryId) ?? t.categoryId : undefined;
-    if (!main || !skip.has(main)) add(k, "", e);
-    if (main) add(k, main, e);
+    const f = fileOf(t);
+    if (!isInAny(f, skip)) add(k, "", e);
+    for (const c of [f.main, f.sub]) if (c) add(k, c, e);
   }
   for (const b of rolling) {
     let carry = 0;
@@ -742,15 +744,15 @@ export function budgetHistory(snap: Snapshot, b: Doc<"budgets">, today = todayIS
   if (!settings) return steps.map((s) => ({ ...s, periods: 0 }));
   const { monthStartDay: msd, weekStartDay: wsd } = settings;
   const ledger = ledgerOf(snap);
-  const parentOf = new Map(snap.categories.filter((c) => c.type === "expense").map((c) => [c._id as string, (c.parentId ?? c._id) as string]));
+  const fileOf = filer(snap);
   const spent = new Map<string, number>();
   const skip = leftOutOf(snap, b);
   let first: string | undefined;
   for (const t of snap.transactions) {
     if (!first || t.date < first) first = t.date;
     const e = kindsOf(t, ledger).expense;
-    const main = t.categoryId ? parentOf.get(t.categoryId) ?? t.categoryId : undefined;
-    if (!e || (b.categoryId ? main !== b.categoryId : main && skip.has(main))) continue;
+    const f = fileOf(t);
+    if (!e || (b.categoryId ? !isIn(f, b.categoryId) : isInAny(f, skip))) continue;
     const k = periodKey(b.period, t.date, msd, wsd);
     spent.set(k, (spent.get(k) ?? 0) + e);
   }
@@ -821,7 +823,7 @@ function periodsOf(snap: Snapshot): Map<string, BudgetAlertItem[]> {
 }
 
 /** An expense that isn't in the ledger yet (a bill still due, a Gmail draft), as budgets would count it. */
-export type PendingExpense = Pick<Tx, "type" | "date" | "amount" | "accountId"> & Partial<Pick<Tx, "categoryId" | "toAccountId" | "feeAmount">>;
+export type PendingExpense = Pick<Tx, "type" | "date" | "amount" | "accountId"> & Partial<Pick<Tx, "categoryId" | "subcategoryId" | "toAccountId" | "feeAmount">>;
 /** A budget as it stands, and what `adds` more would leave in it (`after`, below zero when over). */
 export type BudgetImpact = { item: BudgetAlertItem; adds: number; after: number };
 
@@ -837,7 +839,7 @@ export function budgetImpact(snap: Snapshot, pending: PendingExpense[]): BudgetI
   const ledger = ledgerOf(snap);
   const periods = BUDGET_PERIODS.filter((period) => snap.budgets.some((b) => b.period === period));
   const byPeriod = periodsOf(snap);
-  const parentOf = new Map(snap.categories.map((c) => [c._id as string, (c.parentId ?? c._id) as string]));
+  const fileOf = filer(snap);
   const atDate = new Map<string, BudgetAlertItem[]>();
   const out = new Map<string, BudgetImpact>();
   for (const p of pending) {
@@ -854,9 +856,9 @@ export function budgetImpact(snap: Snapshot, pending: PendingExpense[]): BudgetI
       }
       atDate.set(p.date, items);
     }
-    const main = p.type === "expense" && p.categoryId ? parentOf.get(p.categoryId) ?? p.categoryId : undefined;
+    const f = p.type === "expense" ? fileOf(p) : {};
     for (const item of items) {
-      if (item.budget.categoryId ? item.budget.categoryId !== main : main && leftOutOf(snap, item.budget).has(main)) continue;
+      if (item.budget.categoryId ? !isIn(f, item.budget.categoryId) : isInAny(f, leftOutOf(snap, item.budget))) continue;
       const key = `${item.budget._id}|${item.range.from}`;
       const hit = out.get(key) ?? { item, adds: 0, after: item.remaining };
       hit.adds += adds;
@@ -872,10 +874,9 @@ export function budgetImpact(snap: Snapshot, pending: PendingExpense[]): BudgetI
  * main category's own budgets, else the total ones that don't leave it out. Empty when neither exists.
  */
 export function budgetsForCategory(items: BudgetAlertItem[], snap: Snapshot, categoryId: string | undefined): BudgetAlertItem[] {
-  const c = categoryId ? snap.categories.find((x) => x._id === categoryId) : undefined;
-  const main = c?.parentId ?? categoryId;
-  const own = main ? items.filter((i) => i.budget.categoryId === main) : [];
-  return own.length ? own : items.filter((i) => !i.budget.categoryId && !(main && leftOutOf(snap, i.budget).has(main)));
+  const f = filer(snap)({ categoryId: categoryId as Id<"categories"> | undefined });
+  const own = items.filter((i) => isIn(f, i.budget.categoryId));
+  return own.length ? own : items.filter((i) => !i.budget.categoryId && !isInAny(f, leftOutOf(snap, i.budget)));
 }
 
 /**

@@ -27,6 +27,7 @@ import { aiAllowed } from "./lib/auth";
 import { recordSpend } from "./lib/aiSpend";
 import { callClaude } from "./lib/claude";
 import { parseNumber } from "../shared/money";
+import { refiled } from "../shared/filing";
 
 /** A fill-up as JSON is a few hundred bytes. */
 const MAX_BYTES = 10_000;
@@ -54,6 +55,23 @@ async function checkCategory(ctx: QueryCtx | MutationCtx, userId: Id<"users">, c
     const sub = await ctx.db.get(subcategoryId);
     if (!sub || sub.userId !== userId || sub.deletedAt || sub.parentId !== categoryId) throw new Error("Pick an expense category");
   }
+}
+
+/** The link with its two targets where those categories sit now: one may have moved since it was picked (shared/filing.ts). */
+async function placed(ctx: QueryCtx, link: Doc<"unFuelLinks">): Promise<Doc<"unFuelLinks">> {
+  const cats = new Map<string, Doc<"categories">>();
+  const load = async (id: Id<"categories"> | undefined) => {
+    for (let next = id, i = 0; next && !cats.has(next) && i < 10; i++) {
+      const c: Doc<"categories"> | null = await ctx.db.get(next);
+      if (!c) return;
+      cats.set(c._id, c);
+      next = c.parentId;
+    }
+  };
+  for (const id of [link.categoryId, link.subcategoryId, link.upkeepCategoryId, link.upkeepSubcategoryId]) await load(id);
+  const at = (categoryId?: Id<"categories">, subcategoryId?: Id<"categories">) => refiled({ categoryId, subcategoryId }, (id) => cats.get(id));
+  const [fuel, upkeep] = [at(link.categoryId, link.subcategoryId), at(link.upkeepCategoryId, link.upkeepSubcategoryId)];
+  return { ...link, categoryId: fuel.categoryId ?? link.categoryId, subcategoryId: fuel.subcategoryId, upkeepCategoryId: upkeep.categoryId, upkeepSubcategoryId: upkeep.subcategoryId };
 }
 
 /** Where the entries go must be the user's own payment method, in use, and a category checkCategory allows. */
@@ -96,8 +114,9 @@ export const linkStatus = query({
   handler: async (ctx) => {
     const userId = await getAuthUserId(ctx);
     if (!userId) return null;
-    const link = await ctx.db.query("unFuelLinks").withIndex("by_user", (q) => q.eq("userId", userId)).first();
+    let link = await ctx.db.query("unFuelLinks").withIndex("by_user", (q) => q.eq("userId", userId)).first();
     if (!link) return null;
+    link = await placed(ctx, link);
     return {
       createdAt: link.createdAt, accountId: link.accountId, categoryId: link.categoryId, subcategoryId: link.subcategoryId,
       upkeepCategoryId: link.upkeepCategoryId, upkeepSubcategoryId: link.upkeepSubcategoryId, received: link.received, lastReceivedAt: link.lastReceivedAt,
@@ -161,7 +180,8 @@ async function upkeepTargetOf(ctx: QueryCtx, link: Doc<"unFuelLinks">) {
 export const upkeepContext = internalQuery({
   args: { linkId: v.id("unFuelLinks"), currency: v.string() },
   handler: async (ctx, { linkId, currency }) => {
-    const link = await ctx.db.get(linkId);
+    let link = await ctx.db.get(linkId);
+    if (link) link = await placed(ctx, link);
     if (!link || (await upkeepTargetOf(ctx, link)) || !(await aiAllowed(ctx, link.userId))) return null;
     const settings = await ctx.db.query("settings").withIndex("by_user", (q) => q.eq("userId", link.userId)).first();
     if (settings?.mainCurrency !== currency) return null;
@@ -215,8 +235,9 @@ export const addEntry = internalMutation({
     pick: v.optional(pickArg),
   },
   handler: async (ctx, a): Promise<Added> => {
-    const link = await ctx.db.get(a.linkId);
+    let link = await ctx.db.get(a.linkId);
     if (!link || !(await ctx.db.get(link.userId))) return { ok: false, status: 401, error: "This link no longer works." };
+    link = await placed(ctx, link);
     const userId = link.userId;
     const opId = `unfuel_${a.ref}`;
     const prev = await ctx.db.query("syncOps").withIndex("by_user_op", (q) => q.eq("userId", userId).eq("opId", opId)).unique();

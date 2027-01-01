@@ -297,3 +297,33 @@ test("with AI on, Claude reads the category names and its pick is used when it h
     delete process.env.ANTHROPIC_API_KEY;
   }
 });
+
+test("fill-ups and upkeep keep arriving in the right place after their category moved, whatever became of its old main one", async () => {
+  const { t, user, post } = await setup();
+  const a = await user("a@x");
+  const add = async (name: string, parentId?: Doc<"categories">["_id"]) => t.run((ctx) => ctx.db.insert("categories", { userId: a.userId, type: "expense", name, parentId, order: 90 }));
+  const [old, next] = [await add("Old"), await add("Next")];
+  const petrol = await add("Petrol", old);
+  let n = 0;
+  const op = async (kind: string, args: unknown) => {
+    const [r] = await a.as.mutation(api.sync.apply, { ops: [{ id: `mv${++n}`, kind, args, at: 10 + n }] });
+    expect(r.status).toBe("applied");
+  };
+  const { url } = await a.as.action(api.unFuel.createLink, { accountId: a.account._id, categoryId: old, subcategoryId: petrol });
+  await a.as.mutation(api.unFuel.setUpkeepTarget, { categoryId: old, subcategoryId: petrol });
+  const arrives = async (categoryId: string, subcategoryId?: string) => {
+    for (const kind of [undefined, "upkeep"]) {
+      const res = await post(url, fillUp({ ref: `ref${++n}aaaaaaaaaaaaaaaaaaaaaaaaaa`, kind }));
+      expect([res.status, await res.text()]).toEqual([200, "Added to UnMoney."]);
+      const last = (await a.entries()).sort((x, y) => x._creationTime - y._creationTime).at(-1)!;
+      expect([last.categoryId, last.subcategoryId]).toEqual([categoryId, subcategoryId]);
+    }
+    expect(await a.as.query(api.unFuel.linkStatus)).toMatchObject({ categoryId, upkeepCategoryId: categoryId });
+  };
+  await arrives(old, petrol);
+  await op("categories.update", { id: petrol, parentId: null });
+  await op("categories.remove", { id: old });
+  await arrives(petrol);
+  await op("categories.update", { id: petrol, parentId: next });
+  await arrives(next, petrol);
+});

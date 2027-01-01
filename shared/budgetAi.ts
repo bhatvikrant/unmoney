@@ -9,6 +9,7 @@
 import type Anthropic from "@anthropic-ai/sdk";
 import type { Doc, Id } from "../convex/_generated/dataModel";
 import { cutText } from "./categoryLint";
+import { filer } from "./filing";
 
 export const BUDGET_MODEL = "claude-haiku-5-5";
 /** Model calls per user per calendar month. */
@@ -37,13 +38,13 @@ export type BudgetInput = { categories: { id: string; name: string; subcategorie
 /** The person's main expense categories under short ids, with what goes out under each: no amounts or dates leave. */
 export function buildBudgetInput(categories: Cat[], transactions: Tx[]): { input: BudgetInput; idMap: Record<string, Id<"categories">> } {
   const mains = categories.filter((c) => c.type === "expense" && !c.parentId && live(c)).slice(0, MAX_CATEGORIES);
-  const mainOf = new Map(categories.map((c) => [c._id as string, (c.parentId ?? c._id) as string]));
+  const fileOf = filer({ categories: categories as Doc<"categories">[] });
   const spent = new Map<string, number>();
   const notes = new Map<string, string[]>();
   let all = 0;
   for (const t of transactions) {
     if (t.type !== "expense" || !t.categoryId || t.amount <= 0) continue;
-    const m = mainOf.get(t.categoryId) ?? t.categoryId;
+    const m = fileOf(t).main ?? t.categoryId;
     spent.set(m, (spent.get(m) ?? 0) + t.amount);
     all += t.amount;
     const note = cutText((t.note ?? "").replace(/\s+/g, " ").trim(), 60);
