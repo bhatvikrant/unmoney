@@ -6,7 +6,12 @@
  */
 import { pctChange, type RecapSummary } from "../../../shared/recap";
 
-export type PosterRow = { key: string; label: string; value: string; tone?: "income" | "expense" | "budgetLeft" };
+export type PosterRow = {
+  key: string; label: string; value: string;
+  /** Goes before the value ("Rent · ₹ 40,000.00"), and is what gets cut when the two don't fit. */
+  name?: string;
+  tone?: "income" | "expense" | "budgetLeft";
+};
 
 const pct = (n: number) => `${Math.round(n * 100)}%`;
 
@@ -17,8 +22,8 @@ export function posterRows(s: RecapSummary, year: boolean, fmt: (minor: number) 
     const c = pctChange(s.change);
     rows.push({ key: "vs", label: `vs ${s.prevLabel}`, value: c.pct === 0 ? "the same" : `${c.less ? "↓" : "↑"} ${c.pct}% ${c.less ? "less" : "more"}`, tone: c.pct === 0 ? undefined : c.less ? "income" : "expense" });
   }
-  rows.push({ key: "top", label: "Top category", value: s.top ? `${s.top.name} · ${pct(s.top.pct)}` : "—" });
-  rows.push({ key: "big", label: "Biggest spend", value: s.biggest ? `${s.biggest.note} · ${fmt(s.biggest.amount)}` : "—" });
+  rows.push({ key: "top", label: "Top category", name: s.top?.name, value: s.top ? pct(s.top.pct) : "—" });
+  rows.push({ key: "big", label: "Biggest spend", name: s.biggest?.note, value: s.biggest ? fmt(s.biggest.amount) : "—" });
   const repeat = s.repeat ? `“${s.repeat.text}” ×${s.repeat.count}` : "—";
   if (year) rows.push({ key: "repeat", label: "Most logged", value: repeat });
   rows.push(s.keptPct === undefined ? { key: "kept", label: "Kept", value: "no income logged" } : s.keptPct < 0 ? { key: "kept", label: "Spent", value: `${100 - s.keptPct}% of income` } : { key: "kept", label: "Kept", value: `${s.keptPct}% of income` });
@@ -155,7 +160,9 @@ export async function posterImage(p: Poster): Promise<Blob> {
     ctx.font = `500 38px ${FONT}`;
     ctx.fillStyle = r.tone === "income" ? color.income : r.tone === "expense" ? color.expense : r.tone === "budgetLeft" ? color.budgetLeft : color.fg;
     ctx.textAlign = "right";
-    ctx.fillText(fit(ctx, r.value, inner - labelW - 40), W - PAD, base);
+    const room = inner - labelW - 40;
+    const tail = ` · ${r.value}`;
+    ctx.fillText(r.name ? fit(ctx, r.name, room - ctx.measureText(tail).width) + tail : fit(ctx, r.value, room), W - PAD, base);
     if (i < p.rows.length - 1) {
       ctx.fillStyle = color.border;
       ctx.fillRect(PAD, y + ROW_H - 1, inner, 2);

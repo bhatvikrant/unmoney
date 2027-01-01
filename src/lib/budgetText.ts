@@ -1,6 +1,5 @@
 import { useApp } from "@/lib/app";
-import { formatMoney } from "../../shared/money";
-import { dateLabel, monthLabel } from "@/lib/format";
+import { dateLabel, monthLabel, showMoney } from "@/lib/format";
 import { parts, type ISODate } from "../../shared/dates";
 
 type BudgetState = { limit: number; spent: number };
@@ -9,7 +8,7 @@ type BudgetState = { limit: number; spent: number };
 export function useShortMoney() {
   const { settings, fmt } = useApp();
   const unit = 10 ** settings.decimals;
-  return (minor: number) => (minor % unit === 0 ? formatMoney(minor / unit, { symbol: settings.symbol, symbolPosition: settings.symbolPosition, decimals: 0 }) : fmt(minor));
+  return (minor: number) => (minor % unit === 0 ? showMoney(minor / unit, { symbol: settings.symbol, symbolPosition: settings.symbolPosition, decimals: 0 }) : fmt(minor));
 }
 
 /** A budget past its limit, as what went out against it: "₹ 10,500 / ₹ 10,000". */

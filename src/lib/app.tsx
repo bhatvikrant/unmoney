@@ -1,7 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, type ReactNode } from "react";
 import type { Doc, Id } from "../../convex/_generated/dataModel";
 import { type Ctx as LedgerCtx } from "../../shared/ledger";
-import { formatMoney } from "../../shared/money";
+import { showMoney } from "./format";
 import { currencyInfo } from "../../shared/currencies";
 import { dueRepeats, emptySnapshot } from "../../shared/ops";
 import { todayISO } from "../../shared/dates";
@@ -84,13 +84,13 @@ export function AppDataProvider({ settings, user, children }: { settings: Settin
       accountById,
       categoryById,
       groupById,
-      fmt: (minor, opts) => formatMoney(minor, fmtBase, opts),
+      fmt: (minor, opts) => showMoney(minor, fmtBase, opts),
       fmtSub: (minor, code) => {
         const c = currencies.find((x) => x.code === code);
-        if (c) return formatMoney(minor, { symbol: c.symbol, symbolPosition: c.symbolPosition, decimals: c.decimals });
+        if (c) return showMoney(minor, { symbol: c.symbol, symbolPosition: c.symbolPosition, decimals: c.decimals });
         // a sub currency removed since: entries in it still read as money, not "1250 USD"
         const i = currencyInfo(code);
-        return i ? formatMoney(minor, { symbol: i.symbol, symbolPosition: i.position ?? "before", decimals: i.decimals }) : `${minor} ${code}`;
+        return i ? showMoney(minor, { symbol: i.symbol, symbolPosition: i.position ?? "before", decimals: i.decimals }) : `${minor} ${code}`;
       },
       accountName: (id) => (id ? accountById.get(id)?.name ?? "(deleted account)" : ""),
       categoryLabel: (tx) => {

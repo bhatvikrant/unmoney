@@ -4,6 +4,9 @@ import { MONTH_LONG, MONTH_SHORT, WEEKDAY_SHORT, diffDays, parts, type ISODate }
 import { parseMonthKey, type MonthKey } from "../../shared/period";
 
 export { formatMoney };
+
+/** An amount as the screen shows it: no break between the sign and its number, so a line never ends on "₹". */
+export const showMoney: typeof formatMoney = (...args) => formatMoney(...args).replace(/ /g, "\u00a0");
 export type { CurrencyFormat };
 
 /** The decimal mark of the user's locale: "," in most of Europe and Latin America, "." elsewhere. */
